@@ -1,0 +1,162 @@
+# Mark: personaje animado con cerebro de IA
+
+Web app para el navegador del móvil. **Mark** es un personaje de dibujos animados hecho
+íntegramente con código (SVG animado) con el que hablas por voz o por texto. Responde con
+Claude (API de Anthropic), habla con voz sintética (OpenAI), mueve la boca al ritmo de su voz y
+gesticula según lo que dice: cambia de cara, saluda, cuenta manzanas, muestra carteles y, si
+tiene que buscar algo en internet, se va a su escritorio a teclear.
+
+## Arranque en 3 pasos
+
+Necesitas [Node.js](https://nodejs.org) 20 o superior.
+
+1. **Instala las dependencias**
+   ```bash
+   npm install
+   ```
+2. **Configura las claves**: copia `.env.example` a `.env` y rellena:
+   - `ANTHROPIC_API_KEY`: clave de la API de Anthropic.
+   - `OPENAI_API_KEY`: clave de la API de OpenAI (voz).
+   - `APP_PIN`: el PIN que se pide al entrar (por ejemplo `1234`).
+3. **Arráncalo y ábrelo en el móvil**
+   ```bash
+   npm run movil
+   ```
+   Compila, arranca el servidor y abre un túnel HTTPS con cloudflared. Al final imprime una
+   dirección `https://….trycloudflare.com` y un **código QR**: escanéalo con la cámara del
+   móvil (o escribe la dirección), introduce el PIN y pulsa **Entrar**. `Ctrl+C` lo para todo.
+
+> La dirección del túnel cambia cada vez que ejecutas `npm run movil`. Si `cloudflared` no se
+> descargó durante `npm install`, el script lo descarga la primera vez.
+
+### Solo en el ordenador
+
+```bash
+npm run build
+npm start          # http://localhost:3000
+```
+
+El panel de pruebas está en `http://localhost:3000/debug`: tiene un botón para cada expresión,
+gesto, escena, estado, objeto y para el cartel.
+
+## Cómo se usa
+
+- **Botón rojo del micrófono**: mantenlo pulsado mientras hablas y suéltalo para enviar. También
+  puedes dar un toque para empezar y otro para terminar.
+- **Campo de texto**: escribe y pulsa ➤. Siempre está disponible como alternativa a la voz.
+- **🔊 / 🔇** (arriba a la derecha): silencia o activa la voz de Mark. Se recuerda en el móvil.
+- Abajo verás el estado (👂 escuchando, 💭 pensando, 💬 hablando, 💻 trabajando), tu último
+  mensaje y el subtítulo con lo que dice Mark.
+- Ideas para probar: "Enséñame tres manzanas y quita una", "¿Qué tiempo hace hoy en Madrid?",
+  "Saluda y vete a tu escritorio", "Haz un guiño".
+- **Añadir a la pantalla de inicio** (PWA): en iPhone, en Safari, Compartir → "Añadir a pantalla
+  de inicio". En Android, en Chrome, menú ⋮ → "Añadir a pantalla de inicio".
+
+## Qué funciona (verificado)
+
+Todo se ha verificado con los tests automáticos (`npm test`), que usan Playwright con pantalla
+de móvil (390×844), capturas revisadas a ojo y **llamadas reales** a Claude y OpenAI:
+
+- **Servidor y PIN**: la pantalla de PIN, el rechazo de un PIN incorrecto, la sesión por cookie
+  (`HttpOnly`, y `Secure` por HTTPS) y que todas las rutas `/api/*` exigen PIN.
+- **Personaje completo** y bien proporcionado. La capa siempre activa funciona: respiración,
+  parpadeo aleatorio, movimientos de cabeza y pupilas que siguen el ratón o el dedo.
+- **6 expresiones**: neutral, alegre, sorprendido, pensativo, triste y guiño.
+- **8 gestos**: saludar, asentir, negar, encogerse de hombros, señalar, celebrar, pensar y
+  teclear.
+- **2 escenas**, `principal` y `escritorio`, con una transición de humo de 1 s.
+- **Objetos** (manzana, pera, estrella, pelota): aparecer, quitar y limpiar, más un **cartel**
+  con texto. El panel `/debug` tiene todos los botones.
+- **Chat con Claude** en streaming, con las herramientas moviendo al personaje y conversación de
+  varios turnos (recuerda lo dicho y lo que hay en pantalla). Sin errores en la consola.
+- **Voz de salida**: `/api/tts` devuelve audio real y la voz va frase a frase en orden. La boca
+  se abre y se cierra según el volumen (medido en el test). El silencio funciona y se recuerda.
+- **Voz de entrada**: el audio de la TTS se transcribe con `/api/stt` con el texto exacto, también
+  en el **formato de iOS** (`audio/mp4` con AAC). El circuito completo funciona con un micrófono
+  simulado en Chromium: grabar (webm) → transcribir → Claude → objetos en pantalla → voz. Funcionan
+  los dos modos del botón (mantener pulsado y toque-toque).
+- **Búsqueda web**: "¡Voy a ello!" → humo → escritorio → teclear (estado *trabajando*) → busca →
+  vuelve a la escena principal → resumen hablado.
+- **`npm run movil`**: crea el túnel HTTPS, imprime la URL y el QR, y por esa URL funcionan el
+  PIN, la cookie segura, el chat en streaming, las herramientas y la voz. Lo probé con
+  Playwright contra la URL pública, pero desde el ordenador.
+
+## Qué NO se ha podido verificar (y cómo probarlo tú)
+
+No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, ejecuta
+`npm run movil` y abre la URL en el móvil.
+
+1. **Micrófono real en el teléfono** (iPhone con Safari y Android con Chrome).
+   1. Introduce el PIN y pulsa **Entrar**.
+   2. Mantén pulsado el botón rojo. La primera vez el navegador pedirá permiso para el
+      micrófono: acéptalo.
+   3. Di "Hola Mark, enséñame dos peras" y suelta el botón.
+   4. Debería aparecer "Tú: Hola Mark, enséñame dos peras" y Mark debería responder y mostrar
+      dos peras.
+   5. Repite con toque-toque: un toque para empezar, habla y otro toque para terminar.
+   - Si el permiso falla en iPhone: Ajustes → Safari → Micrófono → "Preguntar" o "Permitir".
+2. **Que se oiga la voz por el altavoz del teléfono** y que la boca vaya a la par.
+   - El test solo comprueba el nivel del audio dentro del navegador; nadie lo ha oído.
+   - En iPhone, comprueba que el interruptor de silencio lateral no está activado y sube el
+     volumen.
+   - Pulsar **Entrar** en la pantalla del PIN es lo que desbloquea el audio en iOS.
+   - Escribe "Preséntate" y comprueba que suena y que la boca se mueve con la voz.
+3. **Desbloqueo del audio en iOS tras recargar.** Recarga la página: ahora debe salir
+   **Empezar** en lugar del PIN. Púlsalo y comprueba que Mark sigue sonando.
+4. **Calidad de la voz en español** (voz `ash` de OpenAI). Si no te convence, cambia
+   `OPENAI_TTS_VOICE` en `.env` (por ejemplo `coral`, `sage`, `verse`, `marin` o `cedar`) y
+   reinicia.
+5. **Toque y mirada.** Toca la pantalla en distintos sitios: las pupilas de Mark deberían seguir
+   tu dedo.
+6. **Instalar como app (PWA).** Añádela a la pantalla de inicio (ver arriba) y ábrela desde el
+   icono. Debería verse a pantalla completa con el icono de Mark.
+7. **Fluidez en el móvil.** Comprueba que las animaciones y el humo van fluidos en tu teléfono.
+8. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
+
+## Tests
+
+```bash
+npx playwright install chromium   # solo la primera vez
+npm test                          # compila y ejecuta todos los tests (~2-3 min)
+```
+
+- Los tests arrancan su propio servidor en el puerto 3100 con el PIN de prueba `4321`; no
+  necesitan que conozcas el PIN real.
+- **Hacen llamadas reales** a Claude y OpenAI, con un coste de céntimos por ejecución.
+- Las capturas quedan en `tests/screenshots/`.
+- Para probar el túnel (con `npm run movil` en marcha en otra terminal):
+  `MARK_URL=https://….trycloudflare.com MARK_PIN=tu-pin npx playwright test tests/tunel.spec.ts`
+
+## Configuración (`.env`)
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | — | Claude (obligatoria) |
+| `OPENAI_API_KEY` | — | Voz (obligatoria) |
+| `APP_PIN` | — | PIN de acceso (obligatoria) |
+| `PORT` | `3000` | Puerto del servidor |
+| `CLAUDE_MODEL` | `claude-haiku-5-5` | Modelo de Claude (rápido y reciente) |
+| `CLAUDE_EFFORT` | `low` | Esfuerzo de razonamiento: `low`, `medium` o `high` |
+| `CLAUDE_WEB_SEARCH` | `web_search_20250305` | Versión de la búsqueda web, u `off` |
+| `OPENAI_TTS_MODEL` | `gpt-4o-mini-tts` | Texto a voz |
+| `OPENAI_TTS_VOICE` | `ash` | Voz de Mark |
+| `OPENAI_STT_MODEL` | `gpt-transcribe` | Voz a texto |
+
+> ⚠️ OpenAI ha anunciado que `gpt-4o-mini-tts` **deja de funcionar el 6 de enero de 2027**. Su
+> sustituto usa otra API (Realtime). El cambio está aislado en `server/voice.js`.
+
+## Estructura
+
+- `server/`: Express. `index.js` (rutas), `auth.js` (PIN y sesiones), `chat.js` (Claude en
+  streaming con bucle de herramientas), `tools.js` (herramientas y estado de la escena),
+  `voice.js` (TTS y STT con OpenAI).
+- `src/character/`: el esqueleto SVG de Mark, la pose, el animador, las expresiones y los gestos.
+- `src/scene/`: las escenas, el humo, los objetos y el cartel.
+- `src/chat/`: el cliente SSE, la línea de tiempo de frases y acciones, la voz con lip-sync y el
+  micrófono.
+- `src/controller.ts`: la API única para mover a Mark, la que usan las herramientas y el panel
+  `/debug`. El estado se expone en `window.__mark` para los tests.
+- `shared/catalogo.json`: las expresiones, gestos, escenas y objetos válidos.
+- `scripts/movil.mjs`: `npm run movil`.
+- `tests/`: los tests de Playwright, uno por hito.
+- `DECISIONS.md` recoge las decisiones tomadas y `PROGRESS.md` el estado del proyecto.
