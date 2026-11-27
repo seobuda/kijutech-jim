@@ -7,12 +7,12 @@ export type ChatEvent =
   | { type: 'done' }
   | { type: 'error'; message: string };
 
-export async function* streamChat(mensaje: string, signal?: AbortSignal): AsyncGenerator<ChatEvent> {
+export async function* streamChat(mensaje: string, signal?: AbortSignal, cuerpo?: string): AsyncGenerator<ChatEvent> {
   const res = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'same-origin',
-    body: JSON.stringify({ mensaje }),
+    body: JSON.stringify(cuerpo ? { mensaje, cuerpo } : { mensaje }),
     signal,
   });
   if (!res.ok || !res.body) {

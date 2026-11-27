@@ -1,6 +1,7 @@
 // /api/chat: conversación con Claude en streaming (Server-Sent Events) con bucle de herramientas.
 import Anthropic from '@anthropic-ai/sdk';
 import { TOOL_DEFINITIONS, CLIENT_TOOL_NAMES, newSceneState, runTool, ToolInputError } from './tools.js';
+import { ENTE_TOOLS, ENTE_TOOL_NAMES, newEnteState, runEnteTool, entePrompt } from './ente.js';
 
 export const CONFIG = {
   model: process.env.CLAUDE_MODEL || 'claude-haiku-5-5',
@@ -53,13 +54,35 @@ Buscar en internet:
 Fecha de hoy: ${fecha}.`;
 }
 
-function getChatSession(markSession) {
+// Cuerpos disponibles: mismo cerebro, distinto prompt y herramientas. Cada uno con su conversación.
+const PROFILES = {
+  mark: {
+    key: 'chat',
+    system: (ahora) => systemPrompt(ahora.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })),
+    tools: TOOL_DEFINITIONS,
+    names: CLIENT_TOOL_NAMES,
+    newState: newSceneState,
+    run: runTool,
+  },
+  ente: {
+    key: 'chatEnte',
+    system: (ahora) =>
+      entePrompt(
+        ahora.toLocaleString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }),
+      ),
+    tools: ENTE_TOOLS,
+    names: ENTE_TOOL_NAMES,
+    newState: newEnteState,
+    run: runEnteTool,
+  },
+};
+
+function getChatSession(markSession, profile) {
   const d = markSession.data;
-  if (!d.chat || d.chat.turns >= MAX_TURNS) {
-    const fecha = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    d.chat = { messages: [], scene: newSceneState(), system: systemPrompt(fecha), turns: 0, busy: false };
+  if (!d[profile.key] || d[profile.key].turns >= MAX_TURNS) {
+    d[profile.key] = { messages: [], scene: profile.newState(), system: profile.system(new Date()), turns: 0, busy: false, profile };
   }
-  return d.chat;
+  return d[profile.key];
 }
 
 /** Ejecuta las herramientas de un mensaje y devuelve los tool_result (uno por tool_use). */
@@ -67,12 +90,12 @@ function toolResults(chat, message, send) {
   const results = [];
   for (const block of message.content) {
     if (block.type !== 'tool_use') continue;
-    if (!CLIENT_TOOL_NAMES.has(block.name)) {
+    if (!chat.profile.names.has(block.name)) {
       results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content: `Herramienta desconocida: ${block.name}` });
       continue;
     }
     try {
-      const { input, result } = runTool(chat.scene, block.name, block.input);
+      const { input, result } = chat.profile.run(chat.scene, block.name, block.input);
       send({ type: 'tool', name: block.name, input });
       results.push({ type: 'tool_result', tool_use_id: block.id, content: result });
     } catch (err) {
@@ -88,8 +111,9 @@ export async function chatHandler(req, res) {
   if (!texto) return res.status(400).json({ error: 'Mensaje vacío' });
   if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'Falta ANTHROPIC_API_KEY en el servidor' });
 
-  const chat = getChatSession(req.markSession);
-  if (chat.busy) return res.status(409).json({ error: 'Mark todavía está respondiendo' });
+  const profile = PROFILES[req.body?.cuerpo] ?? PROFILES.mark;
+  const chat = getChatSession(req.markSession, profile);
+  if (chat.busy) return res.status(409).json({ error: 'Todavía estoy respondiendo' });
   chat.busy = true;
 
   res.writeHead(200, {
@@ -124,7 +148,7 @@ export async function chatHandler(req, res) {
           output_config: { effort: CONFIG.effort },
           cache_control: { type: 'ephemeral' },
           system: chat.system,
-          tools: [...TOOL_DEFINITIONS, ...webSearchTool()],
+          tools: [...profile.tools, ...webSearchTool()],
           messages,
         },
         { signal: abort.signal },
@@ -188,6 +212,8 @@ function errorMessage(err) {
 
 /** Borra la conversación (y el estado de la escena) de la sesión. */
 export function resetHandler(req, res) {
-  delete req.markSession.data.chat;
+  const profile = PROFILES[req.body?.cuerpo];
+  if (profile) delete req.markSession.data[profile.key];
+  else for (const p of Object.values(PROFILES)) delete req.markSession.data[p.key];
   res.json({ ok: true });
 }

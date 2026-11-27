@@ -1,0 +1,247 @@
+// Turno de conversación del ente: mismo cerebro y misma voz que Mark, pero las herramientas
+// transforman el cuerpo de código (forma, lista, reloj, búsqueda…).
+import ente from '../../shared/ente.json';
+import type { Speaker } from '../chat/conversation';
+import { streamChat } from '../chat/sse';
+import { SentenceSplitter, Timeline } from '../chat/timeline';
+import type { Entity, EnteExpression, EnteMode } from './entity';
+import type { Panel } from './panel';
+import type { FocusTimer } from './timer';
+
+export interface EnteReply {
+  user: string;
+  text: string;
+  tools: { name: string; input: Record<string, unknown> }[];
+  searches: string[];
+  error?: string;
+  interrupted?: boolean;
+}
+
+const COLORES = ente.colores as Record<string, string>;
+const ESTADOS: Record<EnteMode, string> = {
+  reposo: '',
+  escuchando: 'escuchando',
+  pensando: 'pensando',
+  hablando: 'hablando',
+  trabajando: 'trabajando',
+};
+
+export class EnteTalk {
+  readonly replies: EnteReply[] = [];
+  readonly acciones: string[] = [];
+  busy = false;
+  lastIdleAt = 0;
+  private timeline: Timeline;
+  private spoken = '';
+  private abort: AbortController | null = null;
+  private interrupted = false;
+  private current: Promise<EnteReply> | null = null;
+  private onBusy: (b: boolean) => void = () => {};
+  private subtitle = document.getElementById('subtitulo')!;
+  private estado = document.getElementById('estado')!;
+
+  constructor(
+    private entity: Entity,
+    private speaker: Speaker,
+    private panel: Panel,
+    private timer: FocusTimer,
+  ) {
+    this.timeline = new Timeline(async (text) => {
+      this.setMode('hablando');
+      this.spoken += (this.spoken ? ' ' : '') + text;
+      this.showSubtitle(this.spoken);
+      await this.speaker.say(text);
+    });
+  }
+
+  onBusyChange(fn: (b: boolean) => void) {
+    this.onBusy = fn;
+  }
+
+  setMode(m: EnteMode) {
+    this.entity.mode = m;
+    this.estado.textContent = ESTADOS[m];
+  }
+
+  setColor(name: string) {
+    const hex = COLORES[name] ?? COLORES.menta;
+    this.entity.setColor(hex);
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    document.body.style.setProperty('--ente', hex);
+    document.body.style.setProperty('--ente-dim', `rgba(${r},${g},${b},0.55)`);
+  }
+
+  showSubtitle(text: string) {
+    const MAX = 115;
+    let t = text;
+    if (t.length > MAX) {
+      t = t.slice(-MAX);
+      const cut = t.search(/[.!?…]\s/);
+      t = '…' + (cut >= 0 && cut < 80 ? t.slice(cut + 2) : t.replace(/^\S*\s/, ''));
+    }
+    this.subtitle.textContent = t;
+  }
+
+  /** Coloca el reloj: grande dentro del anillo si el ente es el reloj, si no en pequeño arriba. */
+  placeTimer() {
+    const c = this.entity.center;
+    this.timer.place(this.entity.shapeKind === 'reloj', c.y + c.radius * 0.28);
+  }
+
+  /** Cambia de forma; lo que había en el panel solo sigue si la forma nueva es la lista. */
+  async shape(spec: Parameters<Entity['transform']>[0]) {
+    if (spec.kind !== 'lista' && spec.kind !== 'buscando' && this.panel.kind) this.panel.clear();
+    const p = this.entity.transform(spec);
+    this.placeTimer();
+    await p;
+  }
+
+  private action(name: string, input: Record<string, unknown>): () => Promise<unknown> | unknown {
+    this.acciones.push(name);
+    switch (name) {
+      case 'transformarse':
+        return () => this.shape({ kind: 'emoji', emoji: String(input.emoji) });
+      case 'mostrar_texto':
+        return () => this.shape({ kind: 'texto', texto: String(input.texto) });
+      case 'mostrar_objetos':
+        return () => this.shape({ kind: 'objetos', emoji: String(input.emoji), cantidad: Number(input.cantidad) });
+      case 'mostrar_lista':
+        return async () => {
+          const items = (input.elementos as unknown[]).map(String);
+          await this.shape({ kind: 'lista' });
+          this.panel.showList(items, input.titulo ? String(input.titulo) : undefined);
+        };
+      case 'temporizador':
+        return async () => {
+          const min = Number(input.minutos);
+          if (!min) {
+            this.timer.cancel();
+            if (this.entity.shapeKind === 'reloj') await this.shape({ kind: 'orbe' });
+            return;
+          }
+          this.timer.start(min, input.etiqueta ? String(input.etiqueta) : '');
+          this.entity.setTimerFraction(1);
+          await this.shape({ kind: 'reloj' });
+        };
+      case 'volver_a_forma':
+        return () => {
+          this.panel.clear();
+          return this.shape({ kind: 'orbe' });
+        };
+      case 'set_expresion':
+        return () => this.entity.setExpression(String(input.nombre) as EnteExpression);
+      case 'cambiar_color':
+        return () => this.setColor(String(input.color));
+      default:
+        return () => console.warn('Herramienta desconocida', name);
+    }
+  }
+
+  interrupt() {
+    if (!this.busy) return;
+    this.interrupted = true;
+    this.abort?.abort();
+    this.timeline.clear();
+    this.speaker.stop();
+  }
+
+  async send(mensaje: string, opts: { hidden?: boolean } = {}): Promise<EnteReply> {
+    if (this.busy && this.interrupted && this.current) await this.current.catch(() => undefined);
+    const p = this.doSend(mensaje, opts.hidden ?? false);
+    this.current = p;
+    return p;
+  }
+
+  private async doSend(mensaje: string, hidden: boolean): Promise<EnteReply> {
+    mensaje = mensaje.trim();
+    const reply: EnteReply = { user: mensaje, text: '', tools: [], searches: [] };
+    if (!mensaje || this.busy) return reply;
+    this.interrupted = false;
+    this.abort = new AbortController();
+    this.busy = true;
+    this.onBusy(true);
+    this.speaker.stop();
+    this.timeline.clear();
+    this.spoken = '';
+    this.showSubtitle('');
+    if (!hidden) document.getElementById('tu')!.textContent = `tú: ${mensaje}`;
+    // las fuentes de la búsqueda anterior se retiran al hablar de otra cosa
+    if (this.panel.kind === 'fuentes') this.panel.clear();
+    this.setMode('pensando');
+    const splitter = new SentenceSplitter();
+    const say = (sentences: string[]) => {
+      for (const s of sentences) {
+        this.speaker.prepare?.(s);
+        this.timeline.push({ kind: 'say', text: s });
+      }
+    };
+    try {
+      for await (const ev of streamChat(mensaje, this.abort.signal, 'ente')) {
+        if (this.interrupted) break;
+        if (ev.type === 'text') {
+          reply.text += ev.text;
+          say(splitter.push(ev.text));
+        } else if (ev.type === 'tool') {
+          say(splitter.flush());
+          reply.tools.push({ name: ev.name, input: ev.input });
+          this.timeline.push({ kind: 'action', label: ev.name, run: this.action(ev.name, ev.input) });
+        } else if (ev.type === 'search') {
+          say(splitter.flush());
+          reply.searches.push(ev.query);
+          this.timeline.push({
+            kind: 'action',
+            label: 'buscar',
+            run: () => {
+              this.setMode('trabajando');
+              this.panel.showSearch(ev.query);
+              if (this.entity.shapeKind !== 'buscando') void this.shape({ kind: 'buscando' });
+            },
+          });
+        } else if (ev.type === 'search_done') {
+          this.timeline.push({
+            kind: 'action',
+            label: 'fuentes',
+            run: async () => {
+              this.panel.showSources(ev.titles ?? []);
+              await new Promise((r) => setTimeout(r, 900));
+            },
+          });
+        } else if (ev.type === 'error') {
+          reply.error = ev.message;
+        }
+      }
+    } catch (err) {
+      if (!this.interrupted) {
+        reply.error = 'Se ha cortado la conexión';
+        console.warn(err);
+      }
+    }
+    if (this.interrupted) {
+      reply.interrupted = true;
+      this.timeline.clear();
+    } else say(splitter.flush());
+    if (reply.error) {
+      this.timeline.push({
+        kind: 'action',
+        label: 'error',
+        run: () => {
+          this.entity.setExpression('triste');
+          this.showSubtitle(`⚠ ${reply.error}`);
+        },
+      });
+    }
+    await this.timeline.idle();
+    if (this.interrupted) reply.interrupted = true;
+    this.replies.push(reply);
+    // terminada la búsqueda, el cuerpo vuelve a su forma y las fuentes quedan a la vista, tenues
+    if (this.entity.shapeKind === 'buscando') {
+      void this.entity.transform(this.timer.running ? { kind: 'reloj' } : { kind: 'orbe' }).then(() => this.placeTimer());
+      this.panel.dim(true);
+    }
+    this.setMode('escuchando');
+    this.lastIdleAt = performance.now();
+    this.busy = false;
+    this.onBusy(false);
+    return reply;
+  }
+}

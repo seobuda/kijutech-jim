@@ -1,0 +1,20 @@
+{
+  "expresiones": ["neutral", "alegre", "sorprendido", "pensativo", "triste", "guiño"],
+  "colores": {
+    "menta": "#5ef2c8",
+    "verde": "#5ef27a",
+    "cian": "#4fdcff",
+    "azul": "#6f8cff",
+    "morado": "#b07bff",
+    "rosa": "#ff6fb5",
+    "rojo": "#ff5a5a",
+    "naranja": "#ffa44f",
+    "amarillo": "#ffe156",
+    "blanco": "#e9f1ff"
+  },
+  "maxObjetos": 12,
+  "maxTexto": 12,
+  "maxElementos": 5,
+  "maxElemento": 34,
+  "maxMinutos": 180
+}

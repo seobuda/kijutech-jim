@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Ente" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>Ente</title>
+  </head>
+  <body class="ente">
+    <div id="app">
+      <main id="stage">
+        <button id="silencio" type="button" aria-pressed="false" aria-label="Silenciar la voz">🔊</button>
+        <button id="audio-aviso" type="button" hidden>🔊 Toca aquí para oírme</button>
+        <button id="conversar" type="button" aria-pressed="false" title="Habla sin pulsar nada">Conversación</button>
+        <div id="ente-panel" aria-live="polite"></div>
+        <div id="ente-reloj" hidden></div>
+      </main>
+      <section id="bottom">
+        <div id="estado" aria-live="polite"></div>
+        <p id="tu"></p>
+        <p id="subtitulo" aria-live="polite"></p>
+        <form id="controles" autocomplete="off">
+          <button id="microfono" type="button" aria-label="Mantén pulsado para hablar">
+            <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor" />
+              <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" />
+            </svg>
+          </button>
+          <input id="texto" type="text" enterkeyhint="send" placeholder="Habla o escribe…" aria-label="Mensaje" maxlength="1000" />
+          <button id="enviar" type="submit" aria-label="Enviar">➤</button>
+        </form>
+      </section>
+    </div>
+    <div id="pin-screen" hidden>
+      <form id="pin-form" autocomplete="off">
+        <h1>Ente</h1>
+        <p class="ente-aviso">Soy una inteligencia artificial hecha de código.</p>
+        <p id="pin-help">Escribe el PIN para entrar</p>
+        <input id="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" aria-label="PIN" />
+        <button id="pin-btn" type="submit">Entrar</button>
+        <p id="pin-error" role="alert"></p>
+      </form>
+    </div>
+    <script type="module" src="/src/ente/main.ts"></script>
+  </body>
+</html>
