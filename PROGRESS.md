@@ -1,7 +1,7 @@
 # Progreso
 
 ## Hito actual
-**Hito 2 completado** (v0.2). Siguiente: hito 3 — chat de texto con Claude en streaming y herramientas.
+**Hito 3 completado** (v0.3). Siguiente: hito 4 — voz de salida (`/api/tts`) con sincronización de boca.
 
 ## Hecho
 - Hito 1: servidor Express (`server/`), PIN con sesión por cookie, frontend Vite + TS,
@@ -14,8 +14,13 @@
   de pruebas en `/debug`. Todo pasa por `MarkController` (`src/controller.ts`).
   Tests en `tests/hito2.spec.ts`.
 
+- Hito 3: `/api/chat` (`server/chat.js`, `server/tools.js`) con Claude en streaming (SSE) y
+  bucle de herramientas; catálogo compartido en `shared/catalogo.json`. En el navegador:
+  `src/chat/` (cliente SSE, línea de tiempo de frases y acciones, conversación) y campo de
+  texto. Tests en `tests/hito3.spec.ts` (llamadas reales a Claude).
+
 ## Falta
-- Hitos 3 a 7.
+- Hitos 4 a 7.
 
 ## Cómo retomar
 1. `npm install` y `npx playwright install chromium`.

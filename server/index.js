@@ -6,6 +6,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createAuth } from './auth.js';
+import { chatHandler, resetHandler, CONFIG as CHAT_CONFIG } from './chat.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(__dirname, '..', 'dist');
@@ -30,6 +31,8 @@ app.get('/api/session', auth.session);
 app.use('/api', auth.require);
 
 app.get('/api/ping', (req, res) => res.json({ ok: true }));
+app.post('/api/chat', chatHandler);
+app.post('/api/chat/reset', resetHandler);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }));
 
@@ -45,4 +48,5 @@ app.get(/.*/, (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`[mark] Servidor escuchando en http://localhost:${PORT}`);
+  console.log(`[mark] Claude: ${CHAT_CONFIG.model} (effort ${CHAT_CONFIG.effort})`);
 });

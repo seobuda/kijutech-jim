@@ -1,0 +1,8 @@
+{
+  "expresiones": ["neutral", "alegre", "sorprendido", "pensativo", "triste", "guiño"],
+  "gestos": ["saludar", "asentir", "negar", "encogerse", "señalar", "celebrar", "pensar", "teclear"],
+  "escenas": ["principal", "escritorio"],
+  "tiposObjeto": ["manzana", "pera", "estrella", "pelota"],
+  "maxObjetos": 12,
+  "maxCartel": 48
+}
