@@ -7,7 +7,8 @@
       "Edit",
       "Write",
       "WebFetch",
-      "WebSearch"
+      "WebSearch",
+      "PowerShell"
     ],
     "deny": [
       "Read(./.env)",
