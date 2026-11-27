@@ -157,3 +157,22 @@ conversar con fluidez sin mantener pulsado el micrófono.
 - **Interrumpir**: pulsar el micrófono mientras Mark habla corta su respuesta (se aborta el stream
   y la voz) y empieza a escucharte.
 - Pulsar para hablar sigue igual (mantener pulsado o toque-toque).
+
+## Hito 8.1: el audio no sonaba en iPhone (v0.8)
+- **Causa probable** (sin iPhone no se puede confirmar): en iOS, al abrir el micrófono el audio
+  pasa a modo grabación, se queda `suspended`/`interrupted` o sale por el auricular. En la v0.8 el
+  modo conversación conectaba el micrófono al mismo contexto de audio que la voz, y el código solo
+  reactivaba el estado `suspended` (no el `interrupted`, propio de iOS).
+- **Cambios**:
+  - El volumen del micrófono se mide en un contexto de audio aparte.
+  - El audio se reactiva en cualquier estado que no sea `running` y en cualquier toque.
+  - Se usa la API Audio Session (Safari 17+): `playback` normalmente y `play-and-record` solo
+    mientras se graba.
+  - Pulsar para hablar suelta el micrófono al terminar cada grabación.
+  - Si el audio sigue bloqueado, Mark no se cuelga: muestra "🔊 Toca aquí para oír a Mark"
+    y sigue con subtítulos.
+  - Hay un tope de seguridad por si el navegador no avisa del final del audio.
+- **Diagnóstico remoto**: el navegador envía a `/api/diag` eventos cortos (estado del audio,
+  sesión de audio, errores, modo conversación). El servidor los imprime junto a un registro
+  `[api]` de cada petición de voz y chat (sin contenido), para poder ver desde el PC qué pasa en
+  el teléfono.

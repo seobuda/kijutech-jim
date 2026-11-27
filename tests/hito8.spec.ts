@@ -78,6 +78,39 @@ test.describe('Hito 8: naturalidad, estudio de investigación y conversación fl
     expect(errors).toEqual([]);
   });
 
+  test('audio bloqueado (como en iOS): no se cuelga, avisa y un toque lo recupera', async ({ page }) => {
+    test.setTimeout(120_000);
+    await login(page);
+    // simula el estado "interrupted" de iOS: el contexto se suspende y resume() no hace nada
+    await page.evaluate(async () => {
+      const ctx = window.__mark.audio();
+      await ctx.suspend();
+      const real = ctx.resume.bind(ctx);
+      (window as unknown as { __realResume: () => Promise<void> }).__realResume = real;
+      ctx.resume = () => Promise.resolve();
+    });
+    await page.locator('#texto').fill('Dime hola en una frase corta.');
+    await page.locator('#enviar').click();
+    await expect(page.locator('#audio-aviso')).toBeVisible({ timeout: 60_000 });
+    await page.screenshot({ path: `${SHOTS}/h8-audio-bloqueado.png` });
+    // no se queda colgado: termina la respuesta con subtítulos
+    await expect.poll(() => mark(page, (m) => m.replies.length), { timeout: 60_000 }).toBe(1);
+    expect(await mark(page, (m) => m.speaker.stats.blocked)).toBeGreaterThan(0);
+    // el toque en el aviso reactiva el audio y Mark vuelve a sonar
+    await page.evaluate(() => {
+      const ctx = window.__mark.audio();
+      ctx.resume = (window as unknown as { __realResume: () => Promise<void> }).__realResume;
+    });
+    await page.locator('#audio-aviso').click();
+    await expect(page.locator('#audio-aviso')).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.__mark.audio().state)).toBe('running');
+    const played = await mark(page, (m) => m.speaker.stats.played);
+    await page.locator('#texto').fill('Dime adiós en una frase corta.');
+    await page.locator('#enviar').click();
+    await expect.poll(() => mark(page, (m) => m.replies.length), { timeout: 60_000 }).toBe(2);
+    expect(await mark(page, (m) => m.speaker.stats.played)).toBeGreaterThan(played);
+  });
+
   test('interrumpir a Mark pulsando el micrófono mientras habla', async ({ page }) => {
     test.setTimeout(120_000);
     await login(page);

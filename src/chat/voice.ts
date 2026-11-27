@@ -1,6 +1,7 @@
 // Voz de Mark: pide cada frase a /api/tts en cuanto llega (en paralelo, para reducir la espera),
 // las reproduce en orden con Web Audio y mueve la boca según el volumen del audio.
-import { getAudioContext } from '../audio';
+import { ensureAudioRunning, getAudioContext, reportAudioBlocked } from '../audio';
+import { diag } from '../diag';
 import type { Animator } from '../character/animator';
 import type { Speaker } from './conversation';
 
@@ -8,7 +9,7 @@ const MUTE_KEY = 'mark-silencio';
 
 export class VoiceSpeaker implements Speaker {
   muted = false;
-  readonly stats = { played: 0, failed: 0, maxLevel: 0 };
+  readonly stats = { played: 0, failed: 0, blocked: 0, maxLevel: 0 };
   private prepared = new Map<string, Promise<AudioBuffer | null>>();
   private source: AudioBufferSourceNode | null = null;
   private finish: (() => void) | null = null;
@@ -54,6 +55,7 @@ export class VoiceSpeaker implements Speaker {
     } catch (err) {
       console.warn('No se pudo sintetizar la voz:', err);
       this.stats.failed++;
+      diag('voz-error', { msg: String((err as Error)?.message ?? err).slice(0, 120) });
       return null;
     }
   }
@@ -69,12 +71,19 @@ export class VoiceSpeaker implements Speaker {
     this.prepared.delete(text);
     if (gen !== this.generation) return; // se paró mientras esperábamos
     if (!buffer || this.muted) return readingPause(text);
+    // el audio puede estar parado (iOS tras usar el micrófono, al volver de otra app…)
+    if (!(await ensureAudioRunning())) {
+      this.stats.blocked++;
+      diag('voz-bloqueada', { estado: getAudioContext().state });
+      reportAudioBlocked();
+      return readingPause(text);
+    }
+    if (gen !== this.generation) return;
     await this.play(buffer);
   }
 
   private play(buffer: AudioBuffer): Promise<void> {
     const ctx = getAudioContext();
-    if (ctx.state === 'suspended') void ctx.resume();
     if (!this.analyser) {
       this.analyser = ctx.createAnalyser();
       this.analyser.fftSize = 1024;
@@ -85,9 +94,13 @@ export class VoiceSpeaker implements Speaker {
     src.connect(this.analyser);
     this.source = src;
     this.stats.played++;
+    if (this.stats.played <= 3) diag('voz', { n: this.stats.played, estado: ctx.state, seg: +buffer.duration.toFixed(1) });
     return new Promise<void>((resolve) => {
+      // por si el navegador no avisa del final (audio bloqueado a mitad): seguimos igual
+      const safety = window.setTimeout(() => done(), (buffer.duration + 1.5) * 1000);
       const done = () => {
         if (this.finish !== done) return;
+        clearTimeout(safety);
         this.finish = null;
         this.source = null;
         cancelAnimationFrame(this.raf);

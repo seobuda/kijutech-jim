@@ -286,3 +286,21 @@ html, body {
   box-shadow: 0 0 0 calc(var(--nivel, 0) * 16px) rgba(43, 179, 163, 0.35);
   transition: box-shadow 0.05s;
 }
+
+#audio-aviso {
+  position: absolute;
+  top: calc(64px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 0;
+  background: #f25c54;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(242, 92, 84, 0.45);
+  white-space: nowrap;
+}
+#audio-aviso[hidden] { display: none; }

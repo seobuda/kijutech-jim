@@ -3,6 +3,8 @@
 // - Toque corto: empieza a grabar y un segundo toque termina (más cómodo para niños).
 // iOS Safari graba en audio/mp4; Chrome/Android en audio/webm.
 
+import { setAudioSession } from '../audio';
+
 const TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
 const TAP_MS = 350;
 const MAX_MS = 30_000;
@@ -117,6 +119,7 @@ export class PushToTalk {
   private async getStream(): Promise<MediaStream> {
     clearTimeout(this.releaseTimer);
     if (this.stream && this.stream.getAudioTracks().some((t) => t.readyState === 'live')) return this.stream;
+    setAudioSession('play-and-record');
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
@@ -132,6 +135,7 @@ export class PushToTalk {
   private releaseStream() {
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
+    setAudioSession('playback');
   }
 
   async start() {
@@ -177,7 +181,8 @@ export class PushToTalk {
     const type = (this.recorder?.mimeType || this.chunks[0]?.type || 'audio/webm').split(';')[0];
     const blob = new Blob(this.chunks, { type });
     this.recorder = null;
-    this.scheduleRelease();
+    // se suelta el micrófono al terminar: con él abierto iOS baja el volumen de la voz de Mark
+    this.releaseStream();
     if (this.cancelled) return this.setState('idle');
     if (blob.size < MIN_BYTES) {
       this.setState('idle');

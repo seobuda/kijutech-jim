@@ -32,6 +32,23 @@ app.get('/api/session', auth.session);
 app.use('/api', auth.require);
 
 app.get('/api/ping', (req, res) => res.json({ ok: true }));
+
+// registro breve de las peticiones de voz y chat (sin contenido) para diagnosticar desde el PC
+app.use('/api', (req, res, next) => {
+  if (!/^\/(tts|stt|chat)$/.test(req.path)) return next();
+  const start = Date.now();
+  res.on('finish', () => console.log(`[api] ${req.method} ${req.path} ${res.statusCode} ${Date.now() - start} ms`));
+  next();
+});
+
+// diagnóstico enviado por el navegador (estado del audio, errores…)
+app.post('/api/diag', (req, res) => {
+  const sid = String(req.markSession?.id ?? '').slice(0, 4);
+  const e = String(req.body?.e ?? '').slice(0, 40);
+  const d = JSON.stringify(req.body?.d ?? '').slice(0, 400);
+  console.log(`[diag ${sid}] ${e} ${d}`);
+  res.status(204).end();
+});
 app.post('/api/chat', chatHandler);
 app.post('/api/chat/reset', resetHandler);
 app.post('/api/tts', ttsHandler);

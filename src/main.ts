@@ -1,4 +1,6 @@
 import './style.css';
+import { diag, enableDiag } from './diag';
+import { audioSessionType, getAudioContext, installAudioKeepAlive, onAudioBlocked, unlockAudio } from './audio';
 import { createStage } from './stage';
 import { Animator } from './character/animator';
 import { MarkController } from './controller';
@@ -70,6 +72,7 @@ const api = {
   speaker,
   behavior,
   monitor: renderMonitor,
+  audio: getAudioContext,
   get mic() {
     return mic;
   },
@@ -86,8 +89,27 @@ declare global {
 }
 window.__mark = api;
 
+installAudioKeepAlive();
+const audioAviso = document.getElementById('audio-aviso') as HTMLButtonElement;
+onAudioBlocked(() => {
+  audioAviso.hidden = false;
+});
+audioAviso.addEventListener('click', () => {
+  unlockAudio();
+  audioAviso.hidden = true;
+  diag('audio-desbloqueo-manual', { estado: getAudioContext().state });
+});
+
 showPinScreen().then(() => {
   authenticated = true;
+  enableDiag();
+  diag('inicio', {
+    ua: navigator.userAgent.slice(0, 160),
+    audio: getAudioContext().state,
+    sesionAudio: audioSessionType(),
+    silencio: speaker.muted,
+    grabacion: typeof MediaRecorder !== 'undefined' ? MediaRecorder.isTypeSupported?.('audio/mp4') : 'no',
+  });
   ctrl.showStateLabel = true;
   ctrl.setState('escuchando');
   if (isDebug) mountDebugPanel(ctrl);

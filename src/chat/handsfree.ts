@@ -3,7 +3,8 @@
 // - Cuando hay voz y después ~1 s de silencio, envía lo grabado a /api/stt y luego a Mark.
 // - Mientras Mark piensa y habla, suelta el micrófono: no se oye a sí mismo y en iOS el sonido
 //   sigue saliendo por el altavoz (con el micrófono abierto, iOS lo baja o lo manda al auricular).
-import { getAudioContext } from '../audio';
+import { setAudioSession } from '../audio';
+import { diag } from '../diag';
 import { pickMimeType, transcribe } from './mic';
 
 export type HandsFreeState = 'apagado' | 'escuchando' | 'oyendo' | 'enviando' | 'en-pausa';
@@ -40,6 +41,8 @@ export class HandsFree {
   private windowStart = 0;
   private level = 0;
   private finishing = false;
+  /** Contexto propio solo para medir el volumen del micrófono (separado de la voz de Mark). */
+  private micCtx: AudioContext | null = null;
 
   constructor(private o: HandsFreeOptions) {}
 
@@ -50,6 +53,7 @@ export class HandsFree {
   private setState(s: HandsFreeState) {
     if (s === this.state) return;
     this.state = s;
+    diag('manos-libres', { estado: s, micCtx: this.micCtx?.state });
     this.o.onState(s);
   }
 
@@ -74,6 +78,7 @@ export class HandsFree {
   }
 
   private async openMic(): Promise<boolean> {
+    setAudioSession('play-and-record');
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -81,10 +86,16 @@ export class HandsFree {
     } catch (err) {
       const name = (err as DOMException)?.name;
       this.o.onError(name === 'NotAllowedError' ? 'Necesito permiso para usar el micrófono' : 'No puedo acceder al micrófono');
+      diag('manos-libres-error', { name });
+      setAudioSession('playback');
       return false;
     }
-    const ctx = getAudioContext();
-    if (ctx.state === 'suspended') void ctx.resume();
+    if (!this.micCtx) {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      this.micCtx = new AC();
+    }
+    const ctx = this.micCtx;
+    if (ctx.state !== 'running') await ctx.resume().catch(() => undefined);
     this.source = ctx.createMediaStreamSource(this.stream);
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 1024;
@@ -98,6 +109,8 @@ export class HandsFree {
     this.analyser = null;
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
+    // micrófono cerrado: el audio vuelve a modo reproducción (altavoz)
+    setAudioSession('playback');
   }
 
   private startRecorder() {
