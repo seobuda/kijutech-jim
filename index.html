@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#bfe8ff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Mark" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>Mark</title>
+  </head>
+  <body>
+    <div id="app">
+      <main id="stage"></main>
+      <section id="bottom">
+        <div id="estado" aria-live="polite"></div>
+        <p id="subtitulo" aria-live="polite"></p>
+        <div id="controles"></div>
+      </section>
+    </div>
+    <div id="pin-screen" hidden>
+      <form id="pin-form" autocomplete="off">
+        <h1>Hola, soy Mark</h1>
+        <p id="pin-help">Escribe el PIN para entrar</p>
+        <input id="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" aria-label="PIN" />
+        <button id="pin-btn" type="submit">Entrar</button>
+        <p id="pin-error" role="alert"></p>
+      </form>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

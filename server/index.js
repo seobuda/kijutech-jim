@@ -1,0 +1,48 @@
+// Servidor de Mark: sirve el frontend compilado y expone /api/*.
+// Las claves de API solo viven aquí (cargadas desde .env).
+import 'dotenv/config';
+import express from 'express';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createAuth } from './auth.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DIST = path.resolve(__dirname, '..', 'dist');
+const PORT = Number(process.env.PORT) || 3000;
+
+if (!process.env.APP_PIN) {
+  console.warn('[mark] AVISO: APP_PIN no está definido en .env. Nadie podrá entrar.');
+}
+
+const app = express();
+app.set('trust proxy', true); // detrás del túnel de cloudflared
+app.disable('x-powered-by');
+app.use(express.json({ limit: '1mb' }));
+
+const auth = createAuth(process.env.APP_PIN || '');
+
+// --- API pública (sin PIN) ---
+app.post('/api/login', auth.login);
+app.get('/api/session', auth.session);
+
+// --- A partir de aquí, todo /api/* exige PIN ---
+app.use('/api', auth.require);
+
+app.get('/api/ping', (req, res) => res.json({ ok: true }));
+
+app.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }));
+
+// --- Frontend compilado ---
+app.use(express.static(DIST, { index: false }));
+app.get(/.*/, (req, res) => {
+  const index = path.join(DIST, 'index.html');
+  if (!fs.existsSync(index)) {
+    return res.status(500).send('Falta compilar el frontend: ejecuta "npm run build".');
+  }
+  res.sendFile(index);
+});
+
+app.listen(PORT, () => {
+  console.log(`[mark] Servidor escuchando en http://localhost:${PORT}`);
+});
