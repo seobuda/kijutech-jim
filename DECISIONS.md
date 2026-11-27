@@ -63,3 +63,19 @@ Decisiones tomadas de forma autónoma (opción más simple que cumple el objetiv
   acciones en el orden del stream. Los gestos no bloquean la voz; las escenas y objetos sí.
 - **Instrucción anti-repetición** en el prompt: tras recibir resultados de herramientas, Mark
   no repite lo ya dicho (sin ella, Haiku repetía la frase).
+
+## Hito 4
+- **TTS con `gpt-4o-mini-tts`** (voz `ash`, configurable con `OPENAI_TTS_MODEL` /
+  `OPENAI_TTS_VOICE`) en `/v1/audio/speech`. Según la documentación actual de OpenAI está
+  obsoleto y **se apaga el 6 de enero de 2027**; su sustituto recomendado
+  (`gpt-realtime-2.1-mini`) solo funciona con la Realtime API (WebSocket), que es otro flujo de
+  trabajo. Para este MVP se mantiene la Speech API; migrar es un cambio aislado en
+  `server/voice.js`.
+- **Formato mp3** en vez de wav (que la documentación recomienda por latencia): Safari en iOS lo
+  decodifica sin problemas y pesa ~5 veces menos por datos móviles. Una frase tarda ~1-2 s.
+- **Frase a frase**: cada frase completa se pide a `/api/tts` en cuanto llega del stream (en
+  paralelo) y se reproduce en orden desde la línea de tiempo.
+- **Lip-sync** con un `AnalyserNode`: el RMS del audio, con ataque rápido y caída suave, se suma
+  a la apertura de la boca de la expresión actual.
+- **Silencio** recordado en `localStorage` (si falla, simplemente no se recuerda). Silenciado o
+  si falla la voz, cada frase se queda en el subtítulo un tiempo proporcional a su longitud.

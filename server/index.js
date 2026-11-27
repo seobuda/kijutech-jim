@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createAuth } from './auth.js';
 import { chatHandler, resetHandler, CONFIG as CHAT_CONFIG } from './chat.js';
+import { ttsHandler, sttHandler, VOICE_CONFIG } from './voice.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(__dirname, '..', 'dist');
@@ -33,6 +34,8 @@ app.use('/api', auth.require);
 app.get('/api/ping', (req, res) => res.json({ ok: true }));
 app.post('/api/chat', chatHandler);
 app.post('/api/chat/reset', resetHandler);
+app.post('/api/tts', ttsHandler);
+app.post('/api/stt', express.raw({ type: ['audio/*', 'video/mp4', 'video/webm', 'application/octet-stream'], limit: '26mb' }), sttHandler);
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }));
 
@@ -49,4 +52,5 @@ app.get(/.*/, (req, res) => {
 app.listen(PORT, () => {
   console.log(`[mark] Servidor escuchando en http://localhost:${PORT}`);
   console.log(`[mark] Claude: ${CHAT_CONFIG.model} (effort ${CHAT_CONFIG.effort})`);
+  console.log(`[mark] Voz: ${VOICE_CONFIG.ttsModel}/${VOICE_CONFIG.ttsVoice} · STT: ${VOICE_CONFIG.sttModel}`);
 });
