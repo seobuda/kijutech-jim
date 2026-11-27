@@ -9,19 +9,38 @@ test.describe('Hito 6: búsqueda web con la escena de escritorio', () => {
     test.setTimeout(180_000);
     const errors = watchErrors(page);
     await login(page);
+    // registro en la propia página de cada cambio de escena, gesto y estado (sin carreras de tiempo)
+    await page.evaluate(() => {
+      const w = window as unknown as { __log: string[] };
+      w.__log = [];
+      let last = '';
+      setInterval(() => {
+        const m = window.__mark;
+        const smoke = document.querySelector('#effects .smoke') ? 'humo' : '-';
+        const s = `${m.scene}|${m.gesture ?? '-'}|${m.state}|${smoke}`;
+        if (s !== last) w.__log.push((last = s));
+      }, 30);
+    });
     await page.locator('#texto').fill('¿Qué tiempo hace hoy en Madrid? Búscalo en internet, por favor.');
     await page.locator('#enviar').click();
 
-    // humo durante el cambio de escena
-    await expect(page.locator('#effects .smoke')).toHaveCount(1, { timeout: 60_000 });
-    await page.locator('#stage').screenshot({ path: `${SHOTS}/h6-humo.png` });
-
-    // en el escritorio, tecleando y "trabajando"
-    await expect.poll(() => mark(page, (m) => m.scene), { timeout: 30_000 }).toBe('escritorio');
-    await expect.poll(() => mark(page, (m) => m.gesture), { timeout: 30_000 }).toBe('teclear');
-    await expect(page.locator('#estado')).toHaveText(/Trabajando/, { timeout: 30_000 });
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: `${SHOTS}/h6-escritorio-tecleando.png` });
+    // capturas en los momentos clave (si se pierde alguno, no falla: lo comprueba el registro)
+    let shotSmoke = false;
+    let shotDesk = false;
+    const t0 = Date.now();
+    while ((!shotSmoke || !shotDesk) && Date.now() - t0 < 90_000) {
+      const s = await mark(page, (m) => ({ scene: m.scene, gesture: m.gesture, busy: m.busy, smoke: !!document.querySelector('#effects .smoke') }));
+      if (!shotSmoke && s.smoke) {
+        shotSmoke = true;
+        await page.locator('#stage').screenshot({ path: `${SHOTS}/h6-humo.png` });
+      } else if (!shotDesk && !s.smoke && s.scene === 'escritorio' && s.gesture === 'teclear') {
+        shotDesk = true;
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${SHOTS}/h6-escritorio-tecleando.png` });
+      }
+      if (!s.busy && Date.now() - t0 > 3000) break;
+      await page.waitForTimeout(60);
+    }
 
     await expect.poll(() => mark(page, (m) => m.replies.length), { timeout: 120_000 }).toBe(1);
     const reply = await mark(page, (m) => m.replies[0]);
@@ -39,6 +58,11 @@ test.describe('Hito 6: búsqueda web con la escena de escritorio', () => {
     expect(idx('gesto:teclear')).toBeGreaterThan(idx('cambiar_escena:escritorio'));
     expect(idx('estado:trabajando')).toBeGreaterThan(idx('cambiar_escena:escritorio'));
     expect(acc.lastIndexOf('cambiar_escena:principal')).toBeGreaterThan(idx('gesto:teclear'));
+
+    const log = await page.evaluate(() => (window as unknown as { __log: string[] }).__log);
+    console.log('Transiciones:', log.join('  →  '));
+    expect(log.some((l) => l.endsWith('|humo'))).toBe(true);
+    expect(log.some((l) => l.startsWith('escritorio|teclear|trabajando'))).toBe(true);
 
     // vuelve a la escena principal para el resumen, sin teclear, y escucha de nuevo
     expect(await mark(page, (m) => m.scene)).toBe('principal');

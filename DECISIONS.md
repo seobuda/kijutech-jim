@@ -111,3 +111,19 @@ Decisiones tomadas de forma autónoma (opción más simple que cumple el objetiv
 - **Estado `trabajando`** mientras Mark está en el escritorio (también cuando narra); `hablando`
   en la escena principal. Al cambiar de escena se deja de teclear.
 - La consulta se muestra en el subtítulo ("🔍 …") mientras busca.
+
+## Hito 7
+- **`npm run movil`** (`scripts/movil.mjs`): compila, arranca el servidor, espera a que responda,
+  abre `npx cloudflared tunnel --url http://localhost:PORT` (túnel rápido sin cuenta,
+  `*.trycloudflare.com`), espera a que la URL pública responda e imprime la URL y un **código QR**
+  (`qrcode-terminal`) para abrirla con la cámara del móvil. Si cloudflared o el servidor se paran,
+  se para todo; con `Ctrl+C` se cierra el árbol de procesos (en Windows con `taskkill /T`, por
+  ruta absoluta).
+- **`cloudflared` como dependencia de desarrollo**: `npx` usa la copia local. Si el binario no
+  se descargó en la instalación, el script lo descarga.
+- **La URL se guarda en `.movil-url`** (ignorado por git) para el test opcional
+  `tests/tunel.spec.ts`, que prueba PIN, cookie segura, chat y voz contra la URL HTTPS.
+- **Se quitó el script `dev`**: usaba `&`, que no funciona en Windows. Para desarrollar:
+  `npm run build && npm start`.
+- **Test de búsqueda sin carreras**: la página registra cada transición (escena, gesto, estado,
+  humo) y las comprobaciones se hacen sobre ese registro, no con esperas de tiempo.
