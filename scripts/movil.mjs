@@ -3,11 +3,13 @@
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import net from 'node:net';
 import { bin as cloudflaredBin, install as installCloudflared } from 'cloudflared';
 import qrcode from 'qrcode-terminal';
 
-const PORT = Number(process.env.PORT) || 3000;
-const LOCAL = `http://localhost:${PORT}`;
+const WANTED_PORT = Number(process.env.PORT) || 3000;
+let PORT = WANTED_PORT;
+let LOCAL = '';
 const isWin = process.platform === 'win32';
 const children = [];
 
@@ -56,7 +58,32 @@ async function waitFor(url, timeoutMs, label) {
   return false;
 }
 
+/** ¿Está libre el puerto? (nadie escucha en 127.0.0.1 y podemos abrirlo nosotros). */
+function portFree(port) {
+  return new Promise((resolve) => {
+    const sock = net.connect({ port, host: '127.0.0.1' });
+    sock.once('connect', () => {
+      sock.destroy();
+      resolve(false); // ya hay alguien escuchando (p. ej. WSL en el 3000)
+    });
+    sock.once('error', () => {
+      const srv = net.createServer();
+      srv.once('error', () => resolve(false));
+      srv.once('listening', () => srv.close(() => resolve(true)));
+      srv.listen(port);
+    });
+  });
+}
+
 async function main() {
+  // 0) puerto libre: el de PORT (o 3000) o el siguiente que esté libre
+  while (!(await portFree(PORT))) {
+    if (PORT - WANTED_PORT >= 20) return fail(`No hay ningún puerto libre entre ${WANTED_PORT} y ${PORT}`);
+    PORT++;
+  }
+  if (PORT !== WANTED_PORT) log(`El puerto ${WANTED_PORT} está ocupado; uso el ${PORT}.`);
+  LOCAL = `http://127.0.0.1:${PORT}`;
+
   // 1) compilar el frontend
   log('Compilando el frontend…');
   const build = spawnSync(isWin ? 'npx vite build' : 'npx', isWin ? [] : ['vite', 'build'], { stdio: 'inherit', shell: isWin });

@@ -26,6 +26,9 @@ Necesitas [Node.js](https://nodejs.org) 20 o superior.
    dirección `https://….trycloudflare.com` y un **código QR**: escanéalo con la cámara del
    móvil (o escribe la dirección), introduce el PIN y pulsa **Entrar**. `Ctrl+C` lo para todo.
 
+> Si el puerto 3000 está ocupado (en tu PC lo usa WSL), el script usa automáticamente el
+> siguiente libre (3001, 3002…).
+>
 > La dirección del túnel cambia cada vez que ejecutas `npm run movil`. Si `cloudflared` no se
 > descargó durante `npm install`, el script lo descarga la primera vez.
 

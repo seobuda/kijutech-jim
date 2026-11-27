@@ -127,3 +127,6 @@ Decisiones tomadas de forma autónoma (opción más simple que cumple el objetiv
   `npm run build && npm start`.
 - **Test de búsqueda sin carreras**: la página registra cada transición (escena, gesto, estado,
   humo) y las comprobaciones se hacen sobre ese registro, no con esperas de tiempo.
+- **Puerto libre automático en `npm run movil`**: en este PC el 3000 lo ocupa `wslrelay.exe`
+  (WSL). Si el puerto pedido está ocupado, el script usa el siguiente libre y lo avisa. El túnel
+  apunta a `127.0.0.1` para evitar ambigüedades entre IPv4 e IPv6.
