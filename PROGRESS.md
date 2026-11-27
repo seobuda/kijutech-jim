@@ -11,8 +11,6 @@
 
 ## Falta
 - Hitos 2 a 7.
-- Crear `.env` (copiando `.env.example`) con `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` y `APP_PIN`.
-  Necesario a partir del hito 3.
 
 ## Cómo retomar
 1. `npm install` y `npx playwright install chromium`.
