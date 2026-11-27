@@ -176,3 +176,37 @@ conversar con fluidez sin mantener pulsado el micrófono.
   sesión de audio, errores, modo conversación). El servidor los imprime junto a un registro
   `[api]` de cada petición de voz y chat (sin contenido), para poder ver desde el PC qué pasa en
   el teléfono.
+
+## Hito 9: el ente de código (`/ente`)
+
+Pedido por el usuario tras el análisis con Fable 5.2 ("quiero el ente funcionando ya"; la
+migración de la voz queda para después).
+- **Página aparte** (`ente.html`, ruta `/ente`) con el mismo servidor, PIN, voz y micrófono; Mark
+  queda intacto en `/`. Vite construye las dos páginas (`rolldownOptions.input`).
+- **Mismo cerebro, otro perfil**: `/api/chat` acepta `cuerpo: 'ente'`, que elige otro prompt
+  (adulto, productividad, sin infantilizar, dice que es una IA) y otras herramientas
+  (`server/ente.js`). Cada cuerpo tiene su propia conversación en la sesión. Es el primer paso
+  hacia los perfiles tipo Netflix.
+- **Canvas 2D, no WebGL**: con ~1.100 glifos activos (1.500 en total en móvil) va a 60 fps en el
+  navegador de pruebas y es más simple. Fable recomendaba WebGL2 para 8.000; se pasará si en el
+  iPhone no va fluido o se quieren muchos más glifos.
+- **Glifos con atlas**: los caracteres se pintan una vez teñidos del color del ente y cada glifo
+  es una copia de imagen (barato). 82 % ceros y unos, el resto símbolos de código.
+- **Física**: cada glifo es un muelle amortiguado hacia su punto de la forma, más ruido suave;
+  estela corta (no se borra del todo cada fotograma) para dar fluidez.
+- **Formas desde emoji y texto**: se pintan en un lienzo oculto de 220 px y se muestrean; los
+  bordes (exteriores e interiores, por cambio de luminosidad) brillan más para que se lea el
+  dibujo. Ojos en el 36 % de la altura de la silueta. Para texto y grupos, los ojos flotan encima.
+- **Ojos persistentes** en capa propia, estilo geométrico (cápsulas), con hueco negro detrás para
+  que se lean sobre cualquier forma. Sin boca: el cuerpo late con la voz.
+- **Anticipación** al transformarse: los ojos se mueven primero, el cuerpo se encoge 190 ms,
+  estalla y cada glifo viaja a su sitio con un pequeño retardo aleatorio.
+- **El texto que hay que leer es texto real** (lista, búsqueda, fuentes, reloj) en HTML, con un
+  efecto de "descifrado"; los glifos son textura, no tipografía (criterio del análisis).
+- **Temporizador en el navegador**: al terminar suena un acorde corto y se envía al ente un
+  mensaje "[Aviso automático] …" (no se muestra como tuyo) para que pregunte cómo ha ido. Si la
+  pantalla se apaga, el navegador puede pausarlo: es una limitación de la web.
+- **Batería**: 30 fps cuando está en calma, pausa con la pestaña oculta (requestAnimationFrame),
+  fondo negro puro, "reducir movimiento" respetado.
+- **La hora** va en el prompt del ente al empezar la conversación (zona Europe/Madrid) para que
+  hable con sentido de "esta tarde" o "mañana".
