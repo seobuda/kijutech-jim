@@ -79,3 +79,20 @@ Decisiones tomadas de forma autónoma (opción más simple que cumple el objetiv
   a la apertura de la boca de la expresión actual.
 - **Silencio** recordado en `localStorage` (si falla, simplemente no se recuerda). Silenciado o
   si falla la voz, cada frase se queda en el subtítulo un tiempo proporcional a su longitud.
+
+## Hito 5
+- **STT con `gpt-transcribe`** (modelo recomendado en la documentación actual de OpenAI) y
+  `languages: ['es']`; configurable con `OPENAI_STT_MODEL`. El audio se envía tal cual (cuerpo
+  binario con su `Content-Type`) y el servidor elige la extensión: `audio/webm` (Chrome/Android),
+  `audio/mp4` (iOS Safari), ogg, mp3, wav.
+- **Botón de micrófono con dos modos**: mantener pulsado (graba mientras se pulsa) o toque
+  corto (<350 ms) que empieza a grabar y se termina con otro toque, más fácil para niños.
+  Máximo 30 s. Grabaciones de menos de 1,2 KB se descartan con un aviso.
+- **El micrófono se reutiliza** entre grabaciones y se libera tras 60 s sin uso o al ocultar la
+  página (quita el indicador de grabación del sistema).
+- **Mientras Mark responde, micrófono y envío están desactivados** (sin interrupciones a mitad
+  de respuesta en este MVP).
+- **Test del formato de iOS** con `ffmpeg-static` (dependencia de desarrollo): convierte el mp3
+  de la TTS a AAC/MP4 y lo transcribe. Si el binario no está instalado, el test se salta.
+- **Test del circuito completo con micrófono falso de Chromium** que reproduce un WAV generado
+  con nuestra propia TTS.

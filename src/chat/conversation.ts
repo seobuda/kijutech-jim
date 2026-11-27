@@ -94,6 +94,8 @@ export class Conversation {
     this.timeline.clear();
     this.spoken = '';
     this.showSubtitle('');
+    const tu = document.getElementById('tu');
+    if (tu) tu.textContent = `Tú: ${mensaje}`;
     this.ctrl.setState('pensando');
     const splitter = new SentenceSplitter();
     const say = (sentences: string[]) => {

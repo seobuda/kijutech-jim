@@ -1,7 +1,7 @@
 # Progreso
 
 ## Hito actual
-**Hito 4 completado** (v0.4). Siguiente: hito 5 — voz de entrada con pulsar para hablar (`/api/stt`).
+**Hito 5 completado** (v0.5). Siguiente: hito 6 — búsqueda web con la escena de escritorio.
 
 ## Hecho
 - Hito 1: servidor Express (`server/`), PIN con sesión por cookie, frontend Vite + TS,
@@ -23,8 +23,12 @@
   frase, cola ordenada, lip-sync con Web Audio) y botón de silencio. Tests en
   `tests/hito4.spec.ts` (llamadas reales a OpenAI).
 
+- Hito 5: botón de micrófono (`src/chat/mic.ts`): mantener pulsado o toque-toque, MediaRecorder
+  (webm / mp4 en iOS) → `/api/stt` → conversación. Tests en `tests/hito5.spec.ts` (TTS → STT
+  reales, formato iOS con ffmpeg, circuito completo con micrófono falso).
+
 ## Falta
-- Hitos 5 a 7.
+- Hitos 6 y 7.
 
 ## Cómo retomar
 1. `npm install` y `npx playwright install chromium`.
