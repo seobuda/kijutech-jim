@@ -41,6 +41,7 @@ interface Limb {
 
 interface Eye {
   group: SVGGElement; // apertura (escala vertical)
+  closed: SVGPathElement; // línea del ojo cerrado
   pupil: SVGGElement;
   lid: SVGRectElement;
   cx: number;
@@ -180,7 +181,15 @@ export class MarkRig {
     el('circle', { cx: -3, cy: 7, r: 1.8, fill: '#fff', opacity: 0.8 }, pupil);
     const lid = el('rect', { x: -22, y: -26, width: 44, height: 0, fill: C.skin }, inner);
     el('ellipse', { cx: 0, cy: 0, rx: 19, ry: 24, fill: 'none', stroke: C.ink, 'stroke-width': 3 }, group);
-    return { group, pupil, lid, cx };
+    const closed = el('path', {
+      d: 'M -17,0 Q 0,11 17,0',
+      fill: 'none',
+      stroke: C.ink,
+      'stroke-width': 4,
+      'stroke-linecap': 'round',
+      opacity: 0,
+    }, pos);
+    return { group, closed, pupil, lid, cx };
   }
 
   private buildArm(side: 1 | -1): Limb {
@@ -260,6 +269,10 @@ export class MarkRig {
     const eye = (e: Eye, open: number, lid: number) => {
       const o = Math.max(0.06, Math.min(1, open));
       e.group.setAttribute('transform', `scale(${f(p.eyeScale)} ${f(o * p.eyeScale)})`);
+      // por debajo de ~25 % de apertura se funde con una línea de pestaña curva
+      const shut = Math.max(0, Math.min(1, (0.28 - o) / 0.18));
+      e.group.setAttribute('opacity', f(1 - shut));
+      e.closed.setAttribute('opacity', f(shut));
       e.pupil.setAttribute('transform', `translate(${f(p.pupilX * 7)} ${f(p.pupilY * 8)})`);
       e.lid.setAttribute('height', f(Math.max(0, Math.min(1, lid)) * 52));
     };

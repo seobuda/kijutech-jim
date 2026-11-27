@@ -24,3 +24,22 @@ Decisiones tomadas de forma autónoma (opción más simple que cumple el objetiv
 - **Servidor de tests propio (`tests/global-setup.ts`)** en lugar del `webServer` de Playwright,
   que tardaba ~1 min en cerrarse en Windows.
 - **Las capturas de los tests no se suben a git** (`tests/screenshots/` en `.gitignore`).
+
+## Hito 2
+- **`MarkController` (`src/controller.ts`) es la única API para mover a Mark**: la usan el panel
+  `/debug` y la usarán las herramientas de Claude. Valida nombres y devuelve un texto de
+  resultado (servirá como `tool_result`). Registra cada acción en `window.__mark.acciones`.
+- **Gestos como funciones del tiempo** con entrada/salida suave (0,28 s / 0,3 s); un gesto
+  nuevo sustituye al anterior. `teclear` es en bucle hasta `pararGesto()`.
+- **El guiño es momentáneo**: vuelve sola a la expresión anterior tras 1,3 s.
+- **`mostrar_objetos` añade** objetos a los que ya hay (máximo 12); `quitar_objetos` quita los
+  últimos (opcionalmente de un tipo); `limpiar_objetos` quita objetos **y** cartel.
+- **Huecos de objetos por escena**: en `principal`, en el suelo (primero a la derecha de Mark,
+  hacia donde señala); en `escritorio`, sobre la mesa.
+- **Escritorio visto de frente**: Mark sentado tras la mesa con el portátil de espaldas al
+  usuario; sus pies asoman bajo la mesa.
+- **Humo**: 46 partículas + un velo suave; el cambio de escena ocurre a mitad (0,5 s), con la
+  pose del cuerpo copiada al instante para que no se vea el salto.
+- **viewBox `0 -40 400 680`** y fondos más anchos que el viewBox para pantallas de cualquier
+  proporción.
+- **Cartel**: hasta 48 caracteres, en una o dos líneas; si no cabe, se comprime.

@@ -3,6 +3,20 @@
 // (respiración, parpadeo, movimientos de cabeza, mirada).
 import { BASE_POSE, POSE_KEYS, clonePose, type Pose } from './pose';
 import type { MarkRig } from './mark';
+import { EXPRESSION_POSES, type Expresion } from './expressions';
+import { GESTURES, RELATIVE_KEYS, type Gesto } from './gestures';
+
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+interface ActiveGesture {
+  name: Gesto;
+  start: number;
+  stopAt: number | null;
+  done: () => void;
+}
 
 /** Una capa modifica la pose objetivo en cada fotograma. */
 export type Layer = (target: Pose, t: number) => void;
@@ -27,6 +41,36 @@ export class Animator {
   private doubleBlink = false;
   private last = 0;
   private raf = 0;
+
+  expression: Expresion = 'neutral';
+  private gesture: ActiveGesture | null = null;
+
+  get gestureName(): Gesto | null {
+    return this.gesture?.name ?? null;
+  }
+
+  setExpression(name: Expresion) {
+    this.expression = name;
+  }
+
+  /** Lanza un gesto. Resuelve cuando termina (o cuando se detiene, si es en bucle). */
+  playGesture(name: Gesto): Promise<void> {
+    this.gesture?.done();
+    return new Promise((resolve) => {
+      this.gesture = { name, start: this.last, stopAt: null, done: resolve };
+    });
+  }
+
+  /** Detiene el gesto actual con una salida suave. */
+  stopGesture() {
+    const g = this.gesture;
+    if (g && g.stopAt === null) g.stopAt = this.last - g.start;
+  }
+
+  /** Copia al instante los valores de cuerpo de la base (para cambios de escena ocultos por el humo). */
+  snapToBase() {
+    this.current = { ...this.current, ...this.base, ...pickFace(this.current) };
+  }
 
   constructor(private rig: MarkRig, private svg: SVGSVGElement) {
     const onPointer = (e: PointerEvent) => this.lookAtClient(e.clientX, e.clientY);
@@ -61,7 +105,9 @@ export class Animator {
 
     // 1) Objetivo = base de la escena + capas (expresión, gesto, ...)
     const target = clonePose(this.base);
+    Object.assign(target, EXPRESSION_POSES[this.expression]);
     for (const layer of this.layers.values()) layer(target, t);
+    this.applyGesture(target, t);
 
     // 2) Mirada: sigue el puntero; si está quieto, vaga por la escena
     let look = { x: 0, y: 0.1 };
@@ -139,4 +185,44 @@ export class Animator {
   }
 
   renderedPose: Pose = clonePose(BASE_POSE);
+
+  private applyGesture(target: Pose, t: number) {
+    const g = this.gesture;
+    if (!g) return;
+    const def = GESTURES[g.name];
+    const s = t - g.start;
+    let w = smoothstep(0, 0.28, s);
+    let finished = false;
+    if (def.loop) {
+      if (g.stopAt !== null) {
+        w *= 1 - smoothstep(g.stopAt, g.stopAt + 0.3, s);
+        finished = s > g.stopAt + 0.3;
+      }
+    } else {
+      const end = g.stopAt !== null ? Math.min(def.duration, g.stopAt + 0.3) : def.duration;
+      w *= smoothstep(0, 0.3, end - s);
+      finished = s >= end;
+    }
+    if (finished) {
+      this.gesture = null;
+      g.done();
+      return;
+    }
+    const p = def.loop ? (s / def.duration) % 1 : Math.min(1, s / def.duration);
+    const values = def.pose(p, s);
+    for (const [k, v] of Object.entries(values) as [keyof Pose, number][]) {
+      const goal = RELATIVE_KEYS.has(k) ? target[k] + v : v;
+      target[k] += (goal - target[k]) * w;
+    }
+  }
+}
+
+const FACE_KEYS: (keyof Pose)[] = [
+  'eyeL_open', 'eyeR_open', 'eyeScale', 'lidL', 'lidR', 'pupilX', 'pupilY',
+  'browL_y', 'browR_y', 'browL_rot', 'browR_rot', 'mouthW', 'mouthOpen', 'mouthSmile', 'mouthX', 'blush',
+];
+function pickFace(p: Pose): Partial<Pose> {
+  const out: Partial<Pose> = {};
+  for (const k of FACE_KEYS) out[k] = p[k];
+  return out;
 }
