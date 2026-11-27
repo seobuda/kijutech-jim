@@ -99,6 +99,8 @@ export class MarkController {
     const run = this.sceneBusy.then(async () => {
       if (s === this.scene) return;
       await smoke(this.stage.effects, () => {
+        // teclear solo tiene sentido en el escritorio: al cambiar de escena se deja
+        if (this.animator.gestureName === 'teclear') this.animator.stopGesture();
         this.scene = s;
         renderScene(this.stage, s);
         this.animator.base = { ...SCENE_POSES[s] };

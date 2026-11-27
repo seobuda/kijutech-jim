@@ -51,6 +51,6 @@ app.get(/.*/, (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`[mark] Servidor escuchando en http://localhost:${PORT}`);
-  console.log(`[mark] Claude: ${CHAT_CONFIG.model} (effort ${CHAT_CONFIG.effort})`);
+  console.log(`[mark] Claude: ${CHAT_CONFIG.model} (effort ${CHAT_CONFIG.effort}, búsqueda ${CHAT_CONFIG.webSearch})`);
   console.log(`[mark] Voz: ${VOICE_CONFIG.ttsModel}/${VOICE_CONFIG.ttsVoice} · STT: ${VOICE_CONFIG.sttModel}`);
 });
