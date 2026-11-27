@@ -1,6 +1,8 @@
 // Turno de conversación: envía el mensaje, convierte el stream en una línea de tiempo
 // (frases + acciones) y gestiona los estados escuchando → pensando → hablando → escuchando.
 import type { MarkController } from '../controller';
+import type { Behavior } from '../character/behavior';
+import { renderMonitor } from '../scene/scenes';
 import { streamChat } from './sse';
 import { SentenceSplitter, Timeline } from './timeline';
 
@@ -18,6 +20,7 @@ export interface Reply {
   tools: { name: string; input: Record<string, unknown> }[];
   searches: string[];
   error?: string;
+  interrupted?: boolean;
 }
 
 export class Conversation {
@@ -27,15 +30,28 @@ export class Conversation {
   private subtitle: HTMLElement;
   private spoken = '';
   private onBusy: (busy: boolean) => void = () => {};
+  private deskTimer = 0;
+  private abort: AbortController | null = null;
+  private interrupted = false;
+  private current: Promise<Reply> | null = null;
+  /** Momento (ms) en que Mark terminó de responder por última vez. */
+  lastIdleAt = 0;
+  /** Tras este tiempo sin hablar en el escritorio, Mark vuelve (con humo) a la escena principal. */
+  deskIdleMs = 90_000;
 
   constructor(
     private ctrl: MarkController,
     private speaker: Speaker,
+    private behavior: Behavior,
   ) {
     this.subtitle = document.getElementById('subtitulo')!;
     this.timeline = new Timeline(async (text) => {
-      // en el escritorio Mark está trabajando (investiga y narra); en la escena principal, habla
-      this.ctrl.setState(this.ctrl.scene === 'escritorio' ? 'trabajando' : 'hablando');
+      // al hablar se gira a cámara: si estaba tecleando, deja el teclado
+      if (this.ctrl.animator.gestureName === 'teclear') this.ctrl.animator.stopGesture();
+      this.behavior.setLookAtMonitor(false);
+      this.behavior.setMode('hablando');
+      this.behavior.sentenceStart(text);
+      this.ctrl.setState('hablando');
       this.spoken += (this.spoken ? ' ' : '') + text;
       this.showSubtitle(this.spoken);
       await this.speaker.say(text);
@@ -71,7 +87,10 @@ export class Conversation {
         return () => c.setExpresion(String(input.nombre));
       case 'gesto':
         // los gestos no bloquean la voz: Mark habla mientras gesticula
-        return () => void c.gesto(String(input.nombre)).catch(console.warn);
+        return () => {
+          if (input.nombre === 'teclear') this.startWorking();
+          void c.gesto(String(input.nombre)).catch(console.warn);
+        };
       case 'cambiar_escena':
         return () => c.cambiarEscena(String(input.nombre));
       case 'mostrar_objetos':
@@ -87,10 +106,45 @@ export class Conversation {
     }
   }
 
+  /** Mark trabaja en el ordenador: teclea mirando el monitor. */
+  private startWorking() {
+    this.behavior.setLookAtMonitor(true);
+    this.behavior.setMode('trabajando');
+    this.ctrl.setState('trabajando');
+  }
+
+  /** Programa la vuelta discreta a la escena principal si se queda mucho rato en el escritorio. */
+  private scheduleDeskReturn() {
+    clearTimeout(this.deskTimer);
+    if (this.ctrl.scene !== 'escritorio') return;
+    this.deskTimer = window.setTimeout(() => {
+      if (!this.busy && this.ctrl.scene === 'escritorio') void this.ctrl.cambiarEscena('principal');
+    }, this.deskIdleMs);
+  }
+
+  /** Corta a Mark mientras piensa o habla (el usuario quiere decir algo). */
+  interrupt() {
+    if (!this.busy) return;
+    this.interrupted = true;
+    this.abort?.abort();
+    this.timeline.clear();
+    this.speaker.stop();
+  }
+
   async send(mensaje: string): Promise<Reply> {
+    // si se acaba de interrumpir, espera a que termine de recoger el turno anterior
+    if (this.busy && this.interrupted && this.current) await this.current.catch(() => undefined);
+    const p = this.doSend(mensaje);
+    this.current = p;
+    return p;
+  }
+
+  private async doSend(mensaje: string): Promise<Reply> {
     mensaje = mensaje.trim();
     const reply: Reply = { user: mensaje, text: '', tools: [], searches: [] };
     if (!mensaje || this.busy) return reply;
+    this.interrupted = false;
+    this.abort = new AbortController();
     this.setBusy(true);
     this.speaker.stop();
     this.timeline.clear();
@@ -98,7 +152,9 @@ export class Conversation {
     this.showSubtitle('');
     const tu = document.getElementById('tu');
     if (tu) tu.textContent = `Tú: ${mensaje}`;
+    clearTimeout(this.deskTimer);
     this.ctrl.setState('pensando');
+    this.behavior.setMode('pensando');
     const splitter = new SentenceSplitter();
     const say = (sentences: string[]) => {
       for (const s of sentences) {
@@ -107,7 +163,8 @@ export class Conversation {
       }
     };
     try {
-      for await (const ev of streamChat(mensaje)) {
+      for await (const ev of streamChat(mensaje, this.abort.signal)) {
+        if (this.interrupted) break;
         if (ev.type === 'text') {
           reply.text += ev.text;
           say(splitter.push(ev.text));
@@ -128,9 +185,22 @@ export class Conversation {
             label: 'buscar',
             run: async () => {
               if (this.ctrl.scene !== 'escritorio') await this.ctrl.cambiarEscena('escritorio');
+              renderMonitor({ query: ev.query, results: [], status: 'buscando' });
               if (this.ctrl.animator.gestureName !== 'teclear') void this.ctrl.gesto('teclear');
-              this.ctrl.setState('trabajando');
+              this.startWorking();
               this.showSubtitle(`🔍 ${ev.query}`);
+            },
+          });
+        } else if (ev.type === 'search_done') {
+          // los resultados aparecen en el monitor y Mark los lee un momento antes de contarlo
+          this.timeline.push({
+            kind: 'action',
+            label: 'resultados',
+            run: async () => {
+              renderMonitor({ status: 'resultados', results: ev.titles ?? [] });
+              if (this.ctrl.animator.gestureName === 'teclear') this.ctrl.animator.stopGesture();
+              this.startWorking();
+              await new Promise((r) => setTimeout(r, 900));
             },
           });
         } else if (ev.type === 'error') {
@@ -138,20 +208,15 @@ export class Conversation {
         }
       }
     } catch (err) {
-      reply.error = 'Se ha cortado la conexión';
-      console.warn(err);
+      if (!this.interrupted) {
+        reply.error = 'Se ha cortado la conexión';
+        console.warn(err);
+      }
     }
-    say(splitter.flush());
-    // si investigó y no volvió a la escena principal, vuelve al terminar
-    if (reply.searches.length) {
-      this.timeline.push({
-        kind: 'action',
-        label: 'volver',
-        run: async () => {
-          if (this.ctrl.scene === 'escritorio') await this.ctrl.cambiarEscena('principal');
-        },
-      });
-    }
+    if (this.interrupted) {
+      reply.interrupted = true;
+      this.timeline.clear();
+    } else say(splitter.flush());
     if (reply.error) {
       this.timeline.push({
         kind: 'action',
@@ -163,8 +228,16 @@ export class Conversation {
       });
     }
     await this.timeline.idle();
+    // también cuenta como interrumpida si se cortó mientras hablaba (con la respuesta ya recibida)
+    if (this.interrupted) reply.interrupted = true;
     this.replies.push(reply);
+    // Mark se queda donde está (en el escritorio sigue en su estudio, mirando a cámara)
+    if (this.ctrl.animator.gestureName === 'teclear') this.ctrl.animator.stopGesture();
+    this.behavior.setLookAtMonitor(false);
+    this.behavior.setMode('escuchando');
+    this.scheduleDeskReturn();
     this.ctrl.setState('escuchando');
+    this.lastIdleAt = performance.now();
     this.setBusy(false);
     return reply;
   }

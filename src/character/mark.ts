@@ -63,6 +63,10 @@ export class MarkRig {
   private teeth: SVGRectElement;
   private cheeks: SVGGElement;
   private mouthGroup: SVGGElement;
+  private features: SVGGElement;
+  private ears: SVGGElement[] = [];
+  private hair: SVGGElement;
+  private nose: SVGEllipseElement;
 
   constructor(parent: SVGElement, defs: SVGDefsElement) {
     this.root = el('g', { id: 'mark' }, parent);
@@ -106,29 +110,35 @@ export class MarkRig {
     const face = el('g', { transform: `translate(0 ${HEAD_CY})` }, this.head);
     // orejas
     for (const s of [-1, 1]) {
-      el('ellipse', { cx: s * 82, cy: 6, rx: 17, ry: 21, fill: C.skin, stroke: C.skinShade, 'stroke-width': 3 }, face);
-      el('ellipse', { cx: s * 84, cy: 6, rx: 8, ry: 11, fill: C.skinShade }, face);
+      const ear = el('g', {}, face);
+      el('ellipse', { cx: s * 82, cy: 6, rx: 17, ry: 21, fill: C.skin, stroke: C.skinShade, 'stroke-width': 3 }, ear);
+      el('ellipse', { cx: s * 84, cy: 6, rx: 8, ry: 11, fill: C.skinShade }, ear);
+      this.ears.push(ear);
     }
     el('ellipse', { cx: 0, cy: 0, rx: 84, ry: 78, fill: C.skin, stroke: C.skinShade, 'stroke-width': 3 }, face);
     // pelo
+    this.hair = el('g', {}, face);
     el('path', {
       d: 'M -80,-14 C -88,-66 -44,-82 0,-80 C 44,-82 88,-66 80,-14 C 70,-38 54,-48 34,-44 C 20,-56 -6,-58 -22,-48 C -42,-54 -68,-42 -80,-14 Z',
       fill: C.hair,
-    }, face);
+    }, this.hair);
     el('path', {
       d: 'M -6,-78 C -14,-104 10,-118 26,-104 C 18,-108 8,-102 10,-90',
       fill: 'none',
       stroke: C.hair,
       'stroke-width': 9,
       'stroke-linecap': 'round',
-    }, face);
+    }, this.hair);
+
+    // rasgos de la cara: se desplazan juntos al girar la cabeza (efecto 3/4)
+    this.features = el('g', {}, face);
 
     // mejillas
-    this.cheeks = el('g', {}, face);
+    this.cheeks = el('g', {}, this.features);
     for (const s of [-1, 1]) el('ellipse', { cx: s * 52, cy: 26, rx: 13, ry: 9, fill: C.cheek }, this.cheeks);
 
     // ojos
-    this.eyes = { L: this.buildEye(face, defs, -30, 'L'), R: this.buildEye(face, defs, 30, 'R') };
+    this.eyes = { L: this.buildEye(this.features, defs, -30, 'L'), R: this.buildEye(this.features, defs, 30, 'R') };
 
     // cejas
     const brow = (x: number) =>
@@ -139,14 +149,14 @@ export class MarkRig {
         'stroke-width': 7,
         'stroke-linecap': 'round',
         'data-x': x,
-      }, face);
+      }, this.features);
     this.brows = { L: brow(-30), R: brow(30) };
 
     // nariz
-    el('ellipse', { cx: 0, cy: 16, rx: 9, ry: 7, fill: C.skinShade }, face);
+    this.nose = el('ellipse', { cx: 0, cy: 16, rx: 9, ry: 7, fill: C.skinShade }, this.features);
 
     // boca
-    this.mouthGroup = el('g', {}, face);
+    this.mouthGroup = el('g', {}, this.features);
     const clip = el('clipPath', { id: 'mouth-clip' }, defs);
     this.mouthClip = el('path', {}, clip);
     this.mouth = el('path', { fill: C.mouth }, this.mouthGroup);
@@ -265,10 +275,19 @@ export class MarkRig {
     this.fingers.L.setAttribute('transform', `scale(1 ${f(Math.max(0.001, p.handL_point))})`);
     this.fingers.R.setAttribute('transform', `scale(1 ${f(Math.max(0.001, p.handR_point))})`);
 
-    // ojos
+    // giro de cabeza (2.5D): los rasgos van hacia el lado al que mira, orejas y pelo al contrario
+    const turn = Math.max(-1, Math.min(1, p.headTurn));
+    this.features.setAttribute('transform', `translate(${f(turn * 26)} 0)`);
+    this.nose.setAttribute('cx', f(turn * 7));
+    this.ears[0].setAttribute('transform', `translate(${f(-turn * 9 + (turn > 0 ? turn * 6 : 0))} 0)`);
+    this.ears[1].setAttribute('transform', `translate(${f(-turn * 9 + (turn < 0 ? turn * 6 : 0))} 0)`);
+    this.hair.setAttribute('transform', `translate(${f(turn * 5)} 0)`);
+
+    // ojos (el más alejado se estrecha al girar)
     const eye = (e: Eye, open: number, lid: number) => {
       const o = Math.max(0.06, Math.min(1, open));
-      e.group.setAttribute('transform', `scale(${f(p.eyeScale)} ${f(o * p.eyeScale)})`);
+      const far = e.cx < 0 ? Math.max(0, turn) : Math.max(0, -turn);
+      e.group.setAttribute('transform', `scale(${f(p.eyeScale * (1 - far * 0.28))} ${f(o * p.eyeScale)})`);
       // por debajo de ~25 % de apertura se funde con una línea de pestaña curva
       const shut = Math.max(0, Math.min(1, (0.28 - o) / 0.18));
       e.group.setAttribute('opacity', f(1 - shut));

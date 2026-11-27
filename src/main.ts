@@ -2,19 +2,23 @@ import './style.css';
 import { createStage } from './stage';
 import { Animator } from './character/animator';
 import { MarkController } from './controller';
+import { Behavior } from './character/behavior';
+import { renderMonitor } from './scene/scenes';
 import { showPinScreen } from './pin';
 import { mountDebugPanel } from './debug';
 import { Conversation } from './chat/conversation';
 import { VoiceSpeaker } from './chat/voice';
 import { PushToTalk } from './chat/mic';
+import { HandsFree } from './chat/handsfree';
 
 const stage = createStage(document.getElementById('stage')!);
 const animator = new Animator(stage.rig, stage.svg);
 const ctrl = new MarkController(stage, animator);
+const behavior = new Behavior(animator);
 animator.start();
 
 const speaker = new VoiceSpeaker(animator);
-const conversation = new Conversation(ctrl, speaker);
+const conversation = new Conversation(ctrl, speaker, behavior);
 let authenticated = false;
 const isDebug = location.pathname.replace(/\/+$/, '') === '/debug';
 
@@ -64,8 +68,13 @@ const api = {
   },
   conversation,
   speaker,
+  behavior,
+  monitor: renderMonitor,
   get mic() {
     return mic;
+  },
+  get handsFree() {
+    return handsFree;
   },
   animator,
   ctrl,
@@ -106,10 +115,12 @@ const micBtn = document.getElementById('microfono') as HTMLButtonElement;
 const subtitle = document.getElementById('subtitulo')!;
 const mic = new PushToTalk({
   button: micBtn,
-  canStart: () => authenticated && !conversation.busy,
+  canStart: () => authenticated && !handsFree.enabled,
   onStart: () => {
+    // pulsar mientras Mark habla le interrumpe: quieres decir algo
+    conversation.interrupt();
     speaker.stop();
-    ctrl.setExpresion('neutral');
+    behavior.setMode('escuchando');
   },
   onState: (s) => {
     micBtn.classList.toggle('grabando', s === 'recording');
@@ -131,9 +142,58 @@ const mic = new PushToTalk({
   },
 });
 
+// --- Modo conversación (manos libres) ---
+const talkBtn = document.getElementById('conversar') as HTMLButtonElement;
+const HF_LABEL: Record<string, string> = {
+  escuchando: '🎧 Te escucho…',
+  oyendo: '🎙️ …',
+  enviando: '…',
+};
+const handsFree = new HandsFree({
+  // escucha solo cuando Mark ha terminado (y medio segundo después, para no oír su última palabra)
+  canListen: () => !conversation.busy && performance.now() - conversation.lastIdleAt > 500,
+  onState: (s) => {
+    document.body.dataset.conversacion = s;
+    talkBtn.classList.toggle('activo', s !== 'apagado');
+    talkBtn.setAttribute('aria-pressed', String(s !== 'apagado'));
+    micBtn.classList.toggle('manos-libres', s !== 'apagado');
+    if (s === 'escuchando' || s === 'oyendo') {
+      behavior.setMode('escuchando');
+      ctrl.setState('escuchando');
+      if (!conversation.busy) subtitle.textContent = HF_LABEL[s];
+    } else if (s === 'enviando') {
+      behavior.setMode('pensando');
+      ctrl.setState('pensando');
+      subtitle.textContent = HF_LABEL[s];
+    }
+  },
+  onLevel: (level) => {
+    behavior.userLevel = level;
+    micBtn.style.setProperty('--nivel', level.toFixed(2));
+  },
+  onText: (text) => void conversation.send(text),
+  onError: (message) => {
+    subtitle.textContent = message;
+  },
+});
+talkBtn.addEventListener('click', async () => {
+  if (!authenticated) return;
+  if (handsFree.enabled) {
+    handsFree.disable();
+    subtitle.textContent = 'Modo conversación apagado';
+  } else {
+    conversation.interrupt();
+    await handsFree.enable();
+  }
+});
+// en modo conversación, tocar el micrófono interrumpe a Mark para hablarle
+micBtn.addEventListener('click', () => {
+  if (handsFree.enabled) conversation.interrupt();
+});
+
 conversation.onBusyChange((busy) => {
   sendBtn.disabled = busy;
-  micBtn.disabled = busy;
+  micBtn.setAttribute('aria-label', busy ? 'Interrumpir a Mark' : 'Mantén pulsado para hablar');
   form.classList.toggle('ocupado', busy);
 });
 form.addEventListener('submit', (e) => {

@@ -1,7 +1,8 @@
 # Progreso
 
 ## Hito actual
-**Hito 7 completado** (v0.7). **El MVP está terminado**: los 7 hitos están hechos y verificados.
+**Hito 8 completado** (v0.8): mejoras tras la primera prueba en iPhone (lenguaje corporal, estudio
+de investigación tipo youtuber que se mantiene, modo conversación manos libres e interrupción).
 
 ## Hecho
 - Hito 1: servidor Express (`server/`), PIN con sesión por cookie, frontend Vite + TS,
@@ -14,13 +15,16 @@
 - Hito 5: pulsar para hablar (MediaRecorder: webm / mp4 en iOS) → `/api/stt` → conversación.
 - Hito 6: búsqueda web (herramienta `web_search` de Anthropic) con la coreografía de escritorio.
 - Hito 7: `npm run movil` (build + servidor + túnel cloudflared + URL y QR) y `README.md`.
+- Hito 8: capa de comportamiento (`src/character/behavior.ts`), giro de cabeza 2.5D, estudio con
+  monitor (`src/scene/scenes.ts`), modo conversación (`src/chat/handsfree.ts`) e interrupción.
 
-Tests: `npm test` (21 tests: 20 pasan con llamadas reales a Claude y OpenAI y 1 opcional del
+Tests: `npm test` (24 tests: 23 pasan con llamadas reales a Claude y OpenAI y 1 opcional del
 túnel, que se salta salvo que se le pase `MARK_URL`/`MARK_PIN`).
 
 ## Falta (no lo puedo verificar yo)
 Las pruebas en un teléfono real: micrófono, sonido por el altavoz, desbloqueo de audio en iOS,
-toque, PWA instalada y datos móviles. Los pasos exactos están en el `README.md`, sección "Qué NO
+toque, PWA instalada, datos móviles y el modo conversación en iPhone (volumen y permiso del
+micrófono al reabrirlo). Los pasos exactos están en el `README.md`, sección "Qué NO
 se ha podido verificar".
 
 ## Avisos
