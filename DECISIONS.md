@@ -223,3 +223,21 @@ migración de la voz queda para después).
   "Entrar" (y, si falla, en el siguiente toque). Se escucha siempre; en iPhone los eventos solo
   llegan tras conceder el permiso. Con el móvil en horizontal se intercambian los ejes.
 - Con "reducir movimiento" el giro es un 30 %. Mientras se inclina no se baja a 30 fps.
+
+## Hito 11: más vida en el ente (asentir, sacudida, cámara, ánimo)
+
+- **Asentir**: con el volumen de tu voz (modo conversación) asiente en las subidas tras una
+  pausa (como mucho cada 1,4 s, al 60 %) y una vez al acabar de hablar. Con pulsar para hablar no
+  se mide tu volumen (no se abre otro contexto de audio, delicado en iOS): asiente a intervalos de
+  1,5–2,7 s mientras grabas y una vez al soltar.
+- **Sacudida**: `devicemotion`, dos picos de aceleración > 14 m/s² en menos de 0,8 s. iOS pide un
+  permiso aparte (`DeviceMotionEvent.requestPermission`) y se pide en el mismo toque de "Entrar".
+  Efecto: impulso aleatorio a todos los glifos, ojos girando 1,8 s y recomposición por los muelles.
+- **Cámara ("Mírame")**: opcional, con botón, porque pide permiso y gasta batería. MediaPipe Tasks
+  Vision 1.2.3 con BlazeFace (modelo de 230 KB en `public/models`, wasm servido desde
+  `node_modules` en `/mediapipe`), cargado solo al activarlo. GPU y, si falla, CPU. 8 análisis por
+  segundo sobre vídeo de 320×240. Todo local: no se envían imágenes. Se apaga al ocultar la app.
+  Confianza mínima 0,6 (con 0,5 la cámara de pruebas de Chrome daba falsos positivos).
+- **Ánimo por hora** (hora local del móvil): mañana 7–12, día 12–20, tarde 20–23, noche 23–7.
+  Cambia la velocidad del movimiento ambiental (no la de las transformaciones), el brillo, un
+  tinte suave sobre el color elegido y cuánto entorna los ojos. Transición lenta (~2 s).
