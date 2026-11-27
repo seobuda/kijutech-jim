@@ -78,6 +78,10 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
 
 - **Está vivo**: respira, el contorno ondula, los glifos cambian, parpadea y mira a su alrededor.
   Si le tocas, los glifos se apartan del dedo y sale una onda; te mira.
+- **Giroscopio**: si inclinas el móvil, el ente gira en 3D (tiene volumen: los glifos de delante
+  se mueven más que los de atrás, los ojos se van hacia ese lado y el polvo del fondo se mueve al
+  revés). Si te quedas quieto en otra postura, vuelve poco a poco al centro. En iPhone pide permiso
+  para el "movimiento y orientación" al pulsar **Entrar**: acéptalo.
 - **Estados**: escuchando (se abre y ondula con tu voz), pensando (se encoge y gira por dentro,
   mira arriba), hablando (late con el volumen de su voz, sin boca), trabajando (anillos que giran).
 - **Se transforma** (anticipa: se encoge, estalla y se recompone en ~1 s):
@@ -165,7 +169,8 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    altavoz con volumen normal** (iOS baja el volumen si el micrófono está abierto; por eso Mark lo
    suelta mientras habla) y que después vuelve a escucharte solo, **sin volver a pedir permiso**.
    Si Safari pide permiso cada vez, dímelo.
-9. **El ente en el iPhone** (`/ente`): que vaya fluido (debería ir a 30–60 fps), cuánta batería
+9. **El ente en el iPhone** (`/ente`): que al pulsar Entrar pida permiso de movimiento y que al
+   inclinar el móvil gire (si lo rechazaste: cierra la pestaña de Safari y vuelve a abrirla); que vaya fluido (debería ir a 30–60 fps), cuánta batería
    gasta en 15–30 minutos, y cómo se ven los emojis (en iPhone se dibujan con los de Apple, que
    no he podido ver). Prueba: "transfórmate en un gato", "pon un temporizador de 1 minuto" (y
    espera el aviso con el móvil desbloqueado), "organízame la mañana…".

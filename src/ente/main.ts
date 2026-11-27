@@ -12,6 +12,7 @@ import { Entity, type EnteExpression } from './entity';
 import { Panel } from './panel';
 import { FocusTimer } from './timer';
 import { EnteTalk } from './talk';
+import { setupMotion } from './motion';
 import type { ShapeSpec } from './shapes';
 
 const stage = document.getElementById('stage')!;
@@ -22,6 +23,10 @@ const timer = new FocusTimer(document.getElementById('ente-reloj')!);
 const speaker = new VoiceSpeaker(entity);
 const talk = new EnteTalk(entity, speaker, panel, timer);
 const subtitle = document.getElementById('subtitulo')!;
+// giroscopio: el permiso de iOS se pide en el toque de "Entrar" (o en el primer toque si falló)
+const motion = setupMotion(entity);
+document.getElementById('pin-btn')!.addEventListener('click', () => motion.request(), true);
+stage.addEventListener('pointerdown', () => motion.request());
 let authenticated = false;
 const isDebug = /\/debug\/?$/.test(location.pathname);
 
@@ -66,6 +71,9 @@ const api = {
   },
   get stats() {
     return entity.stats;
+  },
+  get tilt() {
+    return { ...entity.tiltState, motion: motion.active };
   },
   get subtitulo() {
     return subtitle.textContent ?? '';
@@ -244,6 +252,13 @@ function mountDebug() {
   for (const m of ['escuchando', 'pensando', 'hablando', 'trabajando'] as const) add(m, () => talk.setMode(m));
   for (const x of ente.expresiones) add(x, () => entity.setExpression(x as EnteExpression));
   for (const c of Object.keys(ente.colores)) add(c, () => talk.setColor(c));
+  const tilt = (g: number, b: number) => () => {
+    entity.setOrientation(0, 0);
+    setTimeout(() => entity.setOrientation(g, b), 30);
+  };
+  add('↶ inclinar', tilt(-25, 0));
+  add('↷ inclinar', tilt(25, 0));
+  add('⤒ inclinar', tilt(0, -25));
   add('voz 0.8', () => {
     entity.mouthLevel = 0.8;
     setTimeout(() => (entity.mouthLevel = 0), 1500);

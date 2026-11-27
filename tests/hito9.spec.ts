@@ -135,4 +135,41 @@ test.describe('Hito 9: el ente de código', () => {
     await page.screenshot({ path: `${SHOTS}/h9-busqueda-resumen.png` });
     expect(errors).toEqual([]);
   });
+
+  test('giroscopio: al inclinar el móvil el ente gira en 3D', async ({ page }) => {
+    test.setTimeout(60_000);
+    const errors = watchErrors(page);
+    await loginEnte(page, '/ente/debug');
+    // simula el sensor del móvil (el mismo evento que da el iPhone)
+    const orient = (gamma: number, beta: number) =>
+      page.evaluate(([g, b]) => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: b, gamma: g })), [gamma, beta]);
+    await orient(0, 40); // postura de referencia: móvil en la mano
+    await page.waitForTimeout(1500);
+    expect(await ente(page, (e) => e.tilt.sensor)).toBe(true);
+    await page.locator('#stage').screenshot({ path: `${SHOTS}/h9-giro-centro.png` });
+    for (const [name, g, b] of [['izquierda', -25, 40], ['derecha', 25, 40], ['adelante', 0, 15]] as const) {
+      await orient(0, 40);
+      await page.waitForTimeout(600);
+      await orient(g, b);
+      await page.waitForTimeout(450);
+      const t = await ente(page, (e) => e.tilt);
+      console.log(name, t);
+      if (g) expect(Math.sign(t.yaw)).toBe(Math.sign(g));
+      if (g) expect(Math.abs(t.yaw)).toBeGreaterThan(0.2);
+      else expect(Math.abs(t.pitch)).toBeGreaterThan(0.2);
+      await page.locator('#stage').screenshot({ path: `${SHOTS}/h9-giro-${name}.png` });
+    }
+    // si sujetas el móvil quieto en la nueva postura, vuelve poco a poco al centro
+    await page.waitForTimeout(6000);
+    expect(Math.abs(await ente(page, (e) => e.tilt.yaw))).toBeLessThan(0.15);
+    // también con otra forma
+    await page.locator('#ente-debug button', { hasText: '🐶' }).first().click();
+    await page.waitForTimeout(1500);
+    await orient(0, 40);
+    await page.waitForTimeout(400);
+    await orient(25, 40);
+    await page.waitForTimeout(450);
+    await page.locator('#stage').screenshot({ path: `${SHOTS}/h9-giro-perro.png` });
+    expect(errors).toEqual([]);
+  });
 });
