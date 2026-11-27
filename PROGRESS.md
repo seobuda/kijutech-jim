@@ -1,7 +1,7 @@
 # Progreso
 
 ## Hito actual
-**Hito 3 completado** (v0.3). Siguiente: hito 4 — voz de salida (`/api/tts`) con sincronización de boca.
+**Hito 4 completado** (v0.4). Siguiente: hito 5 — voz de entrada con pulsar para hablar (`/api/stt`).
 
 ## Hecho
 - Hito 1: servidor Express (`server/`), PIN con sesión por cookie, frontend Vite + TS,
@@ -19,8 +19,12 @@
   `src/chat/` (cliente SSE, línea de tiempo de frases y acciones, conversación) y campo de
   texto. Tests en `tests/hito3.spec.ts` (llamadas reales a Claude).
 
+- Hito 4: `/api/tts` y `/api/stt` (`server/voice.js`, OpenAI); `src/chat/voice.ts` (voz frase a
+  frase, cola ordenada, lip-sync con Web Audio) y botón de silencio. Tests en
+  `tests/hito4.spec.ts` (llamadas reales a OpenAI).
+
 ## Falta
-- Hitos 4 a 7.
+- Hitos 5 a 7.
 
 ## Cómo retomar
 1. `npm install` y `npx playwright install chromium`.

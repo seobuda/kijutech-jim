@@ -4,14 +4,16 @@ import { Animator } from './character/animator';
 import { MarkController } from './controller';
 import { showPinScreen } from './pin';
 import { mountDebugPanel } from './debug';
-import { Conversation, SubtitleSpeaker } from './chat/conversation';
+import { Conversation } from './chat/conversation';
+import { VoiceSpeaker } from './chat/voice';
 
 const stage = createStage(document.getElementById('stage')!);
 const animator = new Animator(stage.rig, stage.svg);
 const ctrl = new MarkController(stage, animator);
 animator.start();
 
-const conversation = new Conversation(ctrl, new SubtitleSpeaker());
+const speaker = new VoiceSpeaker(animator);
+const conversation = new Conversation(ctrl, speaker);
 let authenticated = false;
 const isDebug = location.pathname.replace(/\/+$/, '') === '/debug';
 
@@ -60,6 +62,7 @@ const api = {
     return document.getElementById('subtitulo')!.textContent ?? '';
   },
   conversation,
+  speaker,
   animator,
   ctrl,
 };
@@ -75,6 +78,19 @@ showPinScreen().then(() => {
   ctrl.showStateLabel = true;
   ctrl.setState('escuchando');
   if (isDebug) mountDebugPanel(ctrl);
+});
+
+// --- Botón de silencio ---
+const muteBtn = document.getElementById('silencio') as HTMLButtonElement;
+const renderMute = () => {
+  muteBtn.textContent = speaker.muted ? '🔇' : '🔊';
+  muteBtn.setAttribute('aria-pressed', String(speaker.muted));
+  muteBtn.setAttribute('aria-label', speaker.muted ? 'Activar la voz' : 'Silenciar la voz');
+};
+renderMute();
+muteBtn.addEventListener('click', () => {
+  speaker.setMuted(!speaker.muted);
+  renderMute();
 });
 
 // --- Campo de texto ---

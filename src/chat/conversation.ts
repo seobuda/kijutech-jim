@@ -138,11 +138,3 @@ export class Conversation {
     return reply;
   }
 }
-
-/** Altavoz sin voz: la frase se queda en el subtítulo un momento proporcional a su longitud. */
-export class SubtitleSpeaker implements Speaker {
-  async say(text: string) {
-    await new Promise((r) => setTimeout(r, Math.min(2500, 250 + text.length * 25)));
-  }
-  stop() {}
-}
