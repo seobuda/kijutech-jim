@@ -82,6 +82,15 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
   se mueven más que los de atrás, los ojos se van hacia ese lado y el polvo del fondo se mueve al
   revés). Si te quedas quieto en otra postura, vuelve poco a poco al centro. En iPhone pide permiso
   para el "movimiento y orientación" al pulsar **Entrar**: acéptalo.
+- **Asiente mientras le hablas** (lo hace él solo, sin esperar a la IA) y una vez más al terminar,
+  como diciendo "te he oído".
+- **Sacude el móvil**: los glifos salen volando, se marea (los ojos dan vueltas) y se recompone.
+- **👁 Mírame** (botón a la derecha, debajo del altavoz): enciende la cámara frontal y te sigue
+  con la mirada. La detección de caras se hace en el propio móvil (MediaPipe): ninguna imagen sale
+  del teléfono. La primera vez descarga unos 15 MB. Si nadie está delante un rato, se adormila.
+  Se apaga solo al salir de la app. Gasta más batería: úsalo cuando quieras.
+- **Ánimo según la hora**: por la mañana algo más vivo; de 20 a 23 h más calmado y cálido; de
+  noche (23 a 7 h) lento, tenue, azulado y con los ojos entornados (y gasta menos).
 - **Estados**: escuchando (se abre y ondula con tu voz), pensando (se encoge y gira por dentro,
   mira arriba), hablando (late con el volumen de su voz, sin boca), trabajando (anillos que giran).
 - **Se transforma** (anticipa: se encoge, estalla y se recompone en ~1 s):
@@ -169,12 +178,15 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    altavoz con volumen normal** (iOS baja el volumen si el micrófono está abierto; por eso Mark lo
    suelta mientras habla) y que después vuelve a escucharte solo, **sin volver a pedir permiso**.
    Si Safari pide permiso cada vez, dímelo.
-9. **El ente en el iPhone** (`/ente`): que al pulsar Entrar pida permiso de movimiento y que al
+9. **Vida del ente en el iPhone**: sacude el móvil (¿se desordena?, si no, prueba más fuerte);
+   pulsa 👁, acepta la cámara y muévete: los ojos deberían seguir tu cara; habla con el
+   micrófono y mira si asiente. No lo he podido probar con una cara real ni con un iPhone.
+10. **El ente en el iPhone** (`/ente`): que al pulsar Entrar pida permiso de movimiento y que al
    inclinar el móvil gire (si lo rechazaste: cierra la pestaña de Safari y vuelve a abrirla); que vaya fluido (debería ir a 30–60 fps), cuánta batería
    gasta en 15–30 minutos, y cómo se ven los emojis (en iPhone se dibujan con los de Apple, que
    no he podido ver). Prueba: "transfórmate en un gato", "pon un temporizador de 1 minuto" (y
    espera el aviso con el móvil desbloqueado), "organízame la mañana…".
-10. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
+11. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
 
 ## Tests
 

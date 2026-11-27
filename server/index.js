@@ -58,6 +58,8 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }));
 
 // --- Frontend compilado ---
 app.use(express.static(DIST, { index: false }));
+// detector de caras del ente (MediaPipe): sus archivos wasm, servidos desde node_modules
+app.use('/mediapipe', express.static(path.resolve(__dirname, '..', 'node_modules', '@mediapipe', 'tasks-vision', 'wasm'), { maxAge: '7d' }));
 app.get(/.*/, (req, res) => {
   // /ente (y /ente/debug): el ente de código; el resto, Mark
   const page = /^\/ente(\/|$)/.test(req.path) ? 'ente.html' : 'index.html';

@@ -59,7 +59,7 @@ export class Entity {
   userLevel = 0;
   /** fracción de tiempo que queda (forma reloj) */
   timerFraction = 1;
-  readonly stats = { frames: 0, transforms: 0, blinks: 0, fps: 0, particles: 0, active: 0 };
+  readonly stats = { frames: 0, transforms: 0, blinks: 0, fps: 0, particles: 0, active: 0, nods: 0, shakes: 0 };
   shape!: Shape;
   /** última forma pedida (puede no haberse aplicado aún: anticipación) */
   private target!: Shape;
@@ -108,6 +108,26 @@ export class Entity {
   private tilt = { x: 0, y: 0 };
   /** giro actual (rad) aplicado al cuerpo */
   private rot = { yaw: 0, pitch: 0 };
+  /** tiempo "ambiental" (respiración, ondas, deriva): va más lento de noche */
+  private at = 0;
+  // ánimo según la hora
+  private baseColor: [number, number, number] = [94, 242, 200];
+  mood = { name: 'dia', speed: 1, bright: 1, sleepy: 0 };
+  private moodTarget = { speed: 1, bright: 1, sleepy: 0 };
+  private tint: { color: [number, number, number]; amount: number } | null = null;
+  // asentir mientras le hablas
+  private nodStart = -1;
+  private lastNod = -10;
+  private lowSeen = true;
+  private voiceAt = -10;
+  private ackPending = false;
+  // mareo al sacudir el móvil
+  private dizzyUntil = 0;
+  // cara del usuario (cámara frontal)
+  private face: { x: number; y: number; at: number } | null = null;
+  private awayUntil = 0;
+  /** la cámara está encendida (si no ve a nadie un rato, se adormila) */
+  cameraOn = false;
   private reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   private pendingSpec: ShapeSpec | null = null;
   private transformTimer = 0;
@@ -141,6 +161,8 @@ export class Entity {
         this.uLevel < 0.02 &&
         Math.abs(this.squeeze - 1) < 0.01 &&
         !this.pointer.active &&
+        this.nodStart < 0 &&
+        this.t > this.dizzyUntil &&
         Math.abs(this.tilt.x) + Math.abs(this.tilt.y) < 0.03;
       this.skip = calm ? !this.skip : false;
       if (this.skip) return;
@@ -172,9 +194,57 @@ export class Entity {
   }
 
   setColor(hex: string) {
-    this.color = hexToRgb(hex);
+    this.baseColor = hexToRgb(hex);
+    this.recolor();
+  }
+
+  private recolor() {
+    this.color = this.tint ? mix(this.baseColor, this.tint.color, this.tint.amount) : this.baseColor;
     this.eyeColor = mix(this.color, [255, 255, 255], 0.72);
     this.buildAtlas();
+  }
+
+  /** Ánimo según la hora: velocidad del movimiento, brillo, tinte y algo de sueño en los ojos. */
+  setMood(name: string, m: { speed: number; bright: number; sleepy: number; tint?: string; tintAmount?: number }) {
+    this.mood.name = name;
+    this.moodTarget = { speed: m.speed, bright: m.bright, sleepy: m.sleepy };
+    this.tint = m.tint ? { color: hexToRgb(m.tint), amount: m.tintAmount ?? 0.25 } : null;
+    this.recolor();
+  }
+
+  /** Asiente (un cabeceo corto de todo el cuerpo): "te sigo". */
+  nod() {
+    if (this.t - this.lastNod < 0.5) return;
+    this.nodStart = this.t;
+    this.lastNod = this.t;
+    this.stats.nods++;
+  }
+
+  /** Sacudida del móvil: los glifos salen volando, se marea y se recompone. */
+  shake() {
+    if (this.t < this.dizzyUntil - 1) return;
+    this.dizzyUntil = this.t + 1.8;
+    this.stats.shakes++;
+    for (const p of this.parts) {
+      const ang = Math.random() * Math.PI * 2;
+      const f = (500 + Math.random() * 900) * (this.reduced ? 0.3 : 1);
+      p.vx += Math.cos(ang) * f;
+      p.vy += Math.sin(ang) * f;
+      if (Math.random() < 0.5) p.g = this.randomGlyph();
+    }
+  }
+
+  get dizzy() {
+    return this.t < this.dizzyUntil;
+  }
+
+  /** Posición de tu cara (-1..1, ya en espejo) o null si no se ve. */
+  setFace(x: number, y: number) {
+    this.face = { x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)), at: this.t };
+  }
+
+  get faceVisible() {
+    return !!this.face && this.t - this.face.at < 1;
   }
 
   setExpression(e: EnteExpression) {
@@ -433,18 +503,49 @@ export class Entity {
     el.addEventListener('pointerleave', up);
   }
 
+  /** Mientras le hablas asiente de vez en cuando, y una vez al terminar ("te he oído"). */
+  private updateListening() {
+    const t = this.t;
+    if (this.mode !== 'escuchando') {
+      this.ackPending = false;
+      return;
+    }
+    const u = this.uLevel;
+    if (u > 0.16) {
+      this.voiceAt = t;
+      this.ackPending = true;
+      if (this.lowSeen && t - this.lastNod > 1.4 && Math.random() < 0.6) this.nod();
+      this.lowSeen = false;
+    } else if (u < 0.07) {
+      this.lowSeen = true;
+      if (this.ackPending && t - this.voiceAt > 0.45) {
+        this.ackPending = false;
+        this.nod();
+      }
+    }
+  }
+
   private updateGaze(dt: number) {
     const t = this.t;
-    if (this.mode === 'pensando') {
+    const faceOn = this.faceVisible;
+    if (t < this.dizzyUntil) {
+      // mareado: los ojos dan vueltas
+      const r = 0.9 * Math.min(1, (this.dizzyUntil - t) / 0.6);
+      this.lookTarget = { x: Math.cos(t * 11) * r, y: Math.sin(t * 11) * r };
+    } else if (this.mode === 'pensando') {
       this.lookTarget = { x: 0.55, y: -0.7 };
     } else if (this.mode === 'trabajando') {
       // mira "el trabajo": arriba, donde aparecen la búsqueda y las fuentes
       this.lookTarget = { x: Math.sin(t * 1.7) * 0.5, y: -0.75 };
     } else if (t > this.nextSaccade) {
-      // vistazos: casi siempre a ti, a veces se desvía un momento
-      const away = Math.random() < (this.mode === 'hablando' ? 0.35 : 0.45);
+      // vistazos: casi siempre a ti, a veces se desvía un momento (menos si te está viendo)
+      const away = Math.random() < (faceOn ? 0.15 : this.mode === 'hablando' ? 0.35 : 0.45);
       this.lookTarget = away ? { x: (Math.random() - 0.5) * 1.6, y: (Math.random() - 0.5) * 1.0 } : { x: (Math.random() - 0.5) * 0.2, y: 0.1 };
+      if (away) this.awayUntil = t + 0.6 + Math.random() * 0.9;
       this.nextSaccade = t + (away ? 0.6 + Math.random() * 0.9 : 1.6 + Math.random() * 2.8);
+    } else if (faceOn && t > this.awayUntil && this.face) {
+      // te sigue con la mirada
+      this.lookTarget = { x: this.face.x, y: this.face.y };
     }
     // movimiento sacádico: rápido
     const k = 1 - Math.exp(-dt * 18);
@@ -473,8 +574,15 @@ export class Entity {
       happy: e === 'alegre' ? 1 : 0,
       sad: e === 'triste' ? 1 : 0,
       wide: e === 'sorprendido' ? 1 : 0,
-      lid: e === 'pensativo' ? 1 : this.mode === 'pensando' ? 0.35 : 0,
+      lid: Math.min(
+        1,
+        (e === 'pensativo' ? 1 : this.mode === 'pensando' ? 0.35 : 0) +
+          this.mood.sleepy +
+          // con la cámara encendida y nadie delante un rato, se adormila
+          (this.cameraOn && (!this.face || t - this.face.at > 15) ? 0.4 : 0),
+      ),
     };
+    if (t < this.dizzyUntil) target.wide = 0.6;
     const ke = 1 - Math.exp(-dt * 10);
     for (const key of Object.keys(target) as (keyof typeof target)[]) this.exprMix[key] += (target[key] - this.exprMix[key]) * ke;
 
@@ -497,6 +605,14 @@ export class Entity {
     this.uLevel += (this.userLevel - this.uLevel) * 0.3;
     this.squeeze += (this.squeezeTarget - this.squeeze) * (1 - Math.exp(-dt * 16));
     this.cy += (this.cyTarget - this.cy) * (1 - Math.exp(-dt * 5));
+    // ánimo (suave) y tiempo ambiental
+    const km = 1 - Math.exp(-dt * 0.8);
+    this.mood.speed += (this.moodTarget.speed - this.mood.speed) * km;
+    this.mood.bright += (this.moodTarget.bright - this.mood.bright) * km;
+    this.mood.sleepy += (this.moodTarget.sleepy - this.mood.sleepy) * km;
+    this.at += dt * this.mood.speed;
+    const at = this.at;
+    this.updateListening();
     this.updateGaze(dt);
     this.updateTilt(dt);
 
@@ -508,16 +624,23 @@ export class Entity {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const cx = w / 2;
-    const cy = this.cy;
+    // cabeceo: baja un poco y vuelve (todo el cuerpo y los ojos)
+    let nodY = 0;
+    if (this.nodStart >= 0) {
+      const u = (t - this.nodStart) / 0.5;
+      if (u >= 1) this.nodStart = -1;
+      else nodY = Math.sin(u * Math.PI) * 9 * (this.reduced ? 0.4 : 1);
+    }
+    const cy = this.cy + nodY;
     const shape = this.shape;
     const kind = shape.spec.kind;
     const mode = this.mode;
 
     // aura
-    const breath = 1 + Math.sin(t * 1.4) * 0.018 * motion;
+    const breath = 1 + Math.sin(at * 1.4) * 0.018 * motion;
     const aura = shape.radius * (1.5 + this.level * 0.25);
     const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, aura);
-    g.addColorStop(0, rgb(this.color, 0.07 + this.level * 0.08 + this.uLevel * 0.05));
+    g.addColorStop(0, rgb(this.color, (0.07 + this.level * 0.08 + this.uLevel * 0.05) * this.mood.bright));
     g.addColorStop(1, rgb(this.color, 0));
     ctx.fillStyle = g;
     ctx.fillRect(cx - aura, cy - aura, aura * 2, aura * 2);
@@ -560,13 +683,13 @@ export class Entity {
         let ly = p.ty;
         // contorno vivo (sobre todo en su forma propia)
         if (shape.organic > 0) {
-          const def = 1 + shape.organic * motion * (0.05 * Math.sin(3 * p.a + t * 0.8) + 0.035 * Math.sin(5 * p.a - t * 1.25 + 1.3)) * p.r;
+          const def = 1 + shape.organic * motion * (0.05 * Math.sin(3 * p.a + at * 0.8) + 0.035 * Math.sin(5 * p.a - at * 1.25 + 1.3)) * p.r;
           lx *= def;
           ly *= def;
         }
         // pensando: corrientes internas lentas (giro que depende del radio)
         if (mode === 'pensando' && kind !== 'texto') {
-          const ang = 0.28 * Math.sin(t * 0.9 + p.r * 4) * motion;
+          const ang = 0.28 * Math.sin(at * 0.9 + p.r * 4) * motion;
           const c = Math.cos(ang),
             s = Math.sin(ang);
           [lx, ly] = [lx * c - ly * s, lx * s + ly * c];
@@ -587,15 +710,15 @@ export class Entity {
         // ruido continuo: nunca quieto
         const amp = (1.3 + (mode === 'hablando' ? this.level * 2.5 : 0)) * motion;
         const [px, py, pz] = this.project(lx, ly, p.z * scale);
-        gx = cx + px + Math.sin(t * 1.1 + p.p1) * amp;
-        gy = cy + py + Math.cos(t * 0.9 + p.p2) * amp;
+        gx = cx + px + Math.sin(at * 1.1 + p.p1) * amp;
+        gy = cy + py + Math.cos(at * 0.9 + p.p2) * amp;
         // los glifos de atrás, algo más apagados: se nota el volumen al girar
         alpha = p.b * Math.max(0.55, Math.min(1.15, 1 + pz / 320));
         if (kind === 'reloj' && p.a > frac) alpha *= 0.13; // tiempo consumido: anillo apagado
       } else {
         // polvo: deriva lenta por la pantalla
-        p.dx += Math.sin(t * 0.3 + p.p1) * 6 * dt;
-        p.dy += (Math.cos(t * 0.25 + p.p2) * 6 - 3) * dt;
+        p.dx += Math.sin(at * 0.3 + p.p1) * 6 * dt * this.mood.speed;
+        p.dy += (Math.cos(at * 0.25 + p.p2) * 6 - 3) * dt * this.mood.speed;
         if (p.dy < -10) p.dy = h + 10;
         if (p.dx < -10) p.dx = w + 10;
         if (p.dx > w + 10) p.dx = -10;
@@ -636,7 +759,7 @@ export class Entity {
       if (alpha < 0.02) continue;
       // brillo extra si va rápido (el estallido "chispea")
       const speed = Math.abs(p.vx) + Math.abs(p.vy);
-      const a = Math.min(1, alpha * (mode === 'hablando' ? 0.85 + this.level * 0.35 : 1) + Math.min(0.4, speed / 1500));
+      const a = Math.min(1, alpha * (mode === 'hablando' ? 0.85 + this.level * 0.35 : 1) * this.mood.bright + Math.min(0.4, speed / 1500));
       const size = (p.on ? baseSize : (cell / dpr) * 0.7) * p.s;
       ctx.globalAlpha = a;
       ctx.drawImage(atlas, p.g * cell, 0, cell, cell, p.x - size / 2, p.y - size / 2, size, size);

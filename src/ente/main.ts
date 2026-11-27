@@ -13,6 +13,8 @@ import { Panel } from './panel';
 import { FocusTimer } from './timer';
 import { EnteTalk } from './talk';
 import { setupMotion } from './motion';
+import { setupMood } from './mood';
+import { FaceTracker } from './face';
 import type { ShapeSpec } from './shapes';
 
 const stage = document.getElementById('stage')!;
@@ -27,6 +29,8 @@ const subtitle = document.getElementById('subtitulo')!;
 const motion = setupMotion(entity);
 document.getElementById('pin-btn')!.addEventListener('click', () => motion.request(), true);
 stage.addEventListener('pointerdown', () => motion.request());
+const forceMood = setupMood(entity);
+const face = new FaceTracker(entity);
 let authenticated = false;
 const isDebug = /\/debug\/?$/.test(location.pathname);
 
@@ -72,6 +76,12 @@ const api = {
   get stats() {
     return entity.stats;
   },
+  get mood() {
+    return { ...entity.mood };
+  },
+  get face() {
+    return { on: face.on, visible: entity.faceVisible, ...face.stats };
+  },
   get tilt() {
     return { ...entity.tiltState, motion: motion.active };
   },
@@ -85,6 +95,8 @@ const api = {
     return mic;
   },
   entity,
+  faceTracker: face,
+  forceMood,
   talk,
   speaker,
   focusTimer: timer,
@@ -145,6 +157,7 @@ form.addEventListener('submit', (e) => {
 
 // --- Micrófono: pulsar para hablar ---
 const micBtn = document.getElementById('microfono') as HTMLButtonElement;
+let pttNodTimer = 0;
 const mic = new PushToTalk({
   button: micBtn,
   canStart: () => authenticated && !handsFree.enabled,
@@ -156,11 +169,19 @@ const mic = new PushToTalk({
   onState: (s) => {
     micBtn.classList.toggle('grabando', s === 'recording');
     micBtn.classList.toggle('transcribiendo', s === 'transcribing');
+    clearTimeout(pttNodTimer);
     if (s === 'recording') {
       talk.setMode('escuchando');
       entity.userLevel = 0.35; // reacciona en cuanto pulsas
       subtitle.textContent = 'te escucho…';
+      // mientras le hablas, asiente de vez en cuando (aquí no medimos tu volumen)
+      const nodLoop = () => {
+        entity.nod();
+        pttNodTimer = window.setTimeout(nodLoop, 1500 + Math.random() * 1200);
+      };
+      pttNodTimer = window.setTimeout(nodLoop, 1100);
     } else {
+      if (entity.userLevel > 0) entity.nod(); // "te he oído"
       entity.userLevel = 0;
       if (s === 'transcribing') {
         talk.setMode('pensando');
@@ -213,6 +234,33 @@ micBtn.addEventListener('click', () => {
   if (handsFree.enabled) talk.interrupt();
 });
 
+// --- "Mírame": te sigue con la mirada (cámara frontal) ---
+const faceBtn = document.getElementById('mirame') as HTMLButtonElement;
+faceBtn.addEventListener('click', async () => {
+  if (!authenticated) return;
+  if (face.on) {
+    face.stop();
+    faceBtn.classList.remove('activo');
+    faceBtn.setAttribute('aria-pressed', 'false');
+    subtitle.textContent = 'cámara apagada';
+    return;
+  }
+  faceBtn.classList.add('cargando');
+  subtitle.textContent = 'enciendo la cámara…';
+  const err = await face.start();
+  faceBtn.classList.remove('cargando');
+  faceBtn.classList.toggle('activo', face.on);
+  faceBtn.setAttribute('aria-pressed', String(face.on));
+  subtitle.textContent = err ?? 'te veo: te sigo con la mirada';
+});
+document.addEventListener('visibilitychange', () => {
+  // con la app en segundo plano no tiene sentido la cámara
+  if (document.hidden && face.on) {
+    face.stop();
+    faceBtn.classList.remove('activo');
+  }
+});
+
 talk.onBusyChange((busy) => {
   sendBtn.disabled = busy;
   form.classList.toggle('ocupado', busy);
@@ -259,6 +307,10 @@ function mountDebug() {
   add('↶ inclinar', tilt(-25, 0));
   add('↷ inclinar', tilt(25, 0));
   add('⤒ inclinar', tilt(0, -25));
+  add('sacudir', () => entity.shake());
+  add('asentir', () => entity.nod());
+  for (const m of ['mañana', 'dia', 'tarde', 'noche']) add(`🕒 ${m}`, () => forceMood(m));
+  add('🕒 hora real', () => forceMood(null));
   add('voz 0.8', () => {
     entity.mouthLevel = 0.8;
     setTimeout(() => (entity.mouthLevel = 0), 1500);

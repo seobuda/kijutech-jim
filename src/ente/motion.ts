@@ -30,6 +30,26 @@ export function setupMotion(entity: Entity) {
     listening = true;
     window.addEventListener('deviceorientation', onOrientation);
   };
+  // sacudida: aceleración fuerte (sin la gravedad) dos veces en menos de 0,8 s
+  let peaks: number[] = [];
+  const onMotion = (e: DeviceMotionEvent) => {
+    const a = e.acceleration ?? e.accelerationIncludingGravity;
+    if (!a || a.x == null || a.y == null || a.z == null) return;
+    const g = e.acceleration ? 0 : 9.81;
+    const mag = Math.abs(Math.hypot(a.x, a.y, a.z) - g);
+    const now = performance.now();
+    if (mag > 14) {
+      peaks = peaks.filter((t) => now - t < 800);
+      if (!peaks.length || now - peaks[peaks.length - 1] > 120) peaks.push(now);
+      if (peaks.length >= 2) {
+        peaks = [];
+        entity.shake();
+        diag('sacudida');
+      }
+    }
+  };
+  window.addEventListener('devicemotion', onMotion);
+  const DME = (window as unknown as { DeviceMotionEvent?: DOEWithPermission }).DeviceMotionEvent;
   const DOE = (window as unknown as { DeviceOrientationEvent?: DOEWithPermission }).DeviceOrientationEvent;
   const needsPermission = typeof DOE?.requestPermission === 'function';
   // se escucha siempre: en iPhone los eventos solo empiezan a llegar tras conceder el permiso
@@ -41,6 +61,8 @@ export function setupMotion(entity: Entity) {
     request() {
       if (!needsPermission || asked || granted) return;
       asked = true;
+      // en iOS el movimiento (sacudida) es otro permiso: se pide en el mismo toque
+      if (typeof DME?.requestPermission === 'function') DME.requestPermission().catch(() => undefined);
       DOE!.requestPermission!()
         .then((r) => {
           diag('giroscopio-permiso', { r });
