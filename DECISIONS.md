@@ -43,3 +43,23 @@ Decisiones tomadas de forma autónoma (opción más simple que cumple el objetiv
 - **viewBox `0 -40 400 680`** y fondos más anchos que el viewBox para pantallas de cualquier
   proporción.
 - **Cartel**: hasta 48 caracteres, en una o dos líneas; si no cabe, se comprime.
+
+## Hito 3
+- **Modelo por defecto `claude-haiku-5-5`** (el modelo rápido y reciente de la documentación
+  actual de Anthropic, pensado para respuestas de baja latencia), con pensamiento adaptativo y
+  `effort` configurable (`CLAUDE_MODEL`, `CLAUDE_EFFORT` en `.env`). Sonnet 5.5 se descartó
+  porque devuelve el texto entre herramientas como bloques de pensamiento, y Mark necesita
+  narrar entre herramientas. Respuesta típica: ~3 s.
+- **Las herramientas visuales las "ejecuta" el servidor** en un bucle de herramientas normal:
+  valida los argumentos, actualiza una copia del estado de la escena (escena, objetos, cartel)
+  y devuelve un resultado al instante (p. ej. "En pantalla: 2 manzana, 2 estrella"). En
+  paralelo envía el evento al navegador, que lo ejecuta en orden. Así hay un solo stream SSE por
+  mensaje y no hace falta un viaje de ida y vuelta al navegador por cada herramienta.
+- **SSE sobre `fetch` (POST `/api/chat`)** con eventos `text`, `tool`, `done` y `error`.
+- **Historial solo de añadir**: se guarda el contenido completo de cada respuesta (incluidos
+  los bloques de pensamiento) y solo se confirma si el turno termina bien. Tras 40 mensajes
+  la conversación empieza de cero. Caché automática del prompt (`cache_control`).
+- **Línea de tiempo en el navegador**: el texto se trocea en frases y se encola junto con las
+  acciones en el orden del stream. Los gestos no bloquean la voz; las escenas y objetos sí.
+- **Instrucción anti-repetición** en el prompt: tras recibir resultados de herramientas, Mark
+  no repite lo ya dicho (sin ella, Haiku repetía la frase).

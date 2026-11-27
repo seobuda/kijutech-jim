@@ -18,7 +18,10 @@
       <section id="bottom">
         <div id="estado" aria-live="polite"></div>
         <p id="subtitulo" aria-live="polite"></p>
-        <div id="controles"></div>
+        <form id="controles" autocomplete="off">
+          <input id="texto" type="text" enterkeyhint="send" placeholder="Escribe a Mark…" aria-label="Mensaje para Mark" maxlength="1000" />
+          <button id="enviar" type="submit" aria-label="Enviar">➤</button>
+        </form>
       </section>
     </div>
     <div id="pin-screen" hidden>

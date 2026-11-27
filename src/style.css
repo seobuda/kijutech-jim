@@ -161,3 +161,37 @@ html, body {
 #debug fieldset button:active { background: #dff4f1; }
 #debug input[type='number'] { width: 56px; }
 #debug input[type='text'] { flex: 1; min-width: 120px; }
+
+/* --- Controles de conversación --- */
+#controles {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#texto {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px; /* evita el zoom automático de iOS */
+  padding: 12px 16px;
+  border-radius: 999px;
+  border: 2px solid #cfdbe8;
+  background: #fff;
+  color: var(--ink);
+  outline: none;
+}
+#texto:focus { border-color: var(--accent); }
+#enviar {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  font-size: 20px;
+}
+#enviar:disabled { opacity: 0.5; }
+#subtitulo {
+  overflow: hidden;
+  max-height: calc(3 * 1.3em);
+}

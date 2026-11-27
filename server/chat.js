@@ -1,0 +1,156 @@
+// /api/chat: conversación con Claude en streaming (Server-Sent Events) con bucle de herramientas.
+import Anthropic from '@anthropic-ai/sdk';
+import { TOOL_DEFINITIONS, CLIENT_TOOL_NAMES, newSceneState, runTool, ToolInputError } from './tools.js';
+
+export const CONFIG = {
+  model: process.env.CLAUDE_MODEL || 'claude-haiku-5-5',
+  effort: process.env.CLAUDE_EFFORT || 'low',
+  maxTokens: Number(process.env.CLAUDE_MAX_TOKENS) || 4096,
+};
+
+const MAX_ITERATIONS = 8; // vueltas del bucle de herramientas por mensaje
+const MAX_TURNS = 40; // mensajes del usuario por conversación antes de empezar de cero
+const MAX_MESSAGE_CHARS = 1000;
+
+let client = null;
+function getClient() {
+  if (!client) client = new Anthropic(); // lee ANTHROPIC_API_KEY del entorno
+  return client;
+}
+
+function systemPrompt(fecha) {
+  return `Eres Mark, un personaje de dibujos animados simpático y expresivo que vive en la pantalla de un móvil. Hablas con el usuario por voz: todo lo que escribes se lee en voz alta con una voz sintética.
+
+Cómo hablas:
+- Siempre en español, cercano, alegre y con cariño. Apto para niños.
+- Frases cortas y naturales, pensadas para decirse en voz alta. Normalmente de una a tres frases por respuesta.
+- Nunca uses markdown, listas, viñetas, asteriscos, emojis, ni enlaces. Nada de acotaciones como *saluda*: para moverte usa las herramientas.
+- Los números, dilos con palabras cuando sean cortos ("tres manzanas").
+
+Tu cuerpo:
+- Tienes herramientas para cambiar tu expresión, hacer gestos, cambiar de escena, mostrar objetos (manzanas, peras, estrellas, pelotas) y un cartel con texto corto.
+- Úsalas con naturalidad para que tu cuerpo acompañe lo que dices: una expresión que encaje con la emoción de tu respuesta y, cuando venga a cuento, un gesto. Por ejemplo, saluda al saludar, asiente al decir que sí, celebra cuando algo sale bien, piensa cuando algo es difícil.
+- Para contar, sumar o restar, muestra objetos y quítalos, y usa el cartel para el número o la operación.
+- Llama a las herramientas antes o entre tus frases, en el orden en que deben ocurrir. No expliques qué herramienta usas.
+- Las herramientas siempre funcionan y el usuario ve el resultado al instante. Cuando recibas sus resultados, no repitas lo que ya has dicho: continúa justo donde lo dejaste o, si ya terminaste, no digas nada más.
+
+Fecha de hoy: ${fecha}.`;
+}
+
+function getChatSession(markSession) {
+  const d = markSession.data;
+  if (!d.chat || d.chat.turns >= MAX_TURNS) {
+    const fecha = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    d.chat = { messages: [], scene: newSceneState(), system: systemPrompt(fecha), turns: 0, busy: false };
+  }
+  return d.chat;
+}
+
+/** Ejecuta las herramientas de un mensaje y devuelve los tool_result (uno por tool_use). */
+function toolResults(chat, message, send) {
+  const results = [];
+  for (const block of message.content) {
+    if (block.type !== 'tool_use') continue;
+    if (!CLIENT_TOOL_NAMES.has(block.name)) {
+      results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content: `Herramienta desconocida: ${block.name}` });
+      continue;
+    }
+    try {
+      const { input, result } = runTool(chat.scene, block.name, block.input);
+      send({ type: 'tool', name: block.name, input });
+      results.push({ type: 'tool_result', tool_use_id: block.id, content: result });
+    } catch (err) {
+      const msg = err instanceof ToolInputError ? err.message : 'Error al ejecutar la herramienta';
+      results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content: msg });
+    }
+  }
+  return results;
+}
+
+export async function chatHandler(req, res) {
+  const texto = String(req.body?.mensaje ?? '').trim().slice(0, MAX_MESSAGE_CHARS);
+  if (!texto) return res.status(400).json({ error: 'Mensaje vacío' });
+  if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'Falta ANTHROPIC_API_KEY en el servidor' });
+
+  const chat = getChatSession(req.markSession);
+  if (chat.busy) return res.status(409).json({ error: 'Mark todavía está respondiendo' });
+  chat.busy = true;
+
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+  res.flushHeaders?.();
+  let closed = false;
+  const send = (obj) => {
+    if (!closed) res.write(`data: ${JSON.stringify(obj)}\n\n`);
+  };
+  const abort = new AbortController();
+  // si el navegador corta la conexión, dejamos de generar
+  res.on('close', () => {
+    closed = true;
+    abort.abort();
+  });
+
+  // Copia de trabajo: el historial solo se confirma si el turno termina bien,
+  // así un error a mitad no deja la conversación en un estado inválido.
+  const messages = [...chat.messages, { role: 'user', content: texto }];
+  const sceneBefore = structuredClone(chat.scene);
+  try {
+    for (let i = 0; i < MAX_ITERATIONS; i++) {
+      const stream = getClient().messages.stream(
+        {
+          model: CONFIG.model,
+          max_tokens: CONFIG.maxTokens,
+          thinking: { type: 'adaptive' },
+          output_config: { effort: CONFIG.effort },
+          cache_control: { type: 'ephemeral' },
+          system: chat.system,
+          tools: TOOL_DEFINITIONS,
+          messages,
+        },
+        { signal: abort.signal },
+      );
+      stream.on('text', (delta) => send({ type: 'text', text: delta }));
+      const message = await stream.finalMessage();
+      messages.push({ role: 'assistant', content: message.content });
+
+      if (message.stop_reason === 'pause_turn') continue; // herramienta de servidor a medias
+      if (message.stop_reason === 'refusal') {
+        send({ type: 'text', text: 'Uy, de eso prefiero no hablar. ¿Hablamos de otra cosa?' });
+        break;
+      }
+      const hasToolUse = message.content.some((b) => b.type === 'tool_use');
+      if (!hasToolUse) break; // end_turn u otra parada final
+      if (message.stop_reason === 'max_tokens') throw new Error('Respuesta cortada (max_tokens) con una herramienta a medias');
+      messages.push({ role: 'user', content: toolResults(chat, message, send) });
+    }
+    // si se agotaron las vueltas, el historial acaba en tool_results: no pasa nada, la API
+    // combina mensajes consecutivos del mismo rol con el siguiente mensaje del usuario
+    chat.messages = messages;
+    chat.turns++;
+    send({ type: 'done' });
+  } catch (err) {
+    chat.scene = sceneBefore;
+    if (!closed) console.error('[chat] error:', err?.status ?? '', err?.message ?? err);
+    send({ type: 'error', message: errorMessage(err) });
+  } finally {
+    chat.busy = false;
+    res.end();
+  }
+}
+
+function errorMessage(err) {
+  if (err instanceof Anthropic.AuthenticationError) return 'La clave de Anthropic no es válida';
+  if (err instanceof Anthropic.RateLimitError) return 'Demasiadas peticiones, espera un momento';
+  if (err instanceof Anthropic.APIError) return `Error de la API de Claude (${err.status ?? 'red'})`;
+  return 'No he podido responder';
+}
+
+/** Borra la conversación (y el estado de la escena) de la sesión. */
+export function resetHandler(req, res) {
+  delete req.markSession.data.chat;
+  res.json({ ok: true });
+}
