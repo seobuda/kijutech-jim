@@ -1,0 +1,635 @@
+// El ente: miles de glifos (0, 1 y símbolos) que forman un cuerpo vivo sobre negro, con dos ojos
+// que conserva siempre. Canvas 2D: cada glifo es un muelle que persigue su punto de la forma,
+// con ruido suave, respiración y reacciones al estado, a la voz y al dedo.
+import { buildShape, type Shape, type ShapeSpec } from './shapes';
+
+export type EnteMode = 'reposo' | 'escuchando' | 'pensando' | 'hablando' | 'trabajando';
+export type EnteExpression = 'neutral' | 'alegre' | 'sorprendido' | 'pensativo' | 'triste' | 'guiño';
+
+const GLYPHS = ['0', '1', '0', '1', '0', '1', '0', '1', '{', '}', '<', '>', '/', '*', '+', '=', ';', '#', 'λ', 'Δ'];
+const BINARY = 8; // los primeros 8 son ceros y unos (los más frecuentes)
+const ATLAS_FONT = 'ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace';
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** destino local actual y el siguiente (se cambia al llegar su turno) */
+  tx: number;
+  ty: number;
+  b: number;
+  a: number;
+  r: number;
+  nx: number;
+  ny: number;
+  nb: number;
+  na: number;
+  nr: number;
+  switchAt: number;
+  /** activo en la forma; si no, es "polvo" que flota por la pantalla */
+  on: boolean;
+  nextOn: boolean;
+  g: number;
+  s: number;
+  p1: number;
+  p2: number;
+  /** destino del polvo (px de pantalla) */
+  dx: number;
+  dy: number;
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [94, 242, 200];
+}
+const mix = (a: [number, number, number], b: [number, number, number], t: number) =>
+  a.map((v, i) => Math.round(v + (b[i] - v) * t)) as [number, number, number];
+const rgb = (c: [number, number, number], alpha = 1) => `rgba(${c[0]},${c[1]},${c[2]},${alpha})`;
+
+export class Entity {
+  mode: EnteMode = 'reposo';
+  expression: EnteExpression = 'neutral';
+  /** volumen de su voz 0..1 (lo escribe VoiceSpeaker) */
+  mouthLevel = 0;
+  /** volumen de la voz del usuario 0..1 (modo conversación) */
+  userLevel = 0;
+  /** fracción de tiempo que queda (forma reloj) */
+  timerFraction = 1;
+  readonly stats = { frames: 0, transforms: 0, blinks: 0, fps: 0, particles: 0, active: 0 };
+  shape!: Shape;
+  /** última forma pedida (puede no haberse aplicado aún: anticipación) */
+  private target!: Shape;
+
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private atlas: HTMLCanvasElement = document.createElement('canvas');
+  private cell = 0;
+  private w = 0;
+  private h = 0;
+  private dpr = 1;
+  private parts: Particle[] = [];
+  private max: number;
+  private color: [number, number, number] = [94, 242, 200];
+  private eyeColor: [number, number, number] = [220, 255, 245];
+  private t = 0;
+  private last = 0;
+  private raf = 0;
+  private fpsAcc = { n: 0, t: 0 };
+  private skip = false;
+  // centro y escala globales (suavizados)
+  private cy = 0;
+  private cyTarget = 0;
+  private squeeze = 1; // contracción de anticipación
+  private squeezeTarget = 1;
+  // ojos
+  private eye = { x: 0, y: 0, scale: 1 };
+  private eyeTarget = { x: 0, y: 0, scale: 1 };
+  private look = { x: 0, y: 0 };
+  private lookTarget = { x: 0, y: 0 };
+  private nextSaccade = 0;
+  private blink = 1;
+  private blinkAt = 0;
+  private blinkStart = -1;
+  private winkUntil = 0;
+  private prevExpression: EnteExpression = 'neutral';
+  private exprMix = { happy: 0, sad: 0, wide: 0, lid: 0 };
+  // dedo
+  private pointer: { x: number; y: number; active: boolean; at: number } = { x: 0, y: 0, active: false, at: 0 };
+  private ripples: { x: number; y: number; t0: number }[] = [];
+  private level = 0;
+  private uLevel = 0;
+  private reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  private pendingSpec: ShapeSpec | null = null;
+  private transformTimer = 0;
+
+  constructor(private host: HTMLElement) {
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'ente-canvas';
+    this.canvas.setAttribute('role', 'img');
+    this.canvas.setAttribute('aria-label', 'El ente, un ser hecho de código');
+    host.prepend(this.canvas);
+    this.ctx = this.canvas.getContext('2d', { alpha: false })!;
+    const small = Math.min(screen.width, screen.height) < 500;
+    this.max = small ? 1500 : 2200;
+    this.resize();
+    new ResizeObserver(() => this.resize()).observe(host);
+    this.shape = buildShape({ kind: 'orbe' }, this.w, this.h, this.max);
+    this.initParticles();
+    this.bindPointer();
+  }
+
+  // ---------- API ----------
+
+  start() {
+    this.last = performance.now();
+    const loop = (now: number) => {
+      this.raf = requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - this.last) / 1000);
+      // en calma (escuchando sin voz, sin transición) dibuja a 30 fps: menos batería
+      const calm = (this.mode === 'reposo' || this.mode === 'escuchando') && this.uLevel < 0.02 && Math.abs(this.squeeze - 1) < 0.01 && !this.pointer.active;
+      this.skip = calm ? !this.skip : false;
+      if (this.skip) return;
+      this.last = now;
+      this.t += dt;
+      this.frame(dt);
+      this.fpsAcc.n++;
+      this.fpsAcc.t += dt;
+      if (this.fpsAcc.t >= 1) {
+        this.stats.fps = Math.round(this.fpsAcc.n / this.fpsAcc.t);
+        this.fpsAcc = { n: 0, t: 0 };
+      }
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+
+  stop() {
+    cancelAnimationFrame(this.raf);
+  }
+
+  get shapeKind() {
+    return this.target.spec.kind;
+  }
+
+  /** Centro (px de pantalla) de la forma actual: para colocar textos encima. */
+  get center() {
+    const s = this.target;
+    return { x: this.w / 2, y: s.fy * this.h, radius: s.radius, eyesY: s.fy * this.h + s.eyes.y };
+  }
+
+  setColor(hex: string) {
+    this.color = hexToRgb(hex);
+    this.eyeColor = mix(this.color, [255, 255, 255], 0.72);
+    this.buildAtlas();
+  }
+
+  setExpression(e: EnteExpression) {
+    if (e === 'guiño') {
+      this.winkUntil = this.t + 0.7;
+      return;
+    }
+    this.prevExpression = e;
+    this.expression = e;
+  }
+
+  /** Se transforma con anticipación: mira, se encoge un instante y estalla en la forma nueva. */
+  transform(spec: ShapeSpec, opts: { instant?: boolean } = {}): Promise<void> {
+    const next = buildShape(spec, this.w, this.h, this.max);
+    this.target = next;
+    this.stats.transforms++;
+    clearTimeout(this.transformTimer);
+    // los ojos se adelantan (anticipación)
+    this.eyeTarget = { ...next.eyes };
+    this.cyTarget = next.fy * this.h;
+    if (opts.instant || this.reduced) {
+      this.applyShape(next, 0);
+      return Promise.resolve();
+    }
+    this.squeezeTarget = 0.82;
+    return new Promise((resolve) => {
+      this.transformTimer = window.setTimeout(() => {
+        this.squeezeTarget = 1;
+        this.applyShape(next, 0.45);
+        // estallido hacia fuera
+        const cx = this.w / 2;
+        const cy = this.cy;
+        for (const p of this.parts) {
+          if (!p.on) continue;
+          const dx = p.x - cx;
+          const dy = p.y - cy;
+          const d = Math.hypot(dx, dy) || 1;
+          const f = 260 + Math.random() * 420;
+          p.vx += (dx / d) * f + (Math.random() - 0.5) * 200;
+          p.vy += (dy / d) * f + (Math.random() - 0.5) * 200;
+        }
+        setTimeout(resolve, 700);
+      }, 190);
+    });
+  }
+
+  /** Cambia la forma del reloj sin rehacer nada: solo baja el brillo de lo consumido. */
+  setTimerFraction(f: number) {
+    this.timerFraction = Math.max(0, Math.min(1, f));
+  }
+
+  /** Reacción inmediata a un toque (antes de que responda la IA). */
+  poke(x: number, y: number) {
+    this.ripples.push({ x, y, t0: this.t });
+    if (this.ripples.length > 4) this.ripples.shift();
+    this.lookTarget = { x: Math.max(-1, Math.min(1, (x - this.w / 2) / (this.w / 2))), y: Math.max(-1, Math.min(1, (y - this.cy) / (this.h / 2))) };
+    this.nextSaccade = this.t + 1.5;
+  }
+
+  // ---------- internos ----------
+
+  private resize() {
+    const r = this.host.getBoundingClientRect();
+    const w = Math.max(1, Math.round(r.width));
+    const h = Math.max(1, Math.round(r.height));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (w === this.w && h === this.h && dpr === this.dpr) return;
+    const first = this.w === 0;
+    this.w = w;
+    this.h = h;
+    this.dpr = dpr;
+    this.canvas.width = Math.round(w * dpr);
+    this.canvas.height = Math.round(h * dpr);
+    this.canvas.style.width = `${w}px`;
+    this.canvas.style.height = `${h}px`;
+    this.buildAtlas();
+    this.ctx.fillStyle = '#000';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    if (!first && this.target) this.applyShape(buildShape(this.target.spec, w, h, this.max), 0);
+  }
+
+  private glyphPx() {
+    return Math.max(9, Math.min(13, this.w / 34));
+  }
+
+  /** Atlas de glifos ya teñidos del color del ente: dibujar es solo copiar trozos de imagen. */
+  private buildAtlas() {
+    const px = this.glyphPx() * this.dpr;
+    const cell = Math.ceil(px * 1.5);
+    this.cell = cell;
+    const a = this.atlas;
+    a.width = cell * GLYPHS.length;
+    a.height = cell;
+    const c = a.getContext('2d')!;
+    c.clearRect(0, 0, a.width, a.height);
+    c.font = `600 ${px}px ${ATLAS_FONT}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#fff';
+    GLYPHS.forEach((g, i) => c.fillText(g, i * cell + cell / 2, cell / 2));
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = rgb(mix(this.color, [255, 255, 255], 0.25));
+    c.fillRect(0, 0, a.width, a.height);
+    c.globalCompositeOperation = 'source-over';
+  }
+
+  private randomGlyph() {
+    return Math.random() < 0.82 ? Math.floor(Math.random() * BINARY) : BINARY + Math.floor(Math.random() * (GLYPHS.length - BINARY));
+  }
+
+  private dust(p: Particle) {
+    p.dx = Math.random() * this.w;
+    p.dy = Math.random() * this.h;
+  }
+
+  private initParticles() {
+    this.parts = [];
+    this.cy = this.cyTarget = this.shape.fy * this.h;
+    this.eye = { ...this.shape.eyes };
+    this.eyeTarget = { ...this.shape.eyes };
+    for (let i = 0; i < this.max; i++) {
+      const p: Particle = {
+        x: Math.random() * this.w,
+        y: Math.random() * this.h,
+        vx: 0,
+        vy: 0,
+        tx: 0,
+        ty: 0,
+        b: 0,
+        a: 0,
+        r: 0,
+        nx: 0,
+        ny: 0,
+        nb: 0,
+        na: 0,
+        nr: 0,
+        switchAt: 0,
+        on: false,
+        nextOn: false,
+        g: this.randomGlyph(),
+        s: 0.75 + Math.random() * 0.45,
+        p1: Math.random() * Math.PI * 2,
+        p2: Math.random() * Math.PI * 2,
+        dx: 0,
+        dy: 0,
+      };
+      this.dust(p);
+      this.parts.push(p);
+    }
+    this.applyShape(this.shape, 0.9);
+  }
+
+  /** Reparte los puntos de la forma entre las partículas; cada una cambia tras un retardo. */
+  private applyShape(shape: Shape, stagger: number) {
+    this.shape = shape;
+    this.target = shape;
+    this.cyTarget = shape.fy * this.h;
+    this.eyeTarget = { ...shape.eyes };
+    const pts = shape.points;
+    this.stats.particles = this.parts.length;
+    this.stats.active = Math.min(pts.length, this.parts.length);
+    for (let i = 0; i < this.parts.length; i++) {
+      const p = this.parts[i];
+      const q = pts[i];
+      p.switchAt = this.t + Math.random() * stagger;
+      if (q) {
+        p.nx = q.x;
+        p.ny = q.y;
+        p.nb = q.b;
+        p.na = q.a;
+        p.nr = q.r;
+        p.nextOn = true;
+      } else {
+        p.nextOn = false;
+        this.dust(p);
+      }
+    }
+  }
+
+  private bindPointer() {
+    const el = this.host;
+    const pos = (e: PointerEvent) => {
+      const r = this.canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      const p = pos(e);
+      this.pointer = { ...p, active: true, at: this.t };
+      this.poke(p.x, p.y);
+    });
+    el.addEventListener('pointermove', (e) => {
+      const p = pos(e);
+      if (e.pointerType === 'mouse' || this.pointer.active) {
+        this.pointer.x = p.x;
+        this.pointer.y = p.y;
+        this.pointer.at = this.t;
+        this.lookTarget = { x: Math.max(-1, Math.min(1, (p.x - this.w / 2) / (this.w / 2))), y: Math.max(-1, Math.min(1, (p.y - this.cy) / (this.h / 2))) };
+        this.nextSaccade = this.t + 2;
+      }
+    });
+    const up = () => (this.pointer.active = false);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('pointerleave', up);
+  }
+
+  private updateGaze(dt: number) {
+    const t = this.t;
+    if (this.mode === 'pensando') {
+      this.lookTarget = { x: 0.55, y: -0.7 };
+    } else if (this.mode === 'trabajando') {
+      // mira "el trabajo": arriba, donde aparecen la búsqueda y las fuentes
+      this.lookTarget = { x: Math.sin(t * 1.7) * 0.5, y: -0.75 };
+    } else if (t > this.nextSaccade) {
+      // vistazos: casi siempre a ti, a veces se desvía un momento
+      const away = Math.random() < (this.mode === 'hablando' ? 0.35 : 0.45);
+      this.lookTarget = away ? { x: (Math.random() - 0.5) * 1.6, y: (Math.random() - 0.5) * 1.0 } : { x: (Math.random() - 0.5) * 0.2, y: 0.1 };
+      this.nextSaccade = t + (away ? 0.6 + Math.random() * 0.9 : 1.6 + Math.random() * 2.8);
+    }
+    // movimiento sacádico: rápido
+    const k = 1 - Math.exp(-dt * 18);
+    this.look.x += (this.lookTarget.x - this.look.x) * k;
+    this.look.y += (this.lookTarget.y - this.look.y) * k;
+
+    // parpadeo
+    if (this.blinkStart < 0 && t > this.blinkAt) {
+      this.blinkStart = t;
+      this.stats.blinks++;
+      this.blinkAt = t + 2 + Math.random() * 4.5;
+      if (Math.random() < 0.15) this.blinkAt = t + 0.35; // doble parpadeo
+    }
+    if (this.blinkStart >= 0) {
+      const u = (t - this.blinkStart) / 0.16;
+      this.blink = u < 0.5 ? 1 - u * 2 * 0.92 : 0.08 + (u - 0.5) * 2 * 0.92;
+      if (u >= 1) {
+        this.blink = 1;
+        this.blinkStart = -1;
+      }
+    }
+
+    // expresión: mezcla suave de los mandos
+    const e = this.expression;
+    const target = {
+      happy: e === 'alegre' ? 1 : 0,
+      sad: e === 'triste' ? 1 : 0,
+      wide: e === 'sorprendido' ? 1 : 0,
+      lid: e === 'pensativo' ? 1 : this.mode === 'pensando' ? 0.35 : 0,
+    };
+    const ke = 1 - Math.exp(-dt * 10);
+    for (const key of Object.keys(target) as (keyof typeof target)[]) this.exprMix[key] += (target[key] - this.exprMix[key]) * ke;
+
+    // los ojos viajan hacia su sitio en la forma nueva (antes que el cuerpo)
+    const kp = 1 - Math.exp(-dt * 7);
+    this.eye.x += (this.eyeTarget.x - this.eye.x) * kp;
+    this.eye.y += (this.eyeTarget.y - this.eye.y) * kp;
+    this.eye.scale += (this.eyeTarget.scale - this.eye.scale) * kp;
+  }
+
+  private frame(dt: number) {
+    const ctx = this.ctx;
+    const { w, h, dpr } = this;
+    const t = this.t;
+    const motion = this.reduced ? 0.25 : 1;
+    this.stats.frames++;
+
+    // niveles de voz suavizados
+    this.level += (this.mouthLevel - this.level) * (this.mouthLevel > this.level ? 0.5 : 0.15);
+    this.uLevel += (this.userLevel - this.uLevel) * 0.3;
+    this.squeeze += (this.squeezeTarget - this.squeeze) * (1 - Math.exp(-dt * 16));
+    this.cy += (this.cyTarget - this.cy) * (1 - Math.exp(-dt * 5));
+    this.updateGaze(dt);
+
+    // estela: no borra del todo, deja un rastro corto (da fluidez)
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = this.reduced ? '#000' : 'rgba(0,0,0,0.42)';
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const cx = w / 2;
+    const cy = this.cy;
+    const shape = this.shape;
+    const kind = shape.spec.kind;
+    const mode = this.mode;
+
+    // aura
+    const breath = 1 + Math.sin(t * 1.4) * 0.018 * motion;
+    const aura = shape.radius * (1.5 + this.level * 0.25);
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, aura);
+    g.addColorStop(0, rgb(this.color, 0.07 + this.level * 0.08 + this.uLevel * 0.05));
+    g.addColorStop(1, rgb(this.color, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - aura, cy - aura, aura * 2, aura * 2);
+
+    // escala global por estado
+    let scale = breath * this.squeeze;
+    if (mode === 'pensando') scale *= 0.93;
+    if (mode === 'escuchando') scale *= 1.02 + this.uLevel * 0.05;
+    if (mode === 'hablando') scale *= 1 + this.level * 0.07;
+
+    const k = 70; // rigidez del muelle
+    const damp = 10.5;
+    const flip = (mode === 'hablando' ? 0.02 + this.level * 0.08 : mode === 'pensando' || mode === 'trabajando' ? 0.035 : 0.006) * motion;
+    const atlas = this.atlas;
+    const cell = this.cell;
+    const gpx = this.glyphPx();
+    const baseSize = (cell / dpr) * shape.glyph;
+    const pointer = this.pointer;
+    const pointerOn = pointer.active || t - pointer.at < 0.25;
+    const ripples = this.ripples.filter((r) => t - r.t0 < 1.2);
+    this.ripples = ripples;
+    const frac = this.timerFraction;
+    const spin = kind === 'buscando' ? t : 0;
+
+    for (const p of this.parts) {
+      if (t >= p.switchAt && (p.nextOn !== p.on || p.tx !== p.nx || p.ty !== p.ny)) {
+        p.on = p.nextOn;
+        p.tx = p.nx;
+        p.ty = p.ny;
+        p.b = p.nb;
+        p.a = p.na;
+        p.r = p.nr;
+      }
+      let gx: number;
+      let gy: number;
+      let alpha: number;
+      if (p.on) {
+        let lx = p.tx;
+        let ly = p.ty;
+        // contorno vivo (sobre todo en su forma propia)
+        if (shape.organic > 0) {
+          const def = 1 + shape.organic * motion * (0.05 * Math.sin(3 * p.a + t * 0.8) + 0.035 * Math.sin(5 * p.a - t * 1.25 + 1.3)) * p.r;
+          lx *= def;
+          ly *= def;
+        }
+        // pensando: corrientes internas lentas (giro que depende del radio)
+        if (mode === 'pensando' && kind !== 'texto') {
+          const ang = 0.28 * Math.sin(t * 0.9 + p.r * 4) * motion;
+          const c = Math.cos(ang),
+            s = Math.sin(ang);
+          [lx, ly] = [lx * c - ly * s, lx * s + ly * c];
+        }
+        // buscando: anillos que giran en sentidos opuestos
+        if (spin) {
+          const ang = spin * (p.r > 0.8 ? 0.9 : p.r > 0.45 ? -1.5 : 0.3);
+          const c = Math.cos(ang),
+            s = Math.sin(ang);
+          [lx, ly] = [lx * c - ly * s, lx * s + ly * c];
+        }
+        // hablando: pulso que sale del centro; escuchando: ondas que entran con tu voz
+        let ripple = 0;
+        if (mode === 'hablando') ripple = this.level * 0.09 * Math.sin(p.r * 9 - t * 13);
+        else if (this.uLevel > 0.02) ripple = this.uLevel * 0.08 * Math.sin(p.r * 9 + t * 12);
+        lx *= scale * (1 + ripple * motion);
+        ly *= scale * (1 + ripple * motion);
+        // ruido continuo: nunca quieto
+        const amp = (1.3 + (mode === 'hablando' ? this.level * 2.5 : 0)) * motion;
+        gx = cx + lx + Math.sin(t * 1.1 + p.p1) * amp;
+        gy = cy + ly + Math.cos(t * 0.9 + p.p2) * amp;
+        alpha = p.b;
+        if (kind === 'reloj' && p.a > frac) alpha *= 0.13; // tiempo consumido: anillo apagado
+      } else {
+        // polvo: deriva lenta por la pantalla
+        p.dx += Math.sin(t * 0.3 + p.p1) * 6 * dt;
+        p.dy += (Math.cos(t * 0.25 + p.p2) * 6 - 3) * dt;
+        if (p.dy < -10) p.dy = h + 10;
+        if (p.dx < -10) p.dx = w + 10;
+        if (p.dx > w + 10) p.dx = -10;
+        gx = p.dx;
+        gy = p.dy;
+        alpha = 0.1 + 0.08 * Math.sin(t + p.p1);
+      }
+      // el dedo aparta los glifos
+      if (pointerOn) {
+        const dx = gx - pointer.x;
+        const dy = gy - pointer.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 3600) {
+          const d = Math.sqrt(d2) || 1;
+          const push = (60 - d) * 0.9;
+          gx += (dx / d) * push;
+          gy += (dy / d) * push;
+        }
+      }
+      for (const r of ripples) {
+        const age = t - r.t0;
+        const dx = gx - r.x;
+        const dy = gy - r.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const front = age * 420;
+        const wave = Math.exp(-(((d - front) / 26) ** 2)) * 14 * (1 - age / 1.2);
+        gx += (dx / d) * wave;
+        gy += (dy / d) * wave;
+      }
+      // muelle amortiguado
+      p.vx += ((gx - p.x) * k - p.vx * damp) * dt;
+      p.vy += ((gy - p.y) * k - p.vy * damp) * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      if (Math.random() < flip) p.g = this.randomGlyph();
+      if (alpha < 0.02) continue;
+      // brillo extra si va rápido (el estallido "chispea")
+      const speed = Math.abs(p.vx) + Math.abs(p.vy);
+      const a = Math.min(1, alpha * (mode === 'hablando' ? 0.85 + this.level * 0.35 : 1) + Math.min(0.4, speed / 1500));
+      const size = (p.on ? baseSize : (cell / dpr) * 0.7) * p.s;
+      ctx.globalAlpha = a;
+      ctx.drawImage(atlas, p.g * cell, 0, cell, cell, p.x - size / 2, p.y - size / 2, size, size);
+    }
+    ctx.globalAlpha = 1;
+    void gpx;
+    this.drawEyes(cx, cy, scale);
+  }
+
+  private drawEyes(cx: number, cy: number, scale: number) {
+    const ctx = this.ctx;
+    const e = this.eye;
+    const s = e.scale * Math.max(0.85, Math.min(1.6, this.w / 390)) * (1 + this.exprMix.wide * 0.22);
+    const ex = cx + e.x * scale + this.look.x * 7 * s;
+    const ey = cy + e.y * scale + this.look.y * 5 * s;
+    const gap = 21 * s;
+    const ew = 15 * s;
+    const eh = 23 * s;
+    const wink = this.t < this.winkUntil;
+    for (const side of [-1, 1]) {
+      const x = ex + side * gap;
+      let open = this.blink * (1 - this.exprMix.lid * 0.45);
+      if (wink && side === 1) open = 0.09;
+      const hh = Math.max(2.4, eh * open);
+      const ww = ew * (1 + this.exprMix.wide * 0.1);
+      // hueco negro detrás (los ojos siempre se leen, sea cual sea la forma)
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = '#000';
+      ctx.beginPath();
+      ctx.ellipse(x, ey, ww * 0.95, Math.max(eh * 0.62, hh * 0.75), 0, 0, Math.PI * 2);
+      ctx.fill();
+      // ojo: cápsula brillante
+      ctx.globalAlpha = 1;
+      ctx.save();
+      ctx.shadowColor = rgb(this.color, 0.9);
+      ctx.shadowBlur = 14 * s;
+      ctx.fillStyle = rgb(this.eyeColor);
+      ctx.beginPath();
+      ctx.roundRect(x - ww / 2, ey - hh / 2, ww, hh, Math.min(ww, hh) / 2);
+      ctx.fill();
+      ctx.restore();
+      // los recortes de expresión se quedan dentro del hueco del ojo
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(x, ey, ww * 0.95, Math.max(eh * 0.62, hh * 0.75), 0, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = '#000';
+      // alegre: la parte de abajo se curva hacia arriba (ojos sonrientes, ∩)
+      if (this.exprMix.happy > 0.02) {
+        ctx.globalAlpha = Math.min(1, this.exprMix.happy * 1.4);
+        ctx.beginPath();
+        ctx.ellipse(x, ey + hh * 0.5, ww * 0.62, hh * 0.62 * this.exprMix.happy, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // triste: párpado caído hacia fuera
+      if (this.exprMix.sad > 0.02) {
+        ctx.globalAlpha = Math.min(1, this.exprMix.sad * 1.4);
+        ctx.translate(x, ey - hh / 2);
+        ctx.rotate(side * 0.42 * this.exprMix.sad);
+        ctx.fillRect(-ww * 1.5, -hh, ww * 3, hh * (1 + 0.42 * this.exprMix.sad));
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+  }
+}

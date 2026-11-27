@@ -59,7 +59,9 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'No encontrado' }));
 // --- Frontend compilado ---
 app.use(express.static(DIST, { index: false }));
 app.get(/.*/, (req, res) => {
-  const index = path.join(DIST, 'index.html');
+  // /ente (y /ente/debug): el ente de código; el resto, Mark
+  const page = /^\/ente(\/|$)/.test(req.path) ? 'ente.html' : 'index.html';
+  const index = path.join(DIST, page);
   if (!fs.existsSync(index)) {
     return res.status(500).send('Falta compilar el frontend: ejecuta "npm run build".');
   }

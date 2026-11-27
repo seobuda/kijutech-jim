@@ -2,10 +2,14 @@
 // las reproduce en orden con Web Audio y mueve la boca según el volumen del audio.
 import { ensureAudioRunning, getAudioContext, reportAudioBlocked } from '../audio';
 import { diag } from '../diag';
-import type { Animator } from '../character/animator';
 import type { Speaker } from './conversation';
 
 const MUTE_KEY = 'mark-silencio';
+
+/** Lo que se mueve con el volumen de la voz (la boca de Mark, el pulso del ente). */
+export interface MouthTarget {
+  mouthLevel: number;
+}
 
 export class VoiceSpeaker implements Speaker {
   muted = false;
@@ -18,7 +22,7 @@ export class VoiceSpeaker implements Speaker {
   private raf = 0;
   private generation = 0;
 
-  constructor(private animator: Animator) {
+  constructor(private animator: MouthTarget) {
     try {
       this.muted = localStorage.getItem(MUTE_KEY) === '1';
     } catch {

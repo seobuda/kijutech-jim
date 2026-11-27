@@ -1,8 +1,8 @@
 # Progreso
 
 ## Hito actual
-**Hito 8 completado** (v0.8): mejoras tras la primera prueba en iPhone (lenguaje corporal, estudio
-de investigación tipo youtuber que se mantiene, modo conversación manos libres e interrupción).
+**Hito 9 completado** (v0.9): el ente de código en `/ente` (cuerpo de glifos con ojos persistentes,
+formas desde emoji y texto, lista, reloj de foco, búsqueda visible), con el mismo cerebro y voz.
 
 ## Hecho
 - Hito 1: servidor Express (`server/`), PIN con sesión por cookie, frontend Vite + TS,
@@ -17,8 +17,13 @@ de investigación tipo youtuber que se mantiene, modo conversación manos libres
 - Hito 7: `npm run movil` (build + servidor + túnel cloudflared + URL y QR) y `README.md`.
 - Hito 8: capa de comportamiento (`src/character/behavior.ts`), giro de cabeza 2.5D, estudio con
   monitor (`src/scene/scenes.ts`), modo conversación (`src/chat/handsfree.ts`) e interrupción.
+- Hito 9: el ente (`ente.html`, `src/ente/`, `server/ente.js`). Panel de pruebas en `/ente/debug`.
 
-Tests: `npm test` (24 tests: 23 pasan con llamadas reales a Claude y OpenAI y 1 opcional del
+Siguientes pasos propuestos (análisis de Fable, `docs/analisis-ente-fable.md`): migrar la voz
+antes del 6-ene-2027 y medir latencia; probar el ente en el iPhone (fluidez y batería); memoria
+persistente de tareas y perfiles; modo compacto.
+
+Tests: `npm test` (27 tests: 26 pasan con llamadas reales a Claude y OpenAI y 1 opcional del
 túnel, que se salta salvo que se le pase `MARK_URL`/`MARK_PIN`).
 
 ## Falta (no lo puedo verificar yo)

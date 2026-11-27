@@ -68,6 +68,33 @@ gesto, escena, estado, objeto y para el cartel.
 - **Añadir a la pantalla de inicio** (PWA): en iPhone, en Safari, Compartir → "Añadir a pantalla
   de inicio". En Android, en Chrome, menú ⋮ → "Añadir a pantalla de inicio".
 
+## El ente (`/ente`)
+
+Un segundo cuerpo para el mismo cerebro: un ser hecho de miles de glifos de código (ceros, unos y
+símbolos) sobre fondo negro, con dos ojos que conserva siempre. Perfil adulto, pensado para
+productividad. Se abre en **`/ente`** (por ejemplo `https://….trycloudflare.com/ente`; `npm run
+movil` imprime los dos enlaces y el QR va al ente). El PIN, el micrófono, el modo conversación y
+el silencio funcionan igual que con Mark; su conversación es independiente.
+
+- **Está vivo**: respira, el contorno ondula, los glifos cambian, parpadea y mira a su alrededor.
+  Si le tocas, los glifos se apartan del dedo y sale una onda; te mira.
+- **Estados**: escuchando (se abre y ondula con tu voz), pensando (se encoge y gira por dentro,
+  mira arriba), hablando (late con el volumen de su voz, sin boca), trabajando (anillos que giran).
+- **Se transforma** (anticipa: se encoge, estalla y se recompone en ~1 s):
+  - "Transfórmate en un perro / un cohete / una casa…": toma la forma de un emoji.
+  - Cifras y palabras cortas en grande ("¿cuánto es 6 por 7?").
+  - Copias de un emoji para contar ("enséñame cinco estrellas").
+  - **Lista**: "Tengo que llamar a Ana, enviar la factura y preparar la propuesta, organízamelo".
+    Se hace pequeño arriba y la lista aparece en texto real, descifrándose.
+  - **Reloj de foco**: "Pon 25 minutos para la propuesta". Se convierte en un anillo que se va
+    apagando con el tiempo. Si cambia de forma, el reloj sigue arriba en pequeño. Al terminar
+    suena un aviso y el ente te pregunta cómo ha ido.
+  - **Investiga**: se ve la búsqueda real y los títulos de las fuentes que ha encontrado.
+  - "Vuelve a tu forma", "ponte morado" (colores: menta, verde, cian, azul, morado, rosa, rojo,
+    naranja, amarillo, blanco), y expresiones de los ojos.
+- Panel de pruebas sin gastar API: **`/ente/debug`** (formas, estados, ojos, colores).
+- Ahorro: en reposo dibuja a 30 fps y se para con la pestaña oculta. Respeta "reducir movimiento".
+
 ## Qué funciona (verificado)
 
 Todo se ha verificado con los tests automáticos (`npm test`), que usan Playwright con pantalla
@@ -96,6 +123,12 @@ de móvil (390×844), capturas revisadas a ojo y **llamadas reales** a Claude y 
 - **`npm run movil`**: crea el túnel HTTPS, imprime la URL y el QR, y por esa URL funcionan el
   PIN, la cookie segura, el chat en streaming, las herramientas y la voz. Lo probé con
   Playwright contra la URL pública, pero desde el ordenador.
+
+- **El ente (`/ente`, hito 9)**, en Chromium con pantalla de móvil y llamadas reales a Claude:
+  se dibuja y se mueve solo, cambia a todas sus formas, las expresiones de los ojos se ven, y
+  Claude lo maneja: "Transfórmate en un perro" → forma de 🐶; "organízame…" → lista de 3 puntos;
+  "temporizador de 25 minutos" → reloj; al acabar un temporizador, el aviso automático hace que
+  pregunte cómo ha ido; "¿qué tiempo hace en Madrid?" → anillos de búsqueda, consulta y fuentes.
 
 ## Qué NO se ha podido verificar (y cómo probarlo tú)
 
@@ -132,7 +165,11 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    altavoz con volumen normal** (iOS baja el volumen si el micrófono está abierto; por eso Mark lo
    suelta mientras habla) y que después vuelve a escucharte solo, **sin volver a pedir permiso**.
    Si Safari pide permiso cada vez, dímelo.
-9. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
+9. **El ente en el iPhone** (`/ente`): que vaya fluido (debería ir a 30–60 fps), cuánta batería
+   gasta en 15–30 minutos, y cómo se ven los emojis (en iPhone se dibujan con los de Apple, que
+   no he podido ver). Prueba: "transfórmate en un gato", "pon un temporizador de 1 minuto" (y
+   espera el aviso con el móvil desbloqueado), "organízame la mañana…".
+10. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
 
 ## Tests
 
@@ -178,6 +215,9 @@ npm test                          # compila y ejecuta todos los tests (~2-3 min)
 - `src/controller.ts`: la API única para mover a Mark, la que usan las herramientas y el panel
   `/debug`. El estado se expone en `window.__mark` para los tests.
 - `shared/catalogo.json`: las expresiones, gestos, escenas y objetos válidos.
+- El ente: `ente.html`, `src/ente/` (`entity.ts` el cuerpo de partículas y los ojos, `shapes.ts`
+  las formas, `talk.ts` la conversación, `panel.ts` listas y fuentes, `timer.ts` el reloj de foco),
+  `server/ente.js` (su prompt y sus herramientas) y `shared/ente.json`. Estado en `window.__ente`.
 - `scripts/movil.mjs`: `npm run movil`.
 - `tests/`: los tests de Playwright, uno por hito.
 - `DECISIONS.md` recoge las decisiones tomadas y `PROGRESS.md` el estado del proyecto.
