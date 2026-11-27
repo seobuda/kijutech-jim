@@ -9,6 +9,20 @@ const MAX_MS = 30_000;
 const MIN_BYTES = 1200;
 const RELEASE_IDLE_MS = 60_000;
 
+/** Envía el audio a /api/stt y devuelve el texto transcrito. */
+export async function transcribe(blob: Blob): Promise<string> {
+  const type = (blob.type || 'audio/webm').split(';')[0];
+  const r = await fetch('/api/stt', {
+    method: 'POST',
+    headers: { 'Content-Type': type },
+    credentials: 'same-origin',
+    body: blob,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
+  return String(data.texto ?? '').trim();
+}
+
 export function pickMimeType(): string | undefined {
   if (typeof MediaRecorder === 'undefined') return undefined;
   return TYPES.find((t) => MediaRecorder.isTypeSupported?.(t));
@@ -46,7 +60,11 @@ export class PushToTalk {
     }
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      b.setPointerCapture?.(e.pointerId);
+      try {
+        b.setPointerCapture?.(e.pointerId);
+      } catch {
+        /* sin captura: soltar fuera del botón también termina */
+      }
       void this.press();
     });
     b.addEventListener('pointerup', () => this.release());
@@ -170,15 +188,7 @@ export class PushToTalk {
     this.stats.lastMime = type;
     this.stats.lastBytes = blob.size;
     try {
-      const r = await fetch('/api/stt', {
-        method: 'POST',
-        headers: { 'Content-Type': type },
-        credentials: 'same-origin',
-        body: blob,
-      });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
-      const text = String(data.texto ?? '').trim();
+      const text = await transcribe(blob);
       this.stats.lastText = text;
       this.setState('idle');
       if (text) this.o.onText(text);

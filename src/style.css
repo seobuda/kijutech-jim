@@ -246,3 +246,43 @@ html, body {
   0%, 100% { box-shadow: 0 0 0 0 rgba(242, 92, 84, 0.6); }
   50% { box-shadow: 0 0 0 14px rgba(242, 92, 84, 0); }
 }
+
+/* --- Modo conversación --- */
+#conversar {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 12px;
+  z-index: 2;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(35, 48, 74, 0.15);
+}
+#conversar.activo {
+  background: var(--accent);
+  color: #fff;
+}
+#conversar.activo::after {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: #fff;
+  animation: latido-punto 1.2s ease-in-out infinite;
+}
+@keyframes latido-punto {
+  50% { opacity: 0.3; }
+}
+/* en manos libres el botón del micrófono muestra el nivel de tu voz */
+#microfono.manos-libres {
+  background: var(--accent);
+  box-shadow: 0 0 0 calc(var(--nivel, 0) * 16px) rgba(43, 179, 163, 0.35);
+  transition: box-shadow 0.05s;
+}

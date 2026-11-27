@@ -10,6 +10,7 @@ export interface Pose {
   headRot: number;
   headX: number;
   headY: number;
+  headTurn: number; // giro de cabeza -1 (mira a la izquierda) .. 1 (a la derecha)
   // Brazos: hombro, codo, mano (grados, positivo = hacia fuera)
   armL_sh: number;
   armL_el: number;
@@ -51,6 +52,7 @@ export const BASE_POSE: Pose = {
   headRot: 0,
   headX: 0,
   headY: 0,
+  headTurn: 0,
   armL_sh: 17,
   armL_el: -6,
   armL_hand: 0,

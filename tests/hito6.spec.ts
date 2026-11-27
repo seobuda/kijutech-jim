@@ -5,7 +5,7 @@ const mark = <T>(page: Page, fn: (m: Window['__mark']) => T) =>
   page.evaluate(`(${fn.toString()})(window.__mark)`) as Promise<T>;
 
 test.describe('Hito 6: búsqueda web con la escena de escritorio', () => {
-  test('Mark investiga: voy a ello → humo → escritorio tecleando → narra → vuelve → resumen', async ({ page }) => {
+  test('Mark investiga: voy a ello → humo → estudio tecleando mirando el monitor → lo cuenta a cámara y se queda', async ({ page }) => {
     test.setTimeout(180_000);
     const errors = watchErrors(page);
     await login(page);
@@ -17,7 +17,8 @@ test.describe('Hito 6: búsqueda web con la escena de escritorio', () => {
       setInterval(() => {
         const m = window.__mark;
         const smoke = document.querySelector('#effects .smoke') ? 'humo' : '-';
-        const s = `${m.scene}|${m.gesture ?? '-'}|${m.state}|${smoke}`;
+        const look = m.pose.headTurn < -0.3 ? 'monitor' : 'camara';
+        const s = `${m.scene}|${m.gesture ?? '-'}|${m.state}|${smoke}|${look}`;
         if (s !== last) w.__log.push((last = s));
       }, 30);
     });
@@ -57,15 +58,21 @@ test.describe('Hito 6: búsqueda web con la escena de escritorio', () => {
     expect(idx('cambiar_escena:escritorio')).toBeGreaterThanOrEqual(0);
     expect(idx('gesto:teclear')).toBeGreaterThan(idx('cambiar_escena:escritorio'));
     expect(idx('estado:trabajando')).toBeGreaterThan(idx('cambiar_escena:escritorio'));
-    expect(acc.lastIndexOf('cambiar_escena:principal')).toBeGreaterThan(idx('gesto:teclear'));
 
     const log = await page.evaluate(() => (window as unknown as { __log: string[] }).__log);
     console.log('Transiciones:', log.join('  →  '));
-    expect(log.some((l) => l.endsWith('|humo'))).toBe(true);
-    expect(log.some((l) => l.startsWith('escritorio|teclear|trabajando'))).toBe(true);
+    expect(log.some((l) => l.includes('|humo|'))).toBe(true);
+    // teclea mirando el monitor y luego se gira a cámara para contarlo
+    expect(log.some((l) => l.startsWith('escritorio|teclear|trabajando') && l.endsWith('|monitor'))).toBe(true);
+    expect(log.some((l) => l.startsWith('escritorio|') && l.includes('|hablando|') && l.endsWith('|camara'))).toBe(true);
+    // el monitor muestra la búsqueda y los resultados
+    const monitor = await page.locator('#monitor-contenido').textContent();
+    console.log('Monitor:', monitor);
+    expect(monitor).toContain(reply.searches[0].slice(0, 12));
+    expect(await page.locator('#monitor-contenido text').count()).toBeGreaterThanOrEqual(3);
 
-    // vuelve a la escena principal para el resumen, sin teclear, y escucha de nuevo
-    expect(await mark(page, (m) => m.scene)).toBe('principal');
+    // se queda en su estudio para el resumen (sin volver de pie), ya sin teclear, y escucha
+    expect(await mark(page, (m) => m.scene)).toBe('escritorio');
     expect(await mark(page, (m) => m.gesture)).not.toBe('teclear');
     await expect(page.locator('#estado')).toHaveText(/Escuchando/);
     expect(await mark(page, (m) => m.speaker.stats.played)).toBeGreaterThanOrEqual(2);

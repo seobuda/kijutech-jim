@@ -130,3 +130,30 @@ Decisiones tomadas de forma autónoma (opción más simple que cumple el objetiv
 - **Puerto libre automático en `npm run movil`**: en este PC el 3000 lo ocupa `wslrelay.exe`
   (WSL). Si el puerto pedido está ocupado, el script usa el siguiente libre y lo avisa. El túnel
   apunta a `127.0.0.1` para evitar ambigüedades entre IPv4 e IPv6.
+
+## Hito 8 (tras la primera prueba en iPhone)
+Comentarios del usuario: faltaba lenguaje corporal; la escena de investigación duraba 1-2 s y
+volvía de pie sin lógica (quería algo tipo youtuber que se quede); y faltaba una forma de
+conversar con fluidez sin mantener pulsado el micrófono.
+- **Capa de comportamiento** (`src/character/behavior.ts`), entre la expresión y los gestos de
+  las herramientas: *hablando* (repertorio de 7 gestos de manos que cambian cada 1,2-2,6 s,
+  rebote con el volumen, cabeceo al empezar cada frase y en los golpes de voz, cejas arriba en
+  preguntas, miradas de lado), *pensando* (mira arriba y se lleva la mano a la barbilla),
+  *escuchando* (cabeza ladeada, asiente; más si detecta tu voz) y *trabajando* (mira el monitor).
+- **Giro de cabeza 2.5D** (`headTurn`): los rasgos se desplazan, el ojo lejano se estrecha y orejas
+  y pelo hacen paralaje. El personaje sigue siendo frontal: un perfil completo sería otro dibujo.
+- **Escritorio rediseñado como estudio de youtuber**: Mark de frente a cámara, monitor en 3/4 a un
+  lado que muestra la consulta y los títulos de los resultados (el servidor los envía en
+  `search_done`), teclado, micrófono de sobremesa, silla gamer y luces LED. Teclea mirando el
+  monitor, lee los resultados ~1 s y se gira a cámara para contarlo.
+- **Se queda en el estudio** hasta terminar (ya no vuelve al acabar el turno). Vuelve con humo
+  cuando Claude decide cambiar de tema (instrucción en el prompt) o tras 90 s sin conversación.
+- **Modo conversación (manos libres)** con detección de voz propia (RMS con suelo de ruido
+  adaptativo, 150 ms para empezar, 1 s de silencio para terminar). Graba de forma continua mientras
+  escucha (no pierde el principio de la frase) y reinicia la grabación tras 15 s de silencio.
+  **Suelta el micrófono mientras Mark piensa y habla**: evita que se oiga a sí mismo y que iOS
+  baje el volumen o mande el audio al auricular. Hay que verificar en iPhone que reabrir el
+  micrófono no vuelve a pedir permiso.
+- **Interrumpir**: pulsar el micrófono mientras Mark habla corta su respuesta (se aborta el stream
+  y la voz) y empieza a escucharte.
+- Pulsar para hablar sigue igual (mantener pulsado o toque-toque).

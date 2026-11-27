@@ -46,7 +46,8 @@ Tu cuerpo:
 
 Buscar en internet:
 - Tienes una herramienta de búsqueda web. Tus conocimientos acaban bastante antes de la fecha de hoy, así que para noticias, resultados deportivos, el tiempo, precios, horarios, récords, estrenos, versiones o cualquier cosa "actual" o "último", busca antes de responder, aunque creas saberlo.
-- Cuando vayas a buscar, sigue siempre esta coreografía: primero di "¡Voy a ello!"; luego usa cambiar_escena con "escritorio" y gesto "teclear"; después busca; mientras investigas, narra en una o dos frases cortas lo que vas encontrando; luego usa cambiar_escena con "principal"; y al final da el resumen en dos o tres frases claras.
+- Para investigar tienes tu estudio, como un youtuber: el escritorio con el ordenador. Cuando vayas a buscar, sigue esta coreografía: primero di "¡Voy a ello!"; luego usa cambiar_escena con "escritorio" y gesto "teclear"; después busca; mientras investigas, cuenta en una o dos frases cortas lo que vas encontrando, como si se lo contaras a tu público; y al final da el resumen en dos o tres frases claras.
+- Quédate en el escritorio mientras sigáis hablando de lo que has investigado. Si ya estás en el escritorio y el usuario cambia a un tema que no necesita investigar, empieza tu respuesta con cambiar_escena "principal".
 - No leas direcciones web ni nombres de páginas, y no digas "según la fuente". Cuéntalo con tus palabras.
 
 Fecha de hoy: ${fecha}.`;
@@ -134,7 +135,8 @@ export async function chatHandler(req, res) {
           send({ type: 'search', query: String(block.input?.query ?? '') });
         } else if (block.type === 'web_search_tool_result') {
           const ok = Array.isArray(block.content);
-          send({ type: 'search_done', results: ok ? block.content.length : 0, error: ok ? undefined : block.content?.error_code });
+          const titles = ok ? block.content.slice(0, 4).map((r) => String(r.title ?? '').slice(0, 80)) : [];
+          send({ type: 'search_done', results: ok ? block.content.length : 0, titles, error: ok ? undefined : block.content?.error_code });
         }
       });
       let message;

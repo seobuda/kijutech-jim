@@ -45,11 +45,24 @@ gesto, escena, estado, objeto y para el cartel.
 ## Cómo se usa
 
 - **Botón rojo del micrófono**: mantenlo pulsado mientras hablas y suéltalo para enviar. También
-  puedes dar un toque para empezar y otro para terminar.
+  puedes dar un toque para empezar y otro para terminar. Si lo pulsas mientras Mark habla, **le
+  interrumpes** y te escucha.
+- **💬 Conversación** (arriba a la izquierda): modo manos libres para charlar con fluidez. Lo
+  activas una vez y ya no hay que pulsar nada: Mark te escucha, detecta cuándo has terminado de
+  hablar (1 segundo de silencio) y responde. Mientras él habla no te escucha (así no se oye a sí
+  mismo); al terminar vuelve a escucharte solo. El botón del micrófono se pone verde y late con tu
+  voz; tócalo para interrumpir a Mark. Pulsa otra vez **Conversación** para apagarlo.
 - **Campo de texto**: escribe y pulsa ➤. Siempre está disponible como alternativa a la voz.
 - **🔊 / 🔇** (arriba a la derecha): silencia o activa la voz de Mark. Se recuerda en el móvil.
 - Abajo verás el estado (👂 escuchando, 💭 pensando, 💬 hablando, 💻 trabajando), tu último
   mensaje y el subtítulo con lo que dice Mark.
+- **Cuando investiga**, Mark se va con humo a su estudio (como un youtuber): teclea mirando el
+  monitor, donde se ve lo que busca y los resultados, y se gira a cámara para contártelo. Se queda
+  en el estudio mientras sigáis con ese tema; si cambias de tema vuelve con humo a la escena
+  principal (y, si nadie dice nada en 90 segundos, también).
+- Mientras habla, Mark gesticula con las manos, cabecea, levanta las cejas en las preguntas y
+  mira de lado de vez en cuando; mientras piensa, mira hacia arriba y se lleva la mano a la
+  barbilla; mientras le hablas, ladea la cabeza y asiente.
 - Ideas para probar: "Enséñame tres manzanas y quita una", "¿Qué tiempo hace hoy en Madrid?",
   "Saluda y vete a tu escritorio", "Haz un guiño".
 - **Añadir a la pantalla de inicio** (PWA): en iPhone, en Safari, Compartir → "Añadir a pantalla
@@ -114,7 +127,12 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
 6. **Instalar como app (PWA).** Añádela a la pantalla de inicio (ver arriba) y ábrela desde el
    icono. Debería verse a pantalla completa con el icono de Mark.
 7. **Fluidez en el móvil.** Comprueba que las animaciones y el humo van fluidos en tu teléfono.
-8. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
+8. **Modo conversación en el iPhone**: pulsa **💬 Conversación**, acepta el micrófono y di
+   "Hola Mark, ¿qué tal estás?". Comprueba que responde sin pulsar nada, que **se le oye por el
+   altavoz con volumen normal** (iOS baja el volumen si el micrófono está abierto; por eso Mark lo
+   suelta mientras habla) y que después vuelve a escucharte solo, **sin volver a pedir permiso**.
+   Si Safari pide permiso cada vez, dímelo.
+9. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
 
 ## Tests
 
