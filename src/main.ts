@@ -6,6 +6,7 @@ import { showPinScreen } from './pin';
 import { mountDebugPanel } from './debug';
 import { Conversation } from './chat/conversation';
 import { VoiceSpeaker } from './chat/voice';
+import { PushToTalk } from './chat/mic';
 
 const stage = createStage(document.getElementById('stage')!);
 const animator = new Animator(stage.rig, stage.svg);
@@ -63,6 +64,9 @@ const api = {
   },
   conversation,
   speaker,
+  get mic() {
+    return mic;
+  },
   animator,
   ctrl,
 };
@@ -97,8 +101,39 @@ muteBtn.addEventListener('click', () => {
 const form = document.getElementById('controles') as HTMLFormElement;
 const input = document.getElementById('texto') as HTMLInputElement;
 const sendBtn = document.getElementById('enviar') as HTMLButtonElement;
+// --- Micrófono: pulsar para hablar ---
+const micBtn = document.getElementById('microfono') as HTMLButtonElement;
+const subtitle = document.getElementById('subtitulo')!;
+const mic = new PushToTalk({
+  button: micBtn,
+  canStart: () => authenticated && !conversation.busy,
+  onStart: () => {
+    speaker.stop();
+    ctrl.setExpresion('neutral');
+  },
+  onState: (s) => {
+    micBtn.classList.toggle('grabando', s === 'recording');
+    micBtn.classList.toggle('transcribiendo', s === 'transcribing');
+    micBtn.setAttribute('aria-label', s === 'recording' ? 'Suelta para enviar' : 'Mantén pulsado para hablar');
+    document.body.dataset.microfono = s;
+    if (s === 'recording') {
+      ctrl.setState('escuchando');
+      subtitle.textContent = '🎙️ Te escucho…';
+    } else if (s === 'transcribing') {
+      ctrl.setState('pensando');
+      subtitle.textContent = '…';
+    }
+  },
+  onText: (text) => void conversation.send(text),
+  onError: (message) => {
+    ctrl.setState('escuchando');
+    subtitle.textContent = message;
+  },
+});
+
 conversation.onBusyChange((busy) => {
   sendBtn.disabled = busy;
+  micBtn.disabled = busy;
   form.classList.toggle('ocupado', busy);
 });
 form.addEventListener('submit', (e) => {
