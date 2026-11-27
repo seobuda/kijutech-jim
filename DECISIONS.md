@@ -96,3 +96,18 @@ Decisiones tomadas de forma autónoma (opción más simple que cumple el objetiv
   de la TTS a AAC/MP4 y lo transcribe. Si el binario no está instalado, el test se salta.
 - **Test del circuito completo con micrófono falso de Chromium** que reproduce un WAV generado
   con nuestra propia TTS.
+
+## Hito 6
+- **Búsqueda web con la herramienta del propio API de Anthropic.** Con Haiku 5.5 se usa
+  `web_search_20250305`, porque la documentación solo lista la versión con filtrado dinámico
+  (`web_search_20260209`) para Opus/Sonnet/Fable. Si la API rechaza la versión elegida, el
+  servidor pasa a la básica. Máximo 3 búsquedas por respuesta. Configurable con
+  `CLAUDE_WEB_SEARCH` (o `off`).
+- **Coreografía en dos capas**: el prompt pide a Claude "¡Voy a ello!" → escritorio → teclear →
+  buscar → narrar → principal → resumen (y lo hace solo, ~6 s). Además el navegador la
+  garantiza: al llegar el evento `search` pasa al escritorio y teclea si no lo hizo el modelo, y
+  al acabar el turno vuelve a `principal` si sigue en el escritorio. El servidor envía los
+  eventos `search` (con la consulta) y `search_done` (número de resultados).
+- **Estado `trabajando`** mientras Mark está en el escritorio (también cuando narra); `hablando`
+  en la escena principal. Al cambiar de escena se deja de teclear.
+- La consulta se muestra en el subtítulo ("🔍 …") mientras busca.

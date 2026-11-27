@@ -1,7 +1,7 @@
 # Progreso
 
 ## Hito actual
-**Hito 5 completado** (v0.5). Siguiente: hito 6 — búsqueda web con la escena de escritorio.
+**Hito 6 completado** (v0.6). Siguiente: hito 7 — `npm run movil` con túnel cloudflared y README.
 
 ## Hecho
 - Hito 1: servidor Express (`server/`), PIN con sesión por cookie, frontend Vite + TS,
@@ -27,8 +27,11 @@
   (webm / mp4 en iOS) → `/api/stt` → conversación. Tests en `tests/hito5.spec.ts` (TTS → STT
   reales, formato iOS con ffmpeg, circuito completo con micrófono falso).
 
+- Hito 6: búsqueda web (herramienta `web_search` de Anthropic) con coreografía de escritorio
+  (prompt + garantías en `src/chat/conversation.ts`). Test en `tests/hito6.spec.ts`.
+
 ## Falta
-- Hitos 6 y 7.
+- Hito 7.
 
 ## Cómo retomar
 1. `npm install` y `npx playwright install chromium`.

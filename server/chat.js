@@ -6,7 +6,17 @@ export const CONFIG = {
   model: process.env.CLAUDE_MODEL || 'claude-haiku-5-5',
   effort: process.env.CLAUDE_EFFORT || 'low',
   maxTokens: Number(process.env.CLAUDE_MAX_TOKENS) || 4096,
+  // Herramienta de búsqueda web del propio API de Anthropic. 'off' la desactiva.
+  // La versión con filtrado dinámico (20260209) no está documentada para Haiku: se usa la básica,
+  // y si la API rechaza la versión elegida se reintenta con la básica.
+  webSearch: process.env.CLAUDE_WEB_SEARCH || (/haiku/.test(process.env.CLAUDE_MODEL || 'claude-haiku-5-5') ? 'web_search_20250305' : 'web_search_20260209'),
 };
+const BASIC_WEB_SEARCH = 'web_search_20250305';
+
+function webSearchTool() {
+  if (CONFIG.webSearch === 'off') return [];
+  return [{ type: CONFIG.webSearch, name: 'web_search', max_uses: 3 }];
+}
 
 const MAX_ITERATIONS = 8; // vueltas del bucle de herramientas por mensaje
 const MAX_TURNS = 40; // mensajes del usuario por conversación antes de empezar de cero
@@ -33,6 +43,11 @@ Tu cuerpo:
 - Para contar, sumar o restar, muestra objetos y quítalos, y usa el cartel para el número o la operación.
 - Llama a las herramientas antes o entre tus frases, en el orden en que deben ocurrir. No expliques qué herramienta usas.
 - Las herramientas siempre funcionan y el usuario ve el resultado al instante. Cuando recibas sus resultados, no repitas lo que ya has dicho: continúa justo donde lo dejaste o, si ya terminaste, no digas nada más.
+
+Buscar en internet:
+- Tienes una herramienta de búsqueda web. Tus conocimientos acaban bastante antes de la fecha de hoy, así que para noticias, resultados deportivos, el tiempo, precios, horarios, récords, estrenos, versiones o cualquier cosa "actual" o "último", busca antes de responder, aunque creas saberlo.
+- Cuando vayas a buscar, sigue siempre esta coreografía: primero di "¡Voy a ello!"; luego usa cambiar_escena con "escritorio" y gesto "teclear"; después busca; mientras investigas, narra en una o dos frases cortas lo que vas encontrando; luego usa cambiar_escena con "principal"; y al final da el resumen en dos o tres frases claras.
+- No leas direcciones web ni nombres de páginas, y no digas "según la fuente". Cuéntalo con tus palabras.
 
 Fecha de hoy: ${fecha}.`;
 }
@@ -108,13 +123,33 @@ export async function chatHandler(req, res) {
           output_config: { effort: CONFIG.effort },
           cache_control: { type: 'ephemeral' },
           system: chat.system,
-          tools: TOOL_DEFINITIONS,
+          tools: [...TOOL_DEFINITIONS, ...webSearchTool()],
           messages,
         },
         { signal: abort.signal },
       );
       stream.on('text', (delta) => send({ type: 'text', text: delta }));
-      const message = await stream.finalMessage();
+      stream.on('contentBlock', (block) => {
+        if (block.type === 'server_tool_use' && block.name === 'web_search') {
+          send({ type: 'search', query: String(block.input?.query ?? '') });
+        } else if (block.type === 'web_search_tool_result') {
+          const ok = Array.isArray(block.content);
+          send({ type: 'search_done', results: ok ? block.content.length : 0, error: ok ? undefined : block.content?.error_code });
+        }
+      });
+      let message;
+      try {
+        message = await stream.finalMessage();
+      } catch (err) {
+        // si la API no acepta esta versión de la herramienta de búsqueda, probamos la básica
+        if (err instanceof Anthropic.BadRequestError && CONFIG.webSearch !== BASIC_WEB_SEARCH && CONFIG.webSearch !== 'off' && /web_search/.test(err.message)) {
+          console.warn(`[chat] ${CONFIG.webSearch} no admitida; uso ${BASIC_WEB_SEARCH}`);
+          CONFIG.webSearch = BASIC_WEB_SEARCH;
+          i--;
+          continue;
+        }
+        throw err;
+      }
       messages.push({ role: 'assistant', content: message.content });
 
       if (message.stop_reason === 'pause_turn') continue; // herramienta de servidor a medias

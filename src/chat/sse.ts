@@ -3,7 +3,7 @@ export type ChatEvent =
   | { type: 'text'; text: string }
   | { type: 'tool'; name: string; input: Record<string, unknown> }
   | { type: 'search'; query: string }
-  | { type: 'search_done' }
+  | { type: 'search_done'; results: number; error?: string }
   | { type: 'done' }
   | { type: 'error'; message: string };
 

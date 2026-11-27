@@ -16,6 +16,7 @@ export interface Reply {
   user: string;
   text: string;
   tools: { name: string; input: Record<string, unknown> }[];
+  searches: string[];
   error?: string;
 }
 
@@ -33,7 +34,8 @@ export class Conversation {
   ) {
     this.subtitle = document.getElementById('subtitulo')!;
     this.timeline = new Timeline(async (text) => {
-      this.ctrl.setState('hablando');
+      // en el escritorio Mark está trabajando (investiga y narra); en la escena principal, habla
+      this.ctrl.setState(this.ctrl.scene === 'escritorio' ? 'trabajando' : 'hablando');
       this.spoken += (this.spoken ? ' ' : '') + text;
       this.showSubtitle(this.spoken);
       await this.speaker.say(text);
@@ -51,7 +53,7 @@ export class Conversation {
 
   showSubtitle(text: string) {
     // muestra el final del texto (las últimas frases) para que quepa en 3 líneas
-    const MAX = 150;
+    const MAX = 115;
     let t = text;
     if (t.length > MAX) {
       t = t.slice(-MAX);
@@ -87,7 +89,7 @@ export class Conversation {
 
   async send(mensaje: string): Promise<Reply> {
     mensaje = mensaje.trim();
-    const reply: Reply = { user: mensaje, text: '', tools: [] };
+    const reply: Reply = { user: mensaje, text: '', tools: [], searches: [] };
     if (!mensaje || this.busy) return reply;
     this.setBusy(true);
     this.speaker.stop();
@@ -114,6 +116,23 @@ export class Conversation {
           say(splitter.flush());
           reply.tools.push({ name: ev.name, input: ev.input });
           this.timeline.push({ kind: 'action', label: ev.name, run: this.action(ev.name, ev.input) });
+        } else if (ev.type === 'search') {
+          say(splitter.flush());
+          const first = reply.searches.length === 0;
+          reply.searches.push(ev.query);
+          // coreografía de búsqueda garantizada aunque el modelo no la haga entera:
+          // "voy a ello" → humo → escritorio → teclear → trabajando
+          if (first && !reply.text.trim()) say(['¡Voy a ello!']);
+          this.timeline.push({
+            kind: 'action',
+            label: 'buscar',
+            run: async () => {
+              if (this.ctrl.scene !== 'escritorio') await this.ctrl.cambiarEscena('escritorio');
+              if (this.ctrl.animator.gestureName !== 'teclear') void this.ctrl.gesto('teclear');
+              this.ctrl.setState('trabajando');
+              this.showSubtitle(`🔍 ${ev.query}`);
+            },
+          });
         } else if (ev.type === 'error') {
           reply.error = ev.message;
         }
@@ -123,6 +142,16 @@ export class Conversation {
       console.warn(err);
     }
     say(splitter.flush());
+    // si investigó y no volvió a la escena principal, vuelve al terminar
+    if (reply.searches.length) {
+      this.timeline.push({
+        kind: 'action',
+        label: 'volver',
+        run: async () => {
+          if (this.ctrl.scene === 'escritorio') await this.ctrl.cambiarEscena('principal');
+        },
+      });
+    }
     if (reply.error) {
       this.timeline.push({
         kind: 'action',
