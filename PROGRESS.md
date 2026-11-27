@@ -1,7 +1,9 @@
 # Progreso
 
 ## Hito actual
-**Hito 9 completado** (v0.9): el ente de código en `/ente` (cuerpo de glifos con ojos persistentes,
+**Hito 10 completado** (v0.10): el ente gira en 3D al inclinar el móvil (giroscopio).
+
+**Hito 9** (v0.9): el ente de código en `/ente` (cuerpo de glifos con ojos persistentes,
 formas desde emoji y texto, lista, reloj de foco, búsqueda visible), con el mismo cerebro y voz.
 
 ## Hecho
@@ -23,7 +25,7 @@ Siguientes pasos propuestos (análisis de Fable, `docs/analisis-ente-fable.md`):
 antes del 6-ene-2027 y medir latencia; probar el ente en el iPhone (fluidez y batería); memoria
 persistente de tareas y perfiles; modo compacto.
 
-Tests: `npm test` (27 tests: 26 pasan con llamadas reales a Claude y OpenAI y 1 opcional del
+Tests: `npm test` (28 tests: 27 pasan con llamadas reales a Claude y OpenAI y 1 opcional del
 túnel, que se salta salvo que se le pase `MARK_URL`/`MARK_PIN`).
 
 ## Falta (no lo puedo verificar yo)

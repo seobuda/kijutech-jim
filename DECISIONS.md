@@ -210,3 +210,16 @@ migración de la voz queda para después).
   fondo negro puro, "reducir movimiento" respetado.
 - **La hora** va en el prompt del ente al empezar la conversación (zona Europe/Madrid) para que
   hable con sentido de "esta tarde" o "mañana".
+
+## Hito 10: giroscopio en el ente
+
+- `deviceorientation` (gamma/beta) → giro 3D del cuerpo (hasta ~34° de lado y ~29° adelante).
+  Cada glifo tiene profundidad: esfera en las formas vivas, lámina gruesa en las demás; se
+  proyecta con perspectiva y los de atrás se ven más apagados. Los ojos van en la cara delantera
+  y se estrechan al girar. El polvo hace paralaje al revés.
+- La inclinación es **relativa**: la referencia sigue a la postura en que sujetas el móvil (unos
+  4 s), así funciona igual tumbado que sentado y no se queda torcido.
+- iOS exige `DeviceOrientationEvent.requestPermission()` dentro de un toque: se pide al pulsar
+  "Entrar" (y, si falla, en el siguiente toque). Se escucha siempre; en iPhone los eventos solo
+  llegan tras conceder el permiso. Con el móvil en horizontal se intercambian los ejes.
+- Con "reducir movimiento" el giro es un 30 %. Mientras se inclina no se baja a 30 fps.

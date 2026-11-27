@@ -34,6 +34,9 @@ interface Particle {
   s: number;
   p1: number;
   p2: number;
+  /** profundidad (px) para el giro 3D: actual y la de la forma siguiente */
+  z: number;
+  nz: number;
   /** destino del polvo (px de pantalla) */
   dx: number;
   dy: number;
@@ -99,6 +102,12 @@ export class Entity {
   private ripples: { x: number; y: number; t0: number }[] = [];
   private level = 0;
   private uLevel = 0;
+  // inclinación del móvil (giroscopio): bruta, referencia que se recoloca despacio y suavizada (-1..1)
+  private tiltRaw: { x: number; y: number } | null = null;
+  private tiltBase = { x: 0, y: 0 };
+  private tilt = { x: 0, y: 0 };
+  /** giro actual (rad) aplicado al cuerpo */
+  private rot = { yaw: 0, pitch: 0 };
   private reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   private pendingSpec: ShapeSpec | null = null;
   private transformTimer = 0;
@@ -127,7 +136,12 @@ export class Entity {
       this.raf = requestAnimationFrame(loop);
       const dt = Math.min(0.05, (now - this.last) / 1000);
       // en calma (escuchando sin voz, sin transición) dibuja a 30 fps: menos batería
-      const calm = (this.mode === 'reposo' || this.mode === 'escuchando') && this.uLevel < 0.02 && Math.abs(this.squeeze - 1) < 0.01 && !this.pointer.active;
+      const calm =
+        (this.mode === 'reposo' || this.mode === 'escuchando') &&
+        this.uLevel < 0.02 &&
+        Math.abs(this.squeeze - 1) < 0.01 &&
+        !this.pointer.active &&
+        Math.abs(this.tilt.x) + Math.abs(this.tilt.y) < 0.03;
       this.skip = calm ? !this.skip : false;
       if (this.skip) return;
       this.last = now;
@@ -210,6 +224,53 @@ export class Entity {
   /** Cambia la forma del reloj sin rehacer nada: solo baja el brillo de lo consumido. */
   setTimerFraction(f: number) {
     this.timerFraction = Math.max(0, Math.min(1, f));
+  }
+
+  /** Grados del giroscopio: gamma (izquierda/derecha) y beta (adelante/atrás). */
+  setOrientation(gamma: number, beta: number) {
+    if (!Number.isFinite(gamma) || !Number.isFinite(beta)) return;
+    if (!this.tiltRaw) this.tiltBase = { x: gamma, y: beta };
+    this.tiltRaw = { x: gamma, y: beta };
+  }
+
+  get tiltState() {
+    return { ...this.tilt, yaw: this.rot.yaw, pitch: this.rot.pitch, sensor: this.tiltRaw !== null };
+  }
+
+  private updateTilt(dt: number) {
+    let tx = 0,
+      ty = 0;
+    if (this.tiltRaw) {
+      // la referencia sigue a la postura en la que sujetas el móvil (unos 4 s): inclinar es relativo
+      const kb = 1 - Math.exp(-dt / 4);
+      this.tiltBase.x += (this.tiltRaw.x - this.tiltBase.x) * kb;
+      this.tiltBase.y += (this.tiltRaw.y - this.tiltBase.y) * kb;
+      const clamp = (v: number) => Math.max(-1, Math.min(1, v / 28));
+      tx = clamp(this.tiltRaw.x - this.tiltBase.x);
+      ty = clamp(this.tiltRaw.y - this.tiltBase.y);
+    }
+    const k = 1 - Math.exp(-dt * 7);
+    this.tilt.x += (tx - this.tilt.x) * k;
+    this.tilt.y += (ty - this.tilt.y) * k;
+    const m = this.reduced ? 0.3 : 1;
+    this.rot.yaw = this.tilt.x * 0.6 * m;
+    this.rot.pitch = -this.tilt.y * 0.5 * m;
+  }
+
+  /** Gira un punto local (x, y, z) y lo proyecta con perspectiva. */
+  private project(x: number, y: number, z: number): [number, number, number, number] {
+    const { yaw, pitch } = this.rot;
+    if (!yaw && !pitch) return [x, y, z, 1];
+    const cyw = Math.cos(yaw),
+      syw = Math.sin(yaw),
+      cp = Math.cos(pitch),
+      sp = Math.sin(pitch);
+    const x1 = x * cyw + z * syw;
+    const z1 = -x * syw + z * cyw;
+    const y2 = y * cp - z1 * sp;
+    const z2 = y * sp + z1 * cp;
+    const f = 700 / (700 - z2);
+    return [x1 * f, y2 * f, z2, f];
   }
 
   /** Reacción inmediata a un toque (antes de que responda la IA). */
@@ -304,6 +365,8 @@ export class Entity {
         s: 0.75 + Math.random() * 0.45,
         p1: Math.random() * Math.PI * 2,
         p2: Math.random() * Math.PI * 2,
+        z: 0,
+        nz: 0,
         dx: 0,
         dy: 0,
       };
@@ -332,6 +395,8 @@ export class Entity {
         p.nb = q.b;
         p.na = q.a;
         p.nr = q.r;
+        // volumen: las formas vivas son una esfera (glifos delante y detrás); las demás, una lámina gruesa
+        p.nz = shape.organic > 0.5 ? (Math.random() < 0.5 ? -1 : 1) * Math.sqrt(Math.max(0, 1 - q.r * q.r)) * shape.radius * 0.75 : (Math.random() - 0.5) * 16;
         p.nextOn = true;
       } else {
         p.nextOn = false;
@@ -433,6 +498,7 @@ export class Entity {
     this.squeeze += (this.squeezeTarget - this.squeeze) * (1 - Math.exp(-dt * 16));
     this.cy += (this.cyTarget - this.cy) * (1 - Math.exp(-dt * 5));
     this.updateGaze(dt);
+    this.updateTilt(dt);
 
     // estela: no borra del todo, deja un rastro corto (da fluidez)
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -484,6 +550,7 @@ export class Entity {
         p.b = p.nb;
         p.a = p.na;
         p.r = p.nr;
+        p.z = p.nz;
       }
       let gx: number;
       let gy: number;
@@ -519,9 +586,11 @@ export class Entity {
         ly *= scale * (1 + ripple * motion);
         // ruido continuo: nunca quieto
         const amp = (1.3 + (mode === 'hablando' ? this.level * 2.5 : 0)) * motion;
-        gx = cx + lx + Math.sin(t * 1.1 + p.p1) * amp;
-        gy = cy + ly + Math.cos(t * 0.9 + p.p2) * amp;
-        alpha = p.b;
+        const [px, py, pz] = this.project(lx, ly, p.z * scale);
+        gx = cx + px + Math.sin(t * 1.1 + p.p1) * amp;
+        gy = cy + py + Math.cos(t * 0.9 + p.p2) * amp;
+        // los glifos de atrás, algo más apagados: se nota el volumen al girar
+        alpha = p.b * Math.max(0.55, Math.min(1.15, 1 + pz / 320));
         if (kind === 'reloj' && p.a > frac) alpha *= 0.13; // tiempo consumido: anillo apagado
       } else {
         // polvo: deriva lenta por la pantalla
@@ -530,8 +599,9 @@ export class Entity {
         if (p.dy < -10) p.dy = h + 10;
         if (p.dx < -10) p.dx = w + 10;
         if (p.dx > w + 10) p.dx = -10;
-        gx = p.dx;
-        gy = p.dy;
+        // el polvo del fondo se mueve al revés que el cuerpo (paralaje: profundidad)
+        gx = p.dx - this.tilt.x * 30 * p.s;
+        gy = p.dy - this.tilt.y * 30 * p.s;
         alpha = 0.1 + 0.08 * Math.sin(t + p.p1);
       }
       // el dedo aparta los glifos
@@ -580,9 +650,15 @@ export class Entity {
     const ctx = this.ctx;
     const e = this.eye;
     const s = e.scale * Math.max(0.85, Math.min(1.6, this.w / 390)) * (1 + this.exprMix.wide * 0.22);
-    const ex = cx + e.x * scale + this.look.x * 7 * s;
-    const ey = cy + e.y * scale + this.look.y * 5 * s;
-    const gap = 21 * s;
+    // los ojos están en la superficie delantera: giran con el cuerpo y miran hacia donde inclinas
+    const ez = this.shape.organic > 0.5 ? this.shape.radius * 0.62 : 12;
+    const [px, py] = this.project(e.x * scale, e.y * scale, ez * scale);
+    const lx = Math.max(-1, Math.min(1, this.look.x + this.tilt.x * 0.6));
+    const ly = Math.max(-1, Math.min(1, this.look.y + this.tilt.y * 0.5));
+    const ex = cx + px + lx * 7 * s;
+    const ey = cy + py + ly * 5 * s;
+    const squash = Math.cos(this.rot.yaw * 0.9); // de perfil, los ojos se estrechan
+    const gap = 21 * s * squash;
     const ew = 15 * s;
     const eh = 23 * s;
     const wink = this.t < this.winkUntil;
@@ -591,7 +667,7 @@ export class Entity {
       let open = this.blink * (1 - this.exprMix.lid * 0.45);
       if (wink && side === 1) open = 0.09;
       const hh = Math.max(2.4, eh * open);
-      const ww = ew * (1 + this.exprMix.wide * 0.1);
+      const ww = ew * (1 + this.exprMix.wide * 0.1) * (0.6 + 0.4 * squash);
       // hueco negro detrás (los ojos siempre se leen, sea cual sea la forma)
       ctx.globalAlpha = 0.9;
       ctx.fillStyle = '#000';
