@@ -6,6 +6,8 @@ import { streamChat } from '../chat/sse';
 import { SentenceSplitter, Timeline } from '../chat/timeline';
 import type { Entity, EnteExpression, EnteMode } from './entity';
 import type { Panel } from './panel';
+import { loadSvg } from './shapes';
+import type { Sfx } from './sfx';
 import type { FocusTimer } from './timer';
 
 export interface EnteReply {
@@ -15,6 +17,19 @@ export interface EnteReply {
   searches: string[];
   error?: string;
   interrupted?: boolean;
+  /** con foto */
+  foto?: boolean;
+  /** ms hasta el primer texto o acción */
+  ms?: number;
+}
+
+/** Lo que el ente sabe hacer fuera de la conversación (lo conecta main.ts). */
+export interface TalkExtras {
+  sfx: Sfx;
+  dance: (segundos: number) => Promise<void>;
+  rps: () => Promise<string>;
+  /** Línea de contexto que acompaña a cada mensaje (hora, cámara, temporizador…). */
+  context: () => string;
 }
 
 const COLORES = ente.colores as Record<string, string>;
@@ -39,6 +54,16 @@ export class EnteTalk {
   private onBusy: (b: boolean) => void = () => {};
   private subtitle = document.getElementById('subtitulo')!;
   private estado = document.getElementById('estado')!;
+  private notices: { msg: string; clave: string }[] = [];
+  extras: TalkExtras | null = null;
+  lastCancelMin = 0;
+  /** latencias del último mensaje (ms): primer evento, primer texto, primera voz */
+  latencias: { evento?: number; texto?: number; voz?: number }[] = [];
+  private lat: { t0: number; evento?: number; texto?: number; voz?: number } | null = null;
+  /** se llama al cambiar de forma (para anunciarlo a lectores de pantalla) */
+  onShape: (spec: Parameters<Entity['transform']>[0]) => void = () => {};
+  /** se llama justo antes de que empiece a hablar (la mirada vuelve al usuario) */
+  onSpeakStart: () => void = () => {};
 
   constructor(
     private entity: Entity,
@@ -47,6 +72,8 @@ export class EnteTalk {
     private timer: FocusTimer,
   ) {
     this.timeline = new Timeline(async (text) => {
+      if (this.entity.mode !== 'hablando') this.onSpeakStart();
+      if (this.lat && this.lat.voz === undefined) this.lat.voz = Math.round(performance.now() - this.lat.t0);
       this.setMode('hablando');
       this.spoken += (this.spoken ? ' ' : '') + text;
       this.showSubtitle(this.spoken);
@@ -92,6 +119,8 @@ export class EnteTalk {
   async shape(spec: Parameters<Entity['transform']>[0]) {
     if (spec.kind !== 'lista' && spec.kind !== 'buscando' && this.panel.kind) this.panel.clear();
     const p = this.entity.transform(spec);
+    this.extras?.sfx.whoosh();
+    this.onShape(spec);
     this.placeTimer();
     await p;
   }
@@ -115,13 +144,34 @@ export class EnteTalk {
         return async () => {
           const min = Number(input.minutos);
           if (!min) {
+            if (this.timer.running) this.lastCancelMin = this.timer.elapsedMin;
             this.timer.cancel();
             if (this.entity.shapeKind === 'reloj') await this.shape({ kind: 'orbe' });
             return;
           }
-          this.timer.start(min, input.etiqueta ? String(input.etiqueta) : '');
+          this.timer.start(min, input.etiqueta ? String(input.etiqueta) : '', input.plan ? String(input.plan) : '');
           this.entity.setTimerFraction(1);
           await this.shape({ kind: 'reloj' });
+        };
+      case 'dibujar':
+        return async () => {
+          const svg = String(input.svg);
+          if (await loadSvg(svg)) await this.shape({ kind: 'dibujo', svg });
+          else console.warn('No se pudo pintar el dibujo');
+        };
+      case 'bailar':
+        // no bloquea la conversación: baila mientras sigue hablando
+        return () => void this.extras?.dance(Number(input.segundos) || 20);
+      case 'piedra_papel_tijera':
+        return async () => {
+          const aviso = (await this.extras?.rps()) ?? '';
+          if (aviso) this.notify(aviso);
+        };
+      case 'adivina_emoji':
+        return () => {
+          if (this.panel.kind) this.panel.clear();
+          this.extras?.sfx.whoosh();
+          void this.entity.reveal({ kind: 'emoji', emoji: String(input.emoji) }, 20);
         };
       case 'volver_a_forma':
         return () => {
@@ -145,16 +195,25 @@ export class EnteTalk {
     this.speaker.stop();
   }
 
-  async send(mensaje: string, opts: { hidden?: boolean } = {}): Promise<EnteReply> {
+  /** Aviso automático para Claude: se envía en cuanto termine la respuesta en curso. */
+  notify(msg: string, clave = msg) {
+    if (!this.busy) return void this.send(msg, { hidden: true });
+    this.notices = this.notices.filter((n) => n.clave !== clave);
+    this.notices.push({ msg, clave });
+  }
+
+  async send(mensaje: string, opts: { hidden?: boolean; imagen?: string } = {}): Promise<EnteReply> {
     if (this.busy && this.interrupted && this.current) await this.current.catch(() => undefined);
-    const p = this.doSend(mensaje, opts.hidden ?? false);
+    const p = this.doSend(mensaje, opts.hidden ?? false, opts.imagen);
     this.current = p;
     return p;
   }
 
-  private async doSend(mensaje: string, hidden: boolean): Promise<EnteReply> {
+  private async doSend(mensaje: string, hidden: boolean, imagen?: string): Promise<EnteReply> {
     mensaje = mensaje.trim();
-    const reply: EnteReply = { user: mensaje, text: '', tools: [], searches: [] };
+    const reply: EnteReply = { user: mensaje, text: '', tools: [], searches: [], foto: !!imagen };
+    const t0 = performance.now();
+    this.lat = { t0 };
     if (!mensaje || this.busy) return reply;
     this.interrupted = false;
     this.abort = new AbortController();
@@ -164,7 +223,7 @@ export class EnteTalk {
     this.timeline.clear();
     this.spoken = '';
     this.showSubtitle('');
-    if (!hidden) document.getElementById('tu')!.textContent = `tú: ${mensaje}`;
+    if (!hidden) document.getElementById('tu')!.textContent = `tú: ${imagen ? '📷 ' : ''}${mensaje}`;
     // las fuentes de la búsqueda anterior se retiran al hablar de otra cosa
     if (this.panel.kind === 'fuentes') this.panel.clear();
     this.setMode('pensando');
@@ -176,8 +235,16 @@ export class EnteTalk {
       }
     };
     try {
-      for await (const ev of streamChat(mensaje, this.abort.signal, 'ente')) {
+      let contexto = '';
+      try {
+        contexto = this.extras?.context() ?? '';
+      } catch {
+        /* sin contexto */
+      }
+      for await (const ev of streamChat(mensaje, this.abort.signal, 'ente', { imagen, contexto })) {
         if (this.interrupted) break;
+        if (reply.ms === undefined && ev.type !== 'done') reply.ms = this.lat!.evento = Math.round(performance.now() - t0);
+        if (ev.type === 'text' && this.lat && this.lat.texto === undefined) this.lat.texto = Math.round(performance.now() - t0);
         if (ev.type === 'text') {
           reply.text += ev.text;
           say(splitter.push(ev.text));
@@ -242,6 +309,11 @@ export class EnteTalk {
     this.lastIdleAt = performance.now();
     this.busy = false;
     this.onBusy(false);
+    const next = this.notices.shift();
+    if (next) setTimeout(() => this.notify(next.msg, next.clave), 300);
+    if (this.lat) this.latencias.push({ evento: this.lat.evento, texto: this.lat.texto, voz: this.lat.voz });
+    if (this.latencias.length > 20) this.latencias.shift();
+    this.lat = null;
     return reply;
   }
 }

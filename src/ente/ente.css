@@ -208,3 +208,98 @@ body.ente #pin-btn { background: var(--ente); color: #000; }
 }
 #mirame.activo { background: var(--ente); filter: none; border-color: var(--ente); }
 #mirame.cargando { opacity: 0.5; }
+
+/* Lista: se puede tachar tocando cada punto */
+#ente-panel li { pointer-events: auto; cursor: pointer; transition: opacity 0.3s; }
+#ente-panel li.hecho { opacity: 0.4; text-decoration: line-through; text-decoration-color: var(--ente); }
+
+/* 📷 Enseñar algo (visión) */
+#foto {
+  position: absolute;
+  top: calc(116px + env(safe-area-inset-top));
+  right: 12px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(94, 242, 200, 0.3);
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--ink);
+  font-size: 19px;
+  filter: grayscale(1) brightness(1.6);
+}
+
+/* Cámara a pantalla completa para hacer la foto */
+#ente-camara {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+}
+#ente-camara[hidden] { display: none; }
+#ente-camara video { flex: 1; width: 100%; min-height: 0; object-fit: cover; }
+#ente-camara video.espejo { transform: scaleX(-1); }
+#ente-camara .vista { flex: 1; width: 100%; min-height: 0; object-fit: contain; }
+#ente-camara.confirmando .disparar, #ente-camara.confirmando .girar { visibility: hidden; }
+
+/* Indicador de cámara o micrófono abiertos (además del del sistema) */
+#mirame.activo::after, #conversar.activo::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5a6e;
+  box-shadow: 0 0 6px #ff5a6e;
+}
+#mirame { position: absolute; }
+
+/* Solo para lectores de pantalla */
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Modo mesa del reloj: plan bajo la etiqueta */
+#ente-reloj .p { font-size: 11px; opacity: 0.6; margin-top: 4px; }
+#ente-camara .pista {
+  position: absolute;
+  top: calc(18px + env(safe-area-inset-top));
+  left: 16px;
+  right: 16px;
+  margin: 0;
+  text-align: center;
+  color: var(--ink);
+  font-size: 15px;
+  text-shadow: 0 1px 4px #000;
+}
+#ente-camara .barra {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 18px 16px calc(22px + env(safe-area-inset-bottom));
+}
+#ente-camara .barra button {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid rgba(94, 242, 200, 0.4);
+  background: transparent;
+  color: var(--ink);
+  font-size: 22px;
+}
+#ente-camara .barra .disparar {
+  width: 74px;
+  height: 74px;
+  border: 4px solid var(--ente);
+  background: rgba(94, 242, 200, 0.18);
+}
+#ente-camara.flash::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0.6; }

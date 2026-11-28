@@ -19,7 +19,8 @@ export type ShapeSpec =
   | { kind: 'objetos'; emoji: string; cantidad: number }
   | { kind: 'reloj' }
   | { kind: 'lista' }
-  | { kind: 'buscando' };
+  | { kind: 'buscando' }
+  | { kind: 'dibujo'; svg: string };
 
 export interface Shape {
   spec: ShapeSpec;
@@ -157,6 +158,33 @@ function rasterize(draw: (ctx: CanvasRenderingContext2D) => void, size: number, 
   return { points: pts, box: { x0: (x0 - cx) * f, y0: (y0 - cy) * f, x1: (x1 - cx) * f, y1: (y1 - cy) * f }, rowCenter };
 }
 
+// Dibujos SVG (herramienta "dibujar"): se cargan como imagen antes de construir la forma.
+const svgCache = new Map<string, HTMLImageElement>();
+
+/** Carga un SVG como imagen (una vez). false si el navegador no puede pintarlo. */
+export function loadSvg(svg: string): Promise<boolean> {
+  if (svgCache.has(svg)) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    const done = (ok: boolean) => {
+      URL.revokeObjectURL(url);
+      if (ok) svgCache.set(svg, img);
+      if (svgCache.size > 20) svgCache.delete(svgCache.keys().next().value as string);
+      resolve(ok);
+    };
+    img.onload = () => done(true);
+    img.onerror = () => done(false);
+    img.src = url;
+  });
+}
+
+function svgRatio(svg: string): number {
+  const m = /viewBox="([^"]+)"/.exec(svg);
+  const n = m?.[1].split(/[\s,]+/).map(Number);
+  return n && n[2] > 0 && n[3] > 0 ? n[2] / n[3] : 1;
+}
+
 function drawEmoji(emoji: string) {
   return (ctx: CanvasRenderingContext2D) => {
     ctx.font = `${RES * 0.78}px ${EMOJI_FONT}`;
@@ -195,6 +223,24 @@ export function buildShape(spec: ShapeSpec, w: number, h: number, max: number): 
       );
       if (!r) return buildShape({ kind: 'orbe' }, w, h, max);
       return { spec, points: shuffle(polar(r.points)), eyes: { x: 0, y: r.box.y0 - 34, scale: 0.75 }, fy: 0.47, organic: 0.04, glyph: 0.78, radius: S * 0.5 };
+    }
+    case 'dibujo': {
+      const img = svgCache.get(spec.svg);
+      if (!img) return buildShape({ kind: 'orbe' }, w, h, max);
+      const ratio = svgRatio(spec.svg);
+      const r = rasterize(
+        (ctx) => {
+          const big = RES * 0.94;
+          const dw = ratio >= 1 ? big : big * ratio;
+          const dh = ratio >= 1 ? big / ratio : big;
+          ctx.drawImage(img, (RES - dw) / 2, (RES - dh) / 2, dw, dh);
+        },
+        Math.min(S * 0.95, w * 0.88),
+        Math.max(4, sp * 0.72),
+        max,
+      );
+      if (!r || r.points.length < 20) return buildShape({ kind: 'orbe' }, w, h, max);
+      return { spec, points: shuffle(polar(r.points)), eyes: { x: 0, y: r.box.y0 - 32, scale: 0.72 }, fy: 0.5, organic: 0.04, glyph: 0.8, radius: S * 0.5 };
     }
     case 'objetos': {
       const n = Math.max(1, Math.min(12, spec.cantidad));
