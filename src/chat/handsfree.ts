@@ -16,18 +16,24 @@ export interface HandsFreeOptions {
   onLevel: (level: number) => void;
   onText: (text: string) => void;
   onError: (message: string) => void;
+  /** ¿Suena música ahora? (el ente baila): entonces no se envía nada a transcribir */
+  isMusic?: () => boolean;
 }
+
+// Transcripciones típicas de ruido o silencio (Whisper y similares "alucinan" estas frases)
+const HALLUCINATIONS = /subt[ií]tulos|amara\.org|gracias por ver|suscr[ií]bete|thank(s)? for watching/i;
 
 const FRAME_MS = 50;
 const ONSET_FRAMES = 3; // 150 ms de voz para empezar
 const SILENCE_END_MS = 1000; // silencio que cierra la frase
-const MIN_SPEECH_MS = 350;
+const MIN_SPEECH_MS = 450; // un aplauso (~150 ms) no es una frase
+const NO_PAUSE_MS = 6000; // el habla tiene pausas; 6 s sin ninguna es música o ruido
 const MAX_UTTERANCE_MS = 30_000;
 const MAX_WINDOW_SILENT_MS = 15_000; // reinicia la grabación si nadie habla en un rato
 
 export class HandsFree {
   state: HandsFreeState = 'apagado';
-  readonly stats = { utterances: 0, lastText: '', discarded: 0 };
+  readonly stats: { utterances: number; lastText: string; discarded: number; music?: number; recovered?: number } = { utterances: 0, lastText: '', discarded: 0 };
   private stream: MediaStream | null = null;
   private source: MediaStreamAudioSourceNode | null = null;
   private analyser: AnalyserNode | null = null;
@@ -41,6 +47,8 @@ export class HandsFree {
   private windowStart = 0;
   private level = 0;
   private finishing = false;
+  private lastQuiet = 0;
+  private lastRecover = -Infinity;
   /** Contexto propio solo para medir el volumen del micrófono (separado de la voz de Mark). */
   private micCtx: AudioContext | null = null;
 
@@ -96,11 +104,29 @@ export class HandsFree {
     }
     const ctx = this.micCtx;
     if (ctx.state !== 'running') await ctx.resume().catch(() => undefined);
+    // si el sistema corta el micrófono (llamada, Siri, otra app), se intenta recuperar
+    for (const track of this.stream.getAudioTracks()) track.addEventListener('ended', () => void this.recover());
     this.source = ctx.createMediaStreamSource(this.stream);
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 1024;
     this.source.connect(this.analyser);
     return true;
+  }
+
+  /** El micrófono se ha perdido: un reintento (como mucho uno cada 10 s) o se apaga con aviso. */
+  private async recover() {
+    if (!this.enabled || !this.stream) return;
+    const now = performance.now();
+    diag('manos-libres-micro-perdido', {});
+    this.stopRecorder(true);
+    this.closeMic();
+    if (now - this.lastRecover < 10_000 || !(await this.openMic())) {
+      this.disable();
+      this.o.onError('He perdido el micrófono. Toca Conversación para volver a activarlo');
+      return;
+    }
+    this.lastRecover = now;
+    this.stats.recovered = (this.stats.recovered ?? 0) + 1;
   }
 
   private closeMic() {
@@ -170,6 +196,7 @@ export class HandsFree {
       this.finishing = false;
       if (!ok) return this.disable();
     }
+    if (this.stream && this.stream.getAudioTracks().some((t) => t.readyState !== 'live')) return void this.recover();
     if (!this.recorder) {
       this.startRecorder();
       this.setState('escuchando');
@@ -183,8 +210,10 @@ export class HandsFree {
     this.level += (Math.min(1, r * 8) - this.level) * 0.4;
     this.o.onLevel(this.level);
 
+    if (!isVoice) this.lastQuiet = now;
+    const music = this.o.isMusic?.() ?? false;
     if (this.state === 'escuchando') {
-      this.voiced = isVoice ? this.voiced + 1 : 0;
+      this.voiced = isVoice && !music ? this.voiced + 1 : 0;
       if (this.voiced >= ONSET_FRAMES) {
         this.speechStart = now - ONSET_FRAMES * FRAME_MS;
         this.lastVoice = now;
@@ -198,6 +227,15 @@ export class HandsFree {
     }
 
     if (this.state === 'oyendo') {
+      // música (baile) o sonido sin pausas: no es alguien hablando, se descarta
+      if (music || now - this.lastQuiet > NO_PAUSE_MS) {
+        this.stats.music = (this.stats.music ?? 0) + 1;
+        this.stats.discarded++;
+        await this.stopRecorder(true);
+        this.startRecorder();
+        this.setState('escuchando');
+        return;
+      }
       if (isVoice) this.lastVoice = now;
       const ended = now - this.lastVoice > SILENCE_END_MS;
       const tooLong = now - this.speechStart > MAX_UTTERANCE_MS;
@@ -220,7 +258,7 @@ export class HandsFree {
       const text = await transcribe(blob);
       this.stats.lastText = text;
       this.finishing = false;
-      if (text && /[a-záéíóúñü0-9]/i.test(text)) {
+      if (text && /[a-záéíóúñü0-9]/i.test(text) && !HALLUCINATIONS.test(text)) {
         this.stats.utterances++;
         this.o.onText(text);
       } else {

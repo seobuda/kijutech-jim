@@ -5,6 +5,10 @@ import { getAudioContext } from '../audio';
 export interface TimerInfo {
   minutos: number;
   etiqueta: string;
+  /** plan "si me atasco…" (ritual de foco) */
+  plan?: string;
+  /** cuándo empezó (ms) */
+  inicio?: number;
 }
 
 export class FocusTimer {
@@ -15,6 +19,8 @@ export class FocusTimer {
   /** se llama cada ~250 ms con la fracción que queda (1 → 0) */
   onTick: (frac: number) => void = () => {};
   onEnd: (info: TimerInfo) => void = () => {};
+  /** al arrancar o parar (para mantener la pantalla encendida) */
+  onRunning: (running: boolean) => void = () => {};
 
   constructor(private el: HTMLElement) {}
 
@@ -26,22 +32,31 @@ export class FocusTimer {
     return this.running ? Math.max(0, this.endAt - Date.now()) : 0;
   }
 
-  start(minutos: number, etiqueta = '') {
+  start(minutos: number, etiqueta = '', plan = '') {
     this.cancel();
     this.total = minutos * 60_000;
     this.endAt = Date.now() + this.total;
-    this.info = { minutos, etiqueta };
+    this.info = { minutos, etiqueta, plan: plan || undefined, inicio: Date.now() };
     this.el.hidden = false;
-    this.el.innerHTML = '<div class="t"></div><div class="e"></div>';
+    this.el.innerHTML = '<div class="t"></div><div class="e"></div><div class="p"></div>';
     (this.el.querySelector('.e') as HTMLElement).textContent = etiqueta;
+    (this.el.querySelector('.p') as HTMLElement).textContent = plan ? `si me atasco: ${plan}` : '';
+    this.onRunning(true);
     this.tick();
     this.interval = window.setInterval(() => this.tick(), 250);
   }
 
   cancel() {
     clearInterval(this.interval);
+    const was = this.info !== null;
     this.info = null;
     this.el.hidden = true;
+    if (was) this.onRunning(false);
+  }
+
+  /** Minutos que lleva en marcha (para avisar al cancelar). */
+  get elapsedMin() {
+    return this.info?.inicio ? Math.round((Date.now() - this.info.inicio) / 60000) : 0;
   }
 
   /** Grande, dentro del anillo (y en px de pantalla), o pequeño arriba. */

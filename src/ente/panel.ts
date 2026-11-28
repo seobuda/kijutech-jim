@@ -28,6 +28,10 @@ export type PanelKind = '' | 'lista' | 'busqueda' | 'fuentes';
 export class Panel {
   kind: PanelKind = '';
   items: string[] = [];
+  /** índices tachados de la lista */
+  done = new Set<number>();
+  /** Al tachar o destachar un punto con el dedo (y si ya están todos). */
+  onToggle: (i: number, done: boolean, all: boolean) => void = () => {};
   constructor(private el: HTMLElement) {}
 
   clear() {
@@ -35,6 +39,18 @@ export class Panel {
     this.el.className = '';
     this.kind = '';
     this.items = [];
+    this.done = new Set();
+  }
+
+  /** Tacha (o destacha) el punto i de la lista. */
+  toggle(i: number) {
+    if (this.kind !== 'lista' || i < 0 || i >= this.items.length) return;
+    const li = this.el.querySelectorAll('li')[i];
+    const on = !this.done.has(i);
+    if (on) this.done.add(i);
+    else this.done.delete(i);
+    li?.classList.toggle('hecho', on);
+    this.onToggle(i, on, this.done.size === this.items.length);
   }
 
   showList(items: string[], titulo?: string) {
@@ -54,6 +70,7 @@ export class Panel {
       n.textContent = String(i + 1).padStart(2, '0');
       const s = document.createElement('span');
       li.append(n, s);
+      li.addEventListener('click', () => this.toggle(i));
       ol.append(li);
       decode(s, t, 250 + i * 220);
     });

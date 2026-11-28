@@ -1,7 +1,15 @@
 # Progreso
 
 ## Hito actual
-**Hito 11 completado** (v0.11): el ente asiente mientras le hablas, se desordena al sacudir el
+**Hito 12 completado** (v0.12): el ente ve fotos, dibuja con SVG, entiende gestos de la mano,
+se deja tocar (saltar, acariciar, pellizcar, quitar objetos, tachar la lista), suena, baila,
+tiene vida propia, juega (piedra-papel-tijera, adivinar el emoji) y recibe contexto de la app.
+Además, las 11 mejoras del análisis de Fable 5.2 (`docs/investigacion/09-analisis-fable.md`):
+Wake Lock y modo mesa, reglas éticas, herramientas en orden, historial deslizante, avisos con
+cola, foto con confirmación, ritual de foco, animación por tiempo, mirada de turno,
+accesibilidad, micrófono que distingue música y se recupera.
+
+**Hito 11** (v0.11): el ente asiente mientras le hablas, se desordena al sacudir el
 móvil, te sigue con la mirada con la cámara (opcional) y cambia de ánimo según la hora.
 
 **Hito 10** (v0.10): el ente gira en 3D al inclinar el móvil (giroscopio).
@@ -28,7 +36,7 @@ Siguientes pasos propuestos (análisis de Fable, `docs/analisis-ente-fable.md`):
 antes del 6-ene-2027 y medir latencia; probar el ente en el iPhone (fluidez y batería); memoria
 persistente de tareas y perfiles; modo compacto.
 
-Tests: `npm test` (32 tests: 31 pasan con llamadas reales a Claude y OpenAI y 1 opcional del
+Tests: `npm test` (43 tests: 42 pasan con llamadas reales a Claude y OpenAI y 1 opcional del
 túnel, que se salta salvo que se le pase `MARK_URL`/`MARK_PIN`).
 
 ## Falta (no lo puedo verificar yo)

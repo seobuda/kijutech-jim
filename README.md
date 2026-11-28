@@ -91,6 +91,40 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
   Se apaga solo al salir de la app. Gasta más batería: úsalo cuando quieras.
 - **Ánimo según la hora**: por la mañana algo más vivo; de 20 a 23 h más calmado y cálido; de
   noche (23 a 7 h) lento, tenue, azulado y con los ojos entornados (y gasta menos).
+- **📷 Enséñale algo** (botón debajo de 👁) o di "¿qué es esto?", "¿qué pone aquí?", "léeme
+  esto": hace una foto (cámara trasera; ⟲ cambia), la ves 1 s antes de que salga (✕ cancela) y
+  Claude la mira: te contesta y se transforma en lo que ve; una lista en papel la pasa a la lista
+  del panel; un texto en otro idioma, lo traduce. Si 👁 está encendido usa esa cámara. Solo sale
+  del móvil la foto que tú enseñas.
+- **Dibuja**: "explícamelo con un dibujo", "dibújame un cohete", "compárame estos precios con un
+  gráfico": Claude hace un dibujo de líneas (SVG saneado en el servidor) y el ente lo forma.
+  Para contar algo paso a paso (un cuento, una receta), va cambiando de forma entre frases.
+- **Tócalo**: doble toque y salta; acarícialo con el dedo y ronronea con ojos felices; pellizca
+  para inflarlo o encogerlo; mantén pulsado y se concentra; arrastra y los glifos te siguen.
+  Si muestra objetos, tócalos para quitarlos uno a uno. En la lista, toca un punto para tacharlo
+  (al tachar todos, lo celebra).
+- **Gestos con la mano** (con 👁 encendido; descarga ~8 MB más la primera vez): 👍 se alegra (y
+  si te acababa de preguntar algo, es tu "sí"), 👎 "no", ✋ le calla, ✌️ empieza un foco de 25
+  minutos, saludar moviendo la mano le hace saludarte, 🤟 un corazón.
+- **Sonidos y vibración**: sonidos suaves generados al momento (transformarse, tocar, ronronear,
+  celebrar); vibra en Android (Safari en iPhone no permite vibrar). El botón 🔊 los silencia
+  junto con la voz.
+- **Baila**: "baila", "pon música y baila": escucha por el micrófono y rebota con los graves; si
+  no oye música, baila a su ritmo. Un aplauso le sobresalta; mucho ruido, se "tapa los oídos".
+- **Vida propia**: si nadie le habla ni le toca en 25 s, de vez en cuando bosteza (más de noche),
+  mira alrededor, da una vuelta o juega a ser algo pequeño. Con 👁: si te vas, se adormila; si
+  vuelves, te saluda.
+- **Juegos**: "¿jugamos a piedra, papel o tijera?" (cuenta 1-2-3 y lee tu mano con la cámara),
+  "juguemos a adivinar el emoji" (se forma poco a poco y tú adivinas), adivinanzas y trivia con
+  marcador.
+- **Contexto**: con cada mensaje la app le dice la hora, si estás delante (sí/no, solo con 👁),
+  el temporizador, la forma actual y los minutos de sesión. Así puede decir "te quedan 12 minutos".
+- **Ritual de foco**: en focos de 15 min o más te hace una sola pregunta ("¿qué harás si te
+  atascas?") y la apunta bajo el reloj; al terminar, una sola pregunta ("¿terminado, a medias o
+  atascado?"). Si dices "empieza ya", no pregunta.
+- **Pantalla encendida y modo mesa**: con un foco en marcha (o el modo conversación) la pantalla
+  no se apaga (Wake Lock); si no lo tocas en 45 s pasa a modo mesa: 15 fps, más tenue y con una
+  deriva lenta para no marcar la pantalla.
 - **Estados**: escuchando (se abre y ondula con tu voz), pensando (se encoge y gira por dentro,
   mira arriba), hablando (late con el volumen de su voz, sin boca), trabajando (anillos que giran).
 - **Se transforma** (anticipa: se encoge, estalla y se recompone en ~1 s):
@@ -105,7 +139,8 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
   - **Investiga**: se ve la búsqueda real y los títulos de las fuentes que ha encontrado.
   - "Vuelve a tu forma", "ponte morado" (colores: menta, verde, cian, azul, morado, rosa, rojo,
     naranja, amarillo, blanco), y expresiones de los ojos.
-- Panel de pruebas sin gastar API: **`/ente/debug`** (formas, estados, ojos, colores).
+- Panel de pruebas sin gastar API: **`/ente/debug`** (formas, estados, ojos, colores, saltar,
+  bostezo, vuelta, jugar, bailar, aplauso, adivinar, piedra-papel-tijera y gestos simulados).
 - Ahorro: en reposo dibuja a 30 fps y se para con la pestaña oculta. Respeta "reducir movimiento".
 
 ## Qué funciona (verificado)
@@ -186,7 +221,13 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    gasta en 15–30 minutos, y cómo se ven los emojis (en iPhone se dibujan con los de Apple, que
    no he podido ver). Prueba: "transfórmate en un gato", "pon un temporizador de 1 minuto" (y
    espera el aviso con el móvil desbloqueado), "organízame la mañana…".
-11. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
+11. **Hito 12 en el iPhone**: 📷 → enseña una taza y dispara (¿responde y se transforma?);
+   pulsa 👁 y espera a que cargue (~8 MB): haz ✌️ (¿empieza el foco?), 👍, saluda moviendo la
+   mano; "¿jugamos a piedra, papel o tijera?" y saca la mano a la de tres; doble toque y acarícialo
+   (¿se oye?); "baila" con música puesta; pon un foco y deja el móvil 1 minuto sin tocar: la
+   pantalla no debería apagarse (Safari 18.4 o más) y debería atenuarse. Ninguno de los gestos de
+   mano lo he podido probar con una mano real (la cámara de pruebas de Chrome no tiene manos).
+12. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
 
 ## Tests
 

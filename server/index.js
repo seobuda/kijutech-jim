@@ -20,7 +20,7 @@ if (!process.env.APP_PIN) {
 const app = express();
 app.set('trust proxy', true); // detrás del túnel de cloudflared
 app.disable('x-powered-by');
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '4mb' })); // admite una foto (visión del ente)
 
 const auth = createAuth(process.env.APP_PIN || '');
 

@@ -42,6 +42,28 @@ interface Particle {
   dy: number;
 }
 
+/** Texto para lectores de pantalla: qué forma tiene ahora el ente. */
+export function describeShape(spec: ShapeSpec): string {
+  switch (spec.kind) {
+    case 'emoji':
+      return `El ente con forma de ${spec.emoji}`;
+    case 'texto':
+      return `El ente muestra ${spec.texto}`;
+    case 'objetos':
+      return `El ente dividido en ${spec.cantidad} ${spec.emoji}`;
+    case 'reloj':
+      return 'El ente convertido en reloj de foco';
+    case 'lista':
+      return 'El ente, pequeño, junto a una lista';
+    case 'buscando':
+      return 'El ente buscando en internet';
+    case 'dibujo':
+      return 'El ente hace un dibujo';
+    default:
+      return 'El ente, un ser hecho de código';
+  }
+}
+
 function hexToRgb(hex: string): [number, number, number] {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
   return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [94, 242, 200];
@@ -59,7 +81,35 @@ export class Entity {
   userLevel = 0;
   /** fracción de tiempo que queda (forma reloj) */
   timerFraction = 1;
-  readonly stats = { frames: 0, transforms: 0, blinks: 0, fps: 0, particles: 0, active: 0, nods: 0, shakes: 0 };
+  readonly stats = { frames: 0, transforms: 0, blinks: 0, fps: 0, particles: 0, active: 0, nods: 0, shakes: 0, jumps: 0, pets: 0, beats: 0, startles: 0, yawns: 0, spins: 0 };
+  /** Toques sobre el cuerpo (los maneja main/talk): tap, doble toque, mantener, acariciar, pellizcar. */
+  onTouch: (ev: { type: 'tap' | 'doubletap' | 'longpress' | 'pet' | 'pinch'; x: number; y: number; scale?: number }) => void = () => {};
+  /** escala que pone el usuario pellizcando (vuelve sola a 1) */
+  private userScale = 1;
+  private userScaleTarget = 1;
+  private pointers = new Map<number, { x: number; y: number }>();
+  private pinch: { d0: number; s0: number } | null = null;
+  private press = { x0: 0, y0: 0, t0: 0, moved: 0, long: false, timer: 0 };
+  private lastTap = { t: -10, x: 0, y: 0 };
+  private petAcc = 0;
+  private lastPet = -10;
+  private happyUntil = 0;
+  private wideUntil = 0;
+  // saltos, latidos de baile, giros y bostezos
+  private bounce = 0;
+  private bounceV = 0;
+  private flashLevel = 0;
+  private spinStart = -1;
+  private yawnStart = -1;
+  danceUntil = 0;
+  /** ruido fuerte en la sala: se "tapa los oídos" */
+  covered = false;
+  /** 'mesa': foco largo sin tocarlo; 15 fps, más tenue y con una deriva lenta (cuida la OLED) */
+  power: 'normal' | 'mesa' = 'normal';
+  private powerDim = 1;
+  private lastFlashAt = -10;
+  private prevMode: EnteMode = 'reposo';
+  private thinkSpot = 0;
   shape!: Shape;
   /** última forma pedida (puede no haberse aplicado aún: anticipación) */
   private target!: Shape;
@@ -79,7 +129,6 @@ export class Entity {
   private last = 0;
   private raf = 0;
   private fpsAcc = { n: 0, t: 0 };
-  private skip = false;
   // centro y escala globales (suavizados)
   private cy = 0;
   private cyTarget = 0;
@@ -146,6 +195,7 @@ export class Entity {
     this.shape = buildShape({ kind: 'orbe' }, this.w, this.h, this.max);
     this.initParticles();
     this.bindPointer();
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', (e) => (this.reduced = e.matches));
   }
 
   // ---------- API ----------
@@ -154,7 +204,7 @@ export class Entity {
     this.last = performance.now();
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - this.last) / 1000);
+      const dt = Math.min(0.1, (now - this.last) / 1000);
       // en calma (escuchando sin voz, sin transición) dibuja a 30 fps: menos batería
       const calm =
         (this.mode === 'reposo' || this.mode === 'escuchando') &&
@@ -163,9 +213,17 @@ export class Entity {
         !this.pointer.active &&
         this.nodStart < 0 &&
         this.t > this.dizzyUntil &&
+        this.t > this.danceUntil &&
+        Math.abs(this.bounce) + Math.abs(this.bounceV) < 0.5 &&
+        this.spinStart < 0 &&
+        this.yawnStart < 0 &&
+        this.flashLevel < 0.02 &&
+        Math.abs(this.userScale - this.userScaleTarget) < 0.005 &&
+        this.pointers.size === 0 &&
         Math.abs(this.tilt.x) + Math.abs(this.tilt.y) < 0.03;
-      this.skip = calm ? !this.skip : false;
-      if (this.skip) return;
+      // limita por tiempo, no por fotogramas: así a 30 fps (bajo consumo de iOS) no cae a 15
+      const minGap = this.power === 'mesa' ? 64 : calm ? 29 : 0;
+      if (minGap && now - this.last < minGap) return;
       this.last = now;
       this.t += dt;
       this.frame(dt);
@@ -256,9 +314,99 @@ export class Entity {
     this.expression = e;
   }
 
+  /** Salto (doble toque, celebración): rebota hacia arriba. */
+  jump(power = 1) {
+    this.bounceV -= 520 * power * (this.reduced ? 0.3 : 1);
+    this.stats.jumps++;
+  }
+
+  /** Latido de baile: un rebote corto al ritmo y un destello. */
+  beat(power = 1) {
+    this.bounceV -= 240 * power * (this.reduced ? 0.3 : 1);
+    if (!this.reduced && this.t - this.lastFlashAt >= 0.35) {
+      this.lastFlashAt = this.t;
+      this.flashLevel = Math.min(0.25, this.flashLevel + 0.25 * power);
+    }
+    this.stats.beats++;
+  }
+
+  /** Destello de brillo (celebrar, avisar). */
+  flash(amount = 1) {
+    if (this.reduced) return;
+    this.lastFlashAt = this.t;
+    this.flashLevel = Math.min(1.2, this.flashLevel + amount);
+  }
+
+  /** Sobresalto (un aplauso, un portazo): ojos muy abiertos y un respingo. */
+  startle() {
+    this.wideUntil = this.t + 1.1;
+    if (!this.reduced) {
+      this.jump(0.6);
+      this.squeeze = 0.86;
+    }
+    this.stats.startles++;
+  }
+
+  /** Ojos felices durante un rato (caricia, saludo) sin cambiar la expresión elegida. */
+  beHappy(seconds = 1.8) {
+    this.happyUntil = this.t + seconds;
+  }
+
+  /** Bosteza: entorna los ojos, se estira y vuelve. */
+  yawn() {
+    this.yawnStart = this.t;
+    this.stats.yawns++;
+  }
+
+  /** Da una vuelta sobre sí mismo (jugando). */
+  spin() {
+    if (this.reduced) return;
+    this.spinStart = this.t;
+    this.stats.spins++;
+  }
+
+  /** Mira a un sitio concreto un momento (-1..1). */
+  glance(x: number, y: number, seconds = 1) {
+    this.lookTarget = { x, y };
+    this.nextSaccade = this.t + seconds;
+  }
+
+  /** Segundos que lleva la cámara sin ver a nadie (0 si te ve o está apagada). */
+  get faceAwaySeconds() {
+    if (!this.cameraOn) return 0;
+    return this.face ? Math.max(0, this.t - this.face.at) : this.t;
+  }
+
+  /** Se forma poco a poco (juego de adivinar): empieza con pocos glifos y completa la forma. */
+  reveal(spec: ShapeSpec, seconds = 20): Promise<void> {
+    const full = buildShape(spec, this.w, this.h, this.max);
+    this.target = full;
+    this.stats.transforms++;
+    clearTimeout(this.transformTimer);
+    const total = full.points.length;
+    const steps = Math.max(4, Math.round(seconds));
+    let i = 0;
+    return new Promise((resolve) => {
+      const tick = () => {
+        if (this.target !== full) return resolve(); // otra forma ha tomado el relevo
+        i++;
+        const frac = Math.min(1, 0.04 + 0.96 * (i / steps) ** 1.6);
+        this.applyShape({ ...full, points: full.points.slice(0, Math.round(total * frac)) }, 0.3);
+        this.target = full;
+        if (i >= steps) {
+          this.applyShape(full, 0.3);
+          return resolve();
+        }
+        this.transformTimer = window.setTimeout(tick, (seconds * 1000) / steps);
+      };
+      tick();
+    });
+  }
+
   /** Se transforma con anticipación: mira, se encoge un instante y estalla en la forma nueva. */
   transform(spec: ShapeSpec, opts: { instant?: boolean } = {}): Promise<void> {
     const next = buildShape(spec, this.w, this.h, this.max);
+    this.canvas.setAttribute('aria-label', describeShape(spec));
     this.target = next;
     this.stats.transforms++;
     clearTimeout(this.transformTimer);
@@ -481,15 +629,54 @@ export class Entity {
       const r = this.canvas.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
+    const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
     el.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('button')) return;
+      if ((e.target as HTMLElement).closest('button, #ente-panel li, #ente-camara')) return;
       const p = pos(e);
+      this.pointers.set(e.pointerId, p);
+      if (this.pointers.size === 2) {
+        // dos dedos: pellizcar para encogerlo o inflarlo
+        const [a, b] = [...this.pointers.values()];
+        this.pinch = { d0: Math.max(20, dist(a, b)), s0: this.userScaleTarget };
+        clearTimeout(this.press.timer);
+        this.press.long = false;
+        return;
+      }
       this.pointer = { ...p, active: true, at: this.t };
+      this.press = { x0: p.x, y0: p.y, t0: this.t, moved: 0, long: false, timer: 0 };
+      // mantener pulsado: se concentra en tu dedo
+      this.press.timer = window.setTimeout(() => {
+        if (this.pointer.active && this.press.moved < 14 && this.pointers.size === 1) {
+          this.press.long = true;
+          this.squeezeTarget = 0.88;
+          this.onTouch({ type: 'longpress', x: this.pointer.x, y: this.pointer.y });
+        }
+      }, 600);
       this.poke(p.x, p.y);
     });
     el.addEventListener('pointermove', (e) => {
       const p = pos(e);
+      if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, p);
+      if (this.pinch && this.pointers.size >= 2) {
+        const [a, b] = [...this.pointers.values()];
+        this.userScaleTarget = Math.max(0.6, Math.min(1.5, (this.pinch.s0 * dist(a, b)) / this.pinch.d0));
+        return;
+      }
       if (e.pointerType === 'mouse' || this.pointer.active) {
+        const step = Math.hypot(p.x - this.pointer.x, p.y - this.pointer.y);
+        if (this.pointer.active) {
+          this.press.moved += step;
+          // acariciar: recorrer el cuerpo con el dedo
+          const d = Math.hypot(p.x - this.w / 2, p.y - this.cy);
+          if (d < this.shape.radius * 1.2) this.petAcc += step;
+          if (this.petAcc > 420 && this.t - this.lastPet > 2) {
+            this.lastPet = this.t;
+            this.petAcc = 0;
+            this.stats.pets++;
+            this.beHappy(2.2);
+            this.onTouch({ type: 'pet', x: p.x, y: p.y });
+          }
+        }
         this.pointer.x = p.x;
         this.pointer.y = p.y;
         this.pointer.at = this.t;
@@ -497,10 +684,67 @@ export class Entity {
         this.nextSaccade = this.t + 2;
       }
     });
-    const up = () => (this.pointer.active = false);
+    const up = (e: PointerEvent) => {
+      const had = this.pointers.delete(e.pointerId);
+      if (this.pinch) {
+        if (this.pointers.size < 2) {
+          this.onTouch({ type: 'pinch', x: this.w / 2, y: this.cy, scale: this.userScaleTarget });
+          this.pinch = null;
+          // vuelve solo a su tamaño
+          window.setTimeout(() => (this.userScaleTarget = 1), 1600);
+        }
+        if (!this.pointers.size) this.pointer.active = false;
+        return;
+      }
+      if (!this.pointer.active || !had) return;
+      this.pointer.active = false;
+      clearTimeout(this.press.timer);
+      if (this.press.long) {
+        this.squeezeTarget = 1;
+        this.press.long = false;
+        return;
+      }
+      if (e.type === 'pointerup' && this.press.moved < 14 && this.t - this.press.t0 < 0.35) {
+        const { x, y } = this.pointer;
+        if (this.t - this.lastTap.t < 0.38 && Math.hypot(x - this.lastTap.x, y - this.lastTap.y) < 60) {
+          this.lastTap.t = -10;
+          this.jump();
+          this.onTouch({ type: 'doubletap', x, y });
+        } else {
+          this.lastTap = { t: this.t, x, y };
+          this.onTouch({ type: 'tap', x, y });
+        }
+      }
+    };
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
     el.addEventListener('pointerleave', up);
+  }
+
+  /** Dónde cae un punto de pantalla respecto a la forma de objetos: índice del objeto o -1. */
+  objectAt(x: number, y: number): number {
+    const s = this.shape;
+    if (s.spec.kind !== 'objetos') return -1;
+    // el objeto más cercano entre los centros de la cuadrícula (misma geometría que shapes.ts)
+    const n = Math.max(1, Math.min(12, s.spec.cantidad));
+    const cols = n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4;
+    const rows = Math.ceil(n / cols);
+    const S = Math.min(this.w * 0.82, this.h * 0.6, 380);
+    const cell = Math.min((this.w * 0.86) / cols, (this.h * 0.5) / rows, S * 0.6);
+    let best = -1;
+    let bestD = cell * 0.7;
+    for (let i = 0; i < n; i++) {
+      const row = Math.floor(i / cols);
+      const inRow = Math.min(cols, n - row * cols);
+      const ox = this.w / 2 + (i % cols - (inRow - 1) / 2) * cell;
+      const oy = this.cy + (row - (rows - 1) / 2) * cell;
+      const d = Math.hypot(x - ox, y - oy);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
   }
 
   /** Mientras le hablas asiente de vez en cuando, y una vez al terminar ("te he oído"). */
@@ -525,15 +769,38 @@ export class Entity {
     }
   }
 
+  /** Mira al usuario (su cara si se ve) y parpadea: "te toca". */
+  lookAtUser(seconds = 1.4) {
+    this.lookTarget = this.faceVisible && this.face ? { x: this.face.x, y: this.face.y } : { x: 0, y: 0.1 };
+    this.nextSaccade = this.t + seconds;
+    if (this.blinkStart < 0) this.blinkAt = this.t;
+  }
+
+  /** Hacia dónde mira ahora (-1..1), para las pruebas. */
+  get gaze() {
+    return { ...this.look };
+  }
+
   private updateGaze(dt: number) {
     const t = this.t;
     const faceOn = this.faceVisible;
+    // al acabar de hablar, te mira: turno de palabra
+    if (this.prevMode !== this.mode) {
+      if (this.prevMode === 'hablando' && this.mode === 'escuchando') this.lookAtUser(1.4);
+      this.prevMode = this.mode;
+    }
     if (t < this.dizzyUntil) {
       // mareado: los ojos dan vueltas
       const r = 0.9 * Math.min(1, (this.dizzyUntil - t) / 0.6);
       this.lookTarget = { x: Math.cos(t * 11) * r, y: Math.sin(t * 11) * r };
     } else if (this.mode === 'pensando') {
-      this.lookTarget = { x: 0.55, y: -0.7 };
+      // al pensar aparta la mirada, saltando entre varios puntos (no un ojo "atascado")
+      const spots = [{ x: 0.55, y: -0.7 }, { x: -0.4, y: -0.75 }, { x: 0.7, y: -0.3 }];
+      if (t > this.nextSaccade && !this.reduced) {
+        this.thinkSpot = (this.thinkSpot + 1 + Math.floor(Math.random() * 2)) % spots.length;
+        this.nextSaccade = t + 0.7 + Math.random() * 0.7;
+      }
+      this.lookTarget = spots[this.reduced ? 0 : this.thinkSpot];
     } else if (this.mode === 'trabajando') {
       // mira "el trabajo": arriba, donde aparecen la búsqueda y las fuentes
       this.lookTarget = { x: Math.sin(t * 1.7) * 0.5, y: -0.75 };
@@ -570,16 +837,21 @@ export class Entity {
 
     // expresión: mezcla suave de los mandos
     const e = this.expression;
+    const away = this.faceAwaySeconds;
+    const yawnU = this.yawnStart >= 0 ? (t - this.yawnStart) / 1.8 : -1;
+    if (yawnU >= 1) this.yawnStart = -1;
     const target = {
-      happy: e === 'alegre' ? 1 : 0,
+      happy: e === 'alegre' || t < this.happyUntil || t < this.danceUntil ? 1 : 0,
       sad: e === 'triste' ? 1 : 0,
-      wide: e === 'sorprendido' ? 1 : 0,
+      wide: e === 'sorprendido' || t < this.wideUntil ? 1 : 0,
       lid: Math.min(
         1,
         (e === 'pensativo' ? 1 : this.mode === 'pensando' ? 0.35 : 0) +
           this.mood.sleepy +
-          // con la cámara encendida y nadie delante un rato, se adormila
-          (this.cameraOn && (!this.face || t - this.face.at > 15) ? 0.4 : 0),
+          // con la cámara encendida y nadie delante un rato, se adormila; al minuto, casi dormido
+          (away > 60 ? 0.85 : away > 15 ? 0.4 : 0) +
+          (this.covered ? 0.6 : 0) +
+          (yawnU >= 0 ? Math.sin(Math.min(1, yawnU) * Math.PI) * 0.9 : 0),
       ),
     };
     if (t < this.dizzyUntil) target.wide = 0.6;
@@ -601,8 +873,8 @@ export class Entity {
     this.stats.frames++;
 
     // niveles de voz suavizados
-    this.level += (this.mouthLevel - this.level) * (this.mouthLevel > this.level ? 0.5 : 0.15);
-    this.uLevel += (this.userLevel - this.uLevel) * 0.3;
+    this.level += (this.mouthLevel - this.level) * (1 - Math.exp(-dt * (this.mouthLevel > this.level ? 40 : 10)));
+    this.uLevel += (this.userLevel - this.uLevel) * (1 - Math.exp(-dt * 21));
     this.squeeze += (this.squeezeTarget - this.squeeze) * (1 - Math.exp(-dt * 16));
     this.cy += (this.cyTarget - this.cy) * (1 - Math.exp(-dt * 5));
     // ánimo (suave) y tiempo ambiental
@@ -619,7 +891,7 @@ export class Entity {
     // estela: no borra del todo, deja un rastro corto (da fluidez)
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = this.reduced ? '#000' : 'rgba(0,0,0,0.42)';
+    ctx.fillStyle = this.reduced ? '#000' : `rgba(0,0,0,${(1 - Math.pow(0.58, dt * 60)).toFixed(3)})`;
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
@@ -631,7 +903,22 @@ export class Entity {
       if (u >= 1) this.nodStart = -1;
       else nodY = Math.sin(u * Math.PI) * 9 * (this.reduced ? 0.4 : 1);
     }
-    const cy = this.cy + nodY;
+    // rebote (saltos y baile): muelle vertical propio
+    this.bounceV += (-this.bounce * 180 - this.bounceV * 11) * dt;
+    this.bounce += this.bounceV * dt;
+    this.flashLevel *= Math.exp(-dt * 4);
+    this.petAcc *= Math.exp(-dt * 1.2);
+    this.userScale += (this.userScaleTarget - this.userScale) * (1 - Math.exp(-dt * 9));
+    this.powerDim += ((this.power === 'mesa' ? 0.6 : 1) - this.powerDim) * (1 - Math.exp(-dt * 1.5));
+    const drift = this.power === 'mesa' ? Math.sin(this.at * 0.02) * 12 : 0;
+    const cy = this.cy + nodY + this.bounce + drift;
+    // giro sobre sí mismo (jugando)
+    let spinAng = 0;
+    if (this.spinStart >= 0) {
+      const u = (t - this.spinStart) / 1.3;
+      if (u >= 1) this.spinStart = -1;
+      else spinAng = (1 - Math.cos(u * Math.PI)) * Math.PI * (this.reduced ? 0 : 1);
+    }
     const shape = this.shape;
     const kind = shape.spec.kind;
     const mode = this.mode;
@@ -646,7 +933,9 @@ export class Entity {
     ctx.fillRect(cx - aura, cy - aura, aura * 2, aura * 2);
 
     // escala global por estado
-    let scale = breath * this.squeeze;
+    let scale = breath * this.squeeze * this.userScale * (1 + Math.max(0, -this.bounce) * 0.0012);
+    if (this.yawnStart >= 0) scale *= 1 + Math.sin(Math.min(1, (t - this.yawnStart) / 1.8) * Math.PI) * 0.06;
+    if (this.covered) scale *= 0.9;
     if (mode === 'pensando') scale *= 0.93;
     if (mode === 'escuchando') scale *= 1.02 + this.uLevel * 0.05;
     if (mode === 'hablando') scale *= 1 + this.level * 0.07;
@@ -660,6 +949,8 @@ export class Entity {
     const baseSize = (cell / dpr) * shape.glyph;
     const pointer = this.pointer;
     const pointerOn = pointer.active || t - pointer.at < 0.25;
+    const dragging = pointer.active && this.press.moved > 25 && !this.pinch;
+    const flash = this.flashLevel;
     const ripples = this.ripples.filter((r) => t - r.t0 < 1.2);
     this.ripples = ripples;
     const frac = this.timerFraction;
@@ -695,8 +986,8 @@ export class Entity {
           [lx, ly] = [lx * c - ly * s, lx * s + ly * c];
         }
         // buscando: anillos que giran en sentidos opuestos
-        if (spin) {
-          const ang = spin * (p.r > 0.8 ? 0.9 : p.r > 0.45 ? -1.5 : 0.3);
+        if (spin || spinAng) {
+          const ang = spin * (p.r > 0.8 ? 0.9 : p.r > 0.45 ? -1.5 : 0.3) + spinAng;
           const c = Math.cos(ang),
             s = Math.sin(ang);
           [lx, ly] = [lx * c - ly * s, lx * s + ly * c];
@@ -727,12 +1018,17 @@ export class Entity {
         gy = p.dy - this.tilt.y * 30 * p.s;
         alpha = 0.1 + 0.08 * Math.sin(t + p.p1);
       }
-      // el dedo aparta los glifos
+      // el dedo aparta los glifos al tocar; al arrastrar, los cercanos lo siguen (estela)
       if (pointerOn) {
         const dx = gx - pointer.x;
         const dy = gy - pointer.y;
         const d2 = dx * dx + dy * dy;
-        if (d2 < 3600) {
+        if (dragging && p.on && d2 < 8100) {
+          const d = Math.sqrt(d2);
+          const pull = (1 - d / 90) * 0.55;
+          gx -= dx * pull;
+          gy -= dy * pull;
+        } else if (d2 < 3600) {
           const d = Math.sqrt(d2) || 1;
           const push = (60 - d) * 0.9;
           gx += (dx / d) * push;
@@ -755,11 +1051,11 @@ export class Entity {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      if (Math.random() < flip) p.g = this.randomGlyph();
+      if (Math.random() < flip * dt * 60) p.g = this.randomGlyph();
       if (alpha < 0.02) continue;
       // brillo extra si va rápido (el estallido "chispea")
       const speed = Math.abs(p.vx) + Math.abs(p.vy);
-      const a = Math.min(1, alpha * (mode === 'hablando' ? 0.85 + this.level * 0.35 : 1) * this.mood.bright + Math.min(0.4, speed / 1500));
+      const a = Math.min(1, alpha * (mode === 'hablando' ? 0.85 + this.level * 0.35 : 1) * this.mood.bright * this.powerDim * (1 + flash * 0.6) + Math.min(0.4, speed / 1500));
       const size = (p.on ? baseSize : (cell / dpr) * 0.7) * p.s;
       ctx.globalAlpha = a;
       ctx.drawImage(atlas, p.g * cell, 0, cell, cell, p.x - size / 2, p.y - size / 2, size, size);

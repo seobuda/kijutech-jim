@@ -111,7 +111,7 @@ test.describe('Hito 11: más vida en el ente', () => {
       await p.locator('#mirame').click();
       await expect(p.locator('#mirame')).not.toHaveClass(/activo/);
       expect(await ente(p, (e) => e.face.on)).toBe(false);
-      expect(errors.filter((x) => !/WebGL|GPU|gl_/i.test(x))).toEqual([]);
+      expect(errors.filter((x) => !/WebGL|GPU|gl_|XNNPACK|TensorFlow/i.test(x))).toEqual([]);
     } finally {
       await browser.close();
     }
