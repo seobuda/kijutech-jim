@@ -1,3 +1,4 @@
+import { onSessionExpired } from './chat/session';
 import './style.css';
 import { diag, enableDiag } from './diag';
 import { audioSessionType, getAudioContext, installAudioKeepAlive, onAudioBlocked, unlockAudio } from './audio';
@@ -20,6 +21,7 @@ const behavior = new Behavior(animator);
 animator.start();
 
 const speaker = new VoiceSpeaker(animator);
+onSessionExpired(() => showPinScreen());
 const conversation = new Conversation(ctrl, speaker, behavior);
 let authenticated = false;
 const isDebug = location.pathname.replace(/\/+$/, '') === '/debug';

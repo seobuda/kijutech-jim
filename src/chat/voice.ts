@@ -3,6 +3,7 @@
 import { ensureAudioRunning, getAudioContext, reportAudioBlocked } from '../audio';
 import { diag } from '../diag';
 import type { Speaker } from './conversation';
+import { apiFetch } from './session';
 
 const MUTE_KEY = 'mark-silencio';
 
@@ -21,6 +22,10 @@ export class VoiceSpeaker implements Speaker {
   private level = 0;
   private raf = 0;
   private generation = 0;
+  /** Cancela las frases pedidas a /api/tts que aún no han llegado (al interrumpir no se pagan). */
+  private aborter = new AbortController();
+  /** Qué cuerpo habla: el servidor elige el tono de voz ('ente' = adulto y sereno). */
+  cuerpo = '';
 
   constructor(private animator: MouthTarget) {
     try {
@@ -47,16 +52,17 @@ export class VoiceSpeaker implements Speaker {
 
   private async fetchAudio(text: string): Promise<AudioBuffer | null> {
     try {
-      const r = await fetch('/api/tts', {
+      const r = await apiFetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ texto: text }),
+        body: JSON.stringify(this.cuerpo ? { texto: text, cuerpo: this.cuerpo } : { texto: text }),
+        signal: this.aborter.signal,
       });
       if (!r.ok) throw new Error(`tts ${r.status}`);
       const data = await r.arrayBuffer();
       return await getAudioContext().decodeAudioData(data);
     } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return null;
       console.warn('No se pudo sintetizar la voz:', err);
       this.stats.failed++;
       diag('voz-error', { msg: String((err as Error)?.message ?? err).slice(0, 120) });
@@ -140,6 +146,8 @@ export class VoiceSpeaker implements Speaker {
   stop() {
     this.generation++;
     this.prepared.clear();
+    this.aborter.abort();
+    this.aborter = new AbortController();
     try {
       this.source?.stop();
     } catch {

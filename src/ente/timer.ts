@@ -11,6 +11,17 @@ export interface TimerInfo {
   inicio?: number;
 }
 
+const KEY = 'ente-foco';
+
+function save(v: unknown) {
+  try {
+    if (v) localStorage.setItem(KEY, JSON.stringify(v));
+    else localStorage.removeItem(KEY);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
 export class FocusTimer {
   private endAt = 0;
   private total = 0;
@@ -33,10 +44,35 @@ export class FocusTimer {
   }
 
   start(minutos: number, etiqueta = '', plan = '') {
+    this.run(Date.now() + minutos * 60_000, minutos * 60_000, { minutos, etiqueta, plan: plan || undefined, inicio: Date.now() });
+  }
+
+  /** iOS recarga la app al volver de otras: el foco sigue donde estaba (o avisa de que ya acabó). */
+  restore(): { ended: TimerInfo; agoMin: number } | 'running' | null {
+    let saved: { endAt: number; total: number; info: TimerInfo } | null = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    } catch {
+      saved = null;
+    }
+    if (!saved?.info || !saved.endAt || !saved.total) return null;
+    if (saved.endAt > Date.now()) {
+      this.run(saved.endAt, saved.total, saved.info);
+      return 'running';
+    }
+    save(null);
+    const agoMin = Math.round((Date.now() - saved.endAt) / 60_000);
+    // si acabó hace más de 12 horas ya no tiene sentido avisar
+    return agoMin <= 720 ? { ended: saved.info, agoMin } : null;
+  }
+
+  private run(endAt: number, total: number, info: TimerInfo) {
+    const { minutos, etiqueta, plan } = info;
     this.cancel();
-    this.total = minutos * 60_000;
-    this.endAt = Date.now() + this.total;
-    this.info = { minutos, etiqueta, plan: plan || undefined, inicio: Date.now() };
+    this.total = total;
+    this.endAt = endAt;
+    this.info = info;
+    save({ endAt, total, info });
     this.el.hidden = false;
     this.el.innerHTML = '<div class="t"></div><div class="e"></div><div class="p"></div>';
     (this.el.querySelector('.e') as HTMLElement).textContent = etiqueta;
@@ -48,6 +84,7 @@ export class FocusTimer {
 
   cancel() {
     clearInterval(this.interval);
+    save(null);
     const was = this.info !== null;
     this.info = null;
     this.el.hidden = true;

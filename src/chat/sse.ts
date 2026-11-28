@@ -1,4 +1,5 @@
 // Cliente de /api/chat: envía un mensaje y va entregando los eventos del stream SSE.
+import { apiFetch } from './session';
 export type ChatEvent =
   | { type: 'text'; text: string }
   | { type: 'tool'; name: string; input: Record<string, unknown> }
@@ -13,10 +14,9 @@ export async function* streamChat(
   cuerpo?: string,
   extra: { imagen?: string; contexto?: string } = {},
 ): AsyncGenerator<ChatEvent> {
-  const res = await fetch('/api/chat', {
+  const res = await apiFetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    credentials: 'same-origin',
     body: JSON.stringify(cuerpo ? { mensaje, cuerpo, ...extra } : { mensaje }),
     signal,
   });

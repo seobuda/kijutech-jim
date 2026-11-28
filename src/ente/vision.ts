@@ -60,11 +60,19 @@ export class PhotoCapture {
       this.facing = this.facing === 'environment' ? 'user' : 'environment';
       void this.startStream();
     });
-    el.querySelector('.disparar')!.addEventListener('click', () => this.shoot());
+    el.querySelector('.disparar')!.addEventListener('click', () => {
+      // con una foto esperando confirmación, el botón la envía
+      if (this.pending && this.el.classList.contains('pedir')) {
+        clearTimeout(this.confirmTimer);
+        const p = this.pending;
+        this.pending = null;
+        this.finish(p);
+      } else this.shoot();
+    });
   }
 
-  /** Enseña una foto ya hecha (p. ej. de la cámara frontal) 1,2 s antes de enviarla, con ✕ para
-   *  cancelar: ninguna imagen sale del móvil sin que la veas. */
+  /** Enseña una foto que no has hecho tú (la de la cámara frontal al decir "¿qué es esto?") y solo
+   *  la envía si tocas el botón; si no, se descarta sola. Ninguna imagen sale del móvil sin un toque. */
   confirm(photo: PhotoResult, hint?: string): Promise<PhotoResult | null> {
     if (this.open) this.finish(null);
     this.open = true;
@@ -72,16 +80,25 @@ export class PhotoCapture {
     this.el.classList.add('confirmando');
     return new Promise((resolve) => {
       this.resolve = resolve;
-      this.showStill(photo, hint);
+      this.showStill(photo, hint, true);
     });
   }
 
-  private showStill(photo: PhotoResult, hint?: string) {
+  private showStill(photo: PhotoResult, hint?: string, askTap = false) {
     this.pending = photo;
     this.still.src = photo.data;
     this.still.hidden = false;
     this.video.hidden = true;
     this.el.classList.add('confirmando');
+    this.el.classList.toggle('pedir', askTap);
+    if (askTap) {
+      this.hint.textContent = `${hint ? `“${hint}” · ` : ''}toca ◉ para enviarla`;
+      this.confirmTimer = window.setTimeout(() => {
+        this.pending = null;
+        this.finish(null);
+      }, 10_000);
+      return;
+    }
     this.hint.textContent = `${hint ? `“${hint}” · ` : ''}enviando la foto… (✕ para cancelar)`;
     this.confirmTimer = window.setTimeout(() => {
       const p = this.pending;
@@ -140,7 +157,7 @@ export class PhotoCapture {
     this.stream = null;
     this.video.srcObject = null;
     this.el.hidden = true;
-    this.el.classList.remove('confirmando');
+    this.el.classList.remove('confirmando', 'pedir');
     this.still.hidden = true;
     this.still.removeAttribute('src');
     this.video.hidden = false;

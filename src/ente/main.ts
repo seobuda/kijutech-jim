@@ -5,6 +5,8 @@ import ente from '../../shared/ente.json';
 import { diag, enableDiag } from '../diag';
 import { audioSessionType, getAudioContext, installAudioKeepAlive, onAudioBlocked, unlockAudio } from '../audio';
 import { showPinScreen } from '../pin';
+import { onSessionExpired, apiFetch } from '../chat/session';
+import { Product } from './product';
 import { VoiceSpeaker } from '../chat/voice';
 import { PushToTalk } from '../chat/mic';
 import { HandsFree } from '../chat/handsfree';
@@ -30,6 +32,9 @@ entity.start();
 const panel = new Panel(document.getElementById('ente-panel')!);
 const timer = new FocusTimer(document.getElementById('ente-reloj')!);
 const speaker = new VoiceSpeaker(entity);
+speaker.cuerpo = 'ente';
+// si la sesión caduca, se vuelve a pedir el PIN y se repite lo que fallaba
+onSessionExpired(() => showPinScreen());
 const talk = new EnteTalk(entity, speaker, panel, timer);
 const subtitle = document.getElementById('subtitulo')!;
 // giroscopio: el permiso de iOS se pide en el toque de "Entrar" (o en el primer toque si falló)
@@ -50,7 +55,14 @@ const face = new FaceTracker(entity);
 let authenticated = false;
 const isDebug = /\/debug\/?$/.test(location.pathname);
 const sfx = new Sfx();
-sfx.muted = speaker.muted;
+const SONIDOS_KEY = 'ente-sonidos-off';
+let sonidosOff = false;
+try {
+  sonidosOff = localStorage.getItem(SONIDOS_KEY) === '1';
+} catch {
+  /* sin almacenamiento */
+}
+sfx.muted = speaker.muted || sonidosOff;
 const ambient = new Ambient(entity);
 const photo = new PhotoCapture();
 const faceBtnEl = document.getElementById('mirame') as HTMLButtonElement;
@@ -382,8 +394,13 @@ const api = {
   gameCtl: games,
   ambientCtl: ambient,
   photoCtl: photo,
+  get productCtl() {
+    return product;
+  },
   panelCtl: panel,
   sfxCtl: sfx,
+  timerCtl: timer,
+  talkCtl: talk,
   entity,
   faceTracker: face,
   forceMood,
@@ -418,7 +435,66 @@ showPinScreen().then(() => {
   entity.setExpression('alegre');
   setTimeout(() => entity.setExpression('neutral'), 1600);
   if (isDebug) mountDebug();
+  restoreState();
+  // la primera vez: qué es y por dónde empezar
+  // (las pruebas automáticas no la ven salvo que la pidan con ?bienvenida)
+  if (!isDebug && (!navigator.webdriver || new URLSearchParams(location.search).has('bienvenida'))) product.showWelcome();
 });
+
+// --- Producto: bienvenida, ajustes y aviso sin conexión ---
+const product = new Product(stage, {
+  send: (texto) => void sendMaybeWithPhoto(texto),
+  voz: {
+    get: () => !speaker.muted,
+    set: (on) => {
+      speaker.setMuted(!on);
+      sfx.muted = speaker.muted || sonidosOff;
+      renderMute();
+    },
+  },
+  sonidos: {
+    get: () => !sonidosOff,
+    set: (on) => {
+      sonidosOff = !on;
+      try {
+        localStorage.setItem(SONIDOS_KEY, sonidosOff ? '1' : '0');
+      } catch {
+        /* sin almacenamiento */
+      }
+      sfx.muted = speaker.muted || sonidosOff;
+      if (on) sfx.chime();
+    },
+  },
+  borrar: async () => {
+    talk.interrupt();
+    await apiFetch('/api/chat/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cuerpo: 'ente' }) }).catch(() => undefined);
+    timer.cancel();
+    panel.clear();
+    document.getElementById('tu')!.textContent = '';
+    void entity.transform({ kind: 'orbe' });
+  },
+  say: (texto) => {
+    subtitle.textContent = texto;
+  },
+});
+
+/** Lo que había antes de que el sistema recargara la app: el foco en marcha o la lista. */
+function restoreState() {
+  const r = timer.restore();
+  if (r === 'running') {
+    entity.setTimerFraction(timer.remainingMs / Math.max(1, (timer.info?.minutos ?? 1) * 60_000));
+    void entity.transform({ kind: 'reloj' }).then(() => talk.placeTimer());
+    return;
+  }
+  if (r) {
+    const { ended, agoMin } = r;
+    talk.notify(
+      `[Aviso automático] El temporizador de ${ended.minutos} min${ended.etiqueta ? ` ("${ended.etiqueta}")` : ''} terminó hace ${agoMin} min, mientras la app estaba cerrada o en segundo plano. Pregúntale en una frase cómo le fue.`,
+      'temporizador',
+    );
+  }
+  if (panel.restore()) void entity.transform({ kind: 'lista' });
+}
 
 // --- Silencio ---
 const muteBtn = document.getElementById('silencio') as HTMLButtonElement;
@@ -430,7 +506,7 @@ const renderMute = () => {
 renderMute();
 muteBtn.addEventListener('click', () => {
   speaker.setMuted(!speaker.muted);
-  sfx.muted = speaker.muted;
+  sfx.muted = speaker.muted || sonidosOff;
   renderMute();
 });
 
@@ -537,6 +613,9 @@ const handsFree = new HandsFree({
   onText: (text) => void sendMaybeWithPhoto(text),
   onError: (message) => {
     subtitle.textContent = message;
+  },
+  onAutoOff: (motivo) => {
+    subtitle.textContent = motivo === 'oculta' ? 'modo conversación apagado al salir de la app' : 'modo conversación apagado: hace rato que no te oigo';
   },
 });
 talkBtn.addEventListener('click', async () => {
@@ -651,4 +730,9 @@ function mountDebug() {
     setTimeout(() => (entity.mouthLevel = 0), 1500);
   });
   document.getElementById('bottom')!.prepend(box);
+}
+
+// PWA: la app abre sin conexión y se puede instalar (no en desarrollo ni en las pruebas automáticas)
+if ('serviceWorker' in navigator && !import.meta.env.DEV && !navigator.webdriver) {
+  window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js', { scope: '/ente' }).catch(() => undefined));
 }

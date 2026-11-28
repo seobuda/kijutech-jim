@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" href="/ente-icon.svg" type="image/svg+xml" />
+    <title>Privacidad · Ente</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        background: #000;
+        color: #d7fff2;
+        font: 15px/1.6 ui-monospace, 'SF Mono', Menlo, Consolas, 'Roboto Mono', monospace;
+      }
+      main { max-width: 680px; margin: 0 auto; padding: 28px 16px 48px; }
+      h1 { color: #5ef2c8; font-size: 22px; margin: 0 0 4px; }
+      h2 { color: #5ef2c8; font-size: 16px; margin: 28px 0 6px; }
+      p, li { color: rgba(215, 255, 242, 0.88); }
+      ul { padding-left: 20px; }
+      .nota { font-size: 13px; color: rgba(94, 242, 200, 0.6); }
+      .pendiente { background: rgba(255, 200, 90, 0.12); border: 1px dashed rgba(255, 200, 90, 0.5); padding: 8px 10px; border-radius: 8px; color: #ffd98a; }
+      a { color: #5ef2c8; }
+      table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+      td, th { border-top: 1px solid rgba(94, 242, 200, 0.2); padding: 8px 6px; text-align: left; vertical-align: top; }
+      th { color: #5ef2c8; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacidad y datos</h1>
+      <p class="nota">Versión del 28 de noviembre de 2026. En lenguaje claro: qué sale de tu móvil, adónde va y cuánto dura.</p>
+
+      <p class="pendiente">
+        Responsable del tratamiento: <strong>[nombre o empresa, NIF, dirección y correo de contacto: completar antes de publicar]</strong>.
+      </p>
+
+      <h2>Lo esencial</h2>
+      <ul>
+        <li>Eres tú quien habla con una <strong>inteligencia artificial</strong>. No hay ninguna persona leyendo la conversación.</li>
+        <li><strong>No guardamos tus conversaciones</strong> en ninguna base de datos. Viven en la memoria del servidor mientras las usas y se borran al pulsar «Borrar la conversación», al cerrar la sesión, al reiniciarse el servidor o como mucho a los 7 días.</li>
+        <li>La cámara para seguirte con la mirada y leer gestos de la mano funciona <strong>solo en tu móvil</strong>: esas imágenes nunca se envían.</li>
+        <li>Una <strong>foto</strong> solo sale del móvil cuando la enseñas tú (botón 📷) o cuando tocas el botón para enviarla. Siempre la ves antes.</li>
+        <li>No hay publicidad, ni rastreadores, ni cookies de terceros.</li>
+      </ul>
+
+      <h2>Qué se envía y a quién</h2>
+      <table>
+        <tr><th>Dato</th><th>Para qué</th><th>Quién lo procesa</th></tr>
+        <tr><td>Lo que escribes o dices (ya en texto), una línea de contexto (hora, si hay un foco en marcha, si estás delante de la cámara: sí/no) y las fotos que envías</td><td>Generar la respuesta</td><td>Anthropic (modelo Claude), como encargado del tratamiento</td></tr>
+        <tr><td>Tu voz grabada al hablar</td><td>Pasarla a texto</td><td>OpenAI, como encargado del tratamiento</td></tr>
+        <tr><td>Las frases que dice el ente</td><td>Convertirlas en voz</td><td>OpenAI, como encargado del tratamiento</td></tr>
+        <tr><td>Búsquedas que pide el ente</td><td>Responder sobre cosas actuales</td><td>Anthropic y su buscador</td></tr>
+      </table>
+      <p>
+        Estos proveedores, según sus condiciones para empresas, no usan por defecto los datos de su API para entrenar sus modelos y los conservan un tiempo limitado por seguridad.
+        Pueden tratarlos fuera del Espacio Económico Europeo con las garantías previstas en el RGPD (cláusulas contractuales tipo).
+      </p>
+
+      <h2>Qué se guarda en tu móvil</h2>
+      <ul>
+        <li>Una cookie técnica de sesión (para no pedirte el PIN cada vez).</li>
+        <li>Preferencias: voz, sonidos, si ya viste la bienvenida, el foco en marcha y la última lista (para no perderlos si el móvil recarga la app).</li>
+      </ul>
+      <p>Puedes borrarlo todo desde los ajustes del navegador. «Cerrar sesión» borra además la conversación del servidor.</p>
+
+      <h2>Qué se registra en el servidor</h2>
+      <p>
+        Para que el servicio funcione y no se dispare el coste: contadores de uso sin contenido (número de mensajes, tokens, segundos de audio, qué funciones se usan) y registros técnicos breves
+        (por ejemplo «chat 200 1800 ms»). Nunca el texto de lo que dices.
+      </p>
+
+      <h2>Límites</h2>
+      <ul>
+        <li>Puede equivocarse: no lo uses para decisiones médicas, legales o económicas.</li>
+        <li>No sustituye a una persona. Si lo estás pasando mal, llama al <strong>024</strong> (atención a la conducta suicida, España) o al <strong>112</strong> en una urgencia.</li>
+        <li>Edad mínima: 14 años (en España, la edad para consentir el tratamiento de datos). Por debajo, con permiso y supervisión de madre, padre o tutor.</li>
+      </ul>
+
+      <h2>Tus derechos</h2>
+      <p>
+        Puedes pedir acceso, rectificación, supresión, oposición, limitación y portabilidad escribiendo al correo del responsable.
+        Como no guardamos conversaciones, normalmente no habrá nada que entregar o borrar más allá de lo que tú misma o tú mismo puedes borrar desde la app.
+        Si crees que no hemos atendido bien tu solicitud, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).
+      </p>
+
+      <p class="nota"><a href="/ente">← Volver al ente</a></p>
+    </main>
+  </body>
+</html>
