@@ -20,7 +20,33 @@ function webSearchTool() {
 }
 
 const MAX_ITERATIONS = 8; // vueltas del bucle de herramientas por mensaje
-const MAX_TURNS = 40; // mensajes del usuario por conversación antes de empezar de cero
+const MAX_TURNS = 400; // por seguridad; el historial se recorta antes (ventana deslizante)
+const HISTORY_MAX = 60; // mensajes guardados como mucho…
+const HISTORY_KEEP = 30; // …y al pasarse, se queda con los últimos ~30
+
+/** Ventana deslizante: descarta lo más antiguo empezando siempre por un mensaje de texto del usuario
+ *  (nunca parte un par tool_use/tool_result). Las fotos antiguas se sustituyen por texto. */
+export function trimHistory(messages) {
+  let out = messages;
+  if (out.length > HISTORY_MAX) {
+    const isUserText = (m) => m.role === 'user' && (typeof m.content === 'string' || m.content.some((b) => b.type === 'text' || b.type === 'image'));
+    let start = out.length - HISTORY_KEEP;
+    while (start < out.length && !isUserText(out[start])) start++;
+    if (start < out.length) out = out.slice(start);
+  }
+  // solo la foto más reciente, y solo si es de los últimos 3 turnos del usuario
+  let userTurns = 0;
+  for (let i = out.length - 1; i >= 0; i--) {
+    const m = out[i];
+    if (m.role !== 'user' || typeof m.content === 'string') continue;
+    if (m.content.some((b) => b.type === 'text')) userTurns++;
+    if (userTurns > 3 && m.content.some((b) => b.type === 'image')) {
+      out = out.slice();
+      out[i] = { ...m, content: m.content.map((b) => (b.type === 'image' ? { type: 'text', text: '[foto anterior]' } : b)) };
+    }
+  }
+  return out;
+}
 const MAX_MESSAGE_CHARS = 1000;
 
 let client = null;
@@ -68,7 +94,8 @@ const PROFILES = {
     key: 'chatEnte',
     system: (ahora) =>
       entePrompt(
-        ahora.toLocaleString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }),
+        // solo la fecha: la hora viaja en la línea de contexto (el prompt se congela al crear la sesión)
+        ahora.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' }),
       ),
     tools: ENTE_TOOLS,
     names: ENTE_TOOL_NAMES,
@@ -85,11 +112,31 @@ function getChatSession(markSession, profile) {
   return d[profile.key];
 }
 
+/** Ejecuta una herramienta del cliente en cuanto se cierra su bloque (así llega al navegador en
+ *  orden con el texto: frase, forma, frase…) y devuelve su tool_result. */
+function runToolBlock(chat, block, send) {
+  if (!chat.profile.names.has(block.name)) {
+    return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: `Herramienta desconocida: ${block.name}` };
+  }
+  try {
+    const { input, result } = chat.profile.run(chat.scene, block.name, block.input);
+    send({ type: 'tool', name: block.name, input });
+    return { type: 'tool_result', tool_use_id: block.id, content: result };
+  } catch (err) {
+    const msg = err instanceof ToolInputError ? err.message : 'Error al ejecutar la herramienta';
+    return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: msg };
+  }
+}
+
 /** Ejecuta las herramientas de un mensaje y devuelve los tool_result (uno por tool_use). */
-function toolResults(chat, message, send) {
+function toolResults(chat, message, send, done = new Map()) {
   const results = [];
   for (const block of message.content) {
     if (block.type !== 'tool_use') continue;
+    if (done.has(block.id)) {
+      results.push(done.get(block.id));
+      continue;
+    }
     if (!chat.profile.names.has(block.name)) {
       results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content: `Herramienta desconocida: ${block.name}` });
       continue;
@@ -112,6 +159,11 @@ export async function chatHandler(req, res) {
   if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ error: 'Falta ANTHROPIC_API_KEY en el servidor' });
 
   const profile = PROFILES[req.body?.cuerpo] ?? PROFILES.mark;
+  // foto opcional (visión): JPEG en base64, ya reducida en el navegador
+  const imagen = typeof req.body?.imagen === 'string' ? req.body.imagen.replace(/^data:image\/jpeg;base64,/, '') : '';
+  if (imagen && (imagen.length > 3_000_000 || !/^[A-Za-z0-9+/]+=*$/.test(imagen))) return res.status(400).json({ error: 'La foto no es válida' });
+  // contexto de la app (hora, cámara, temporizador…): una línea corta delante del mensaje
+  const contexto = typeof req.body?.contexto === 'string' ? req.body.contexto.replace(/[\r\n[\]]+/g, ' ').trim().slice(0, 400) : '';
   const chat = getChatSession(req.markSession, profile);
   if (chat.busy) return res.status(409).json({ error: 'Todavía estoy respondiendo' });
   chat.busy = true;
@@ -136,7 +188,22 @@ export async function chatHandler(req, res) {
 
   // Copia de trabajo: el historial solo se confirma si el turno termina bien,
   // así un error a mitad no deja la conversación en un estado inválido.
-  const messages = [...chat.messages, { role: 'user', content: texto }];
+  const textoFinal = contexto ? `[Contexto: ${contexto}]\n${texto}` : texto;
+  let content = textoFinal;
+  let history = chat.messages;
+  if (imagen) {
+    // solo se conserva la última foto en el historial (cada imagen cuesta tokens en cada turno)
+    history = history.map((m) =>
+      m.role === 'user' && Array.isArray(m.content) && m.content.some((b) => b.type === 'image')
+        ? { ...m, content: m.content.map((b) => (b.type === 'image' ? { type: 'text', text: '[foto anterior]' } : b)) }
+        : m,
+    );
+    content = [
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: imagen } },
+      { type: 'text', text: textoFinal },
+    ];
+  }
+  const messages = [...history, { role: 'user', content }];
   const sceneBefore = structuredClone(chat.scene);
   try {
     for (let i = 0; i < MAX_ITERATIONS; i++) {
@@ -154,8 +221,11 @@ export async function chatHandler(req, res) {
         { signal: abort.signal },
       );
       stream.on('text', (delta) => send({ type: 'text', text: delta }));
+      const ran = new Map();
       stream.on('contentBlock', (block) => {
-        if (block.type === 'server_tool_use' && block.name === 'web_search') {
+        if (block.type === 'tool_use') {
+          ran.set(block.id, runToolBlock(chat, block, send));
+        } else if (block.type === 'server_tool_use' && block.name === 'web_search') {
           send({ type: 'search', query: String(block.input?.query ?? '') });
         } else if (block.type === 'web_search_tool_result') {
           const ok = Array.isArray(block.content);
@@ -177,6 +247,8 @@ export async function chatHandler(req, res) {
         throw err;
       }
       messages.push({ role: 'assistant', content: message.content });
+      const u = message.usage ?? {};
+      console.log(`[chat] ${profile.key} vuelta ${i + 1}: entrada ${u.input_tokens ?? '?'} (caché leída ${u.cache_read_input_tokens ?? 0}, escrita ${u.cache_creation_input_tokens ?? 0}), salida ${u.output_tokens ?? '?'}`);
 
       if (message.stop_reason === 'pause_turn') continue; // herramienta de servidor a medias
       if (message.stop_reason === 'refusal') {
@@ -186,11 +258,11 @@ export async function chatHandler(req, res) {
       const hasToolUse = message.content.some((b) => b.type === 'tool_use');
       if (!hasToolUse) break; // end_turn u otra parada final
       if (message.stop_reason === 'max_tokens') throw new Error('Respuesta cortada (max_tokens) con una herramienta a medias');
-      messages.push({ role: 'user', content: toolResults(chat, message, send) });
+      messages.push({ role: 'user', content: toolResults(chat, message, send, ran) });
     }
     // si se agotaron las vueltas, el historial acaba en tool_results: no pasa nada, la API
     // combina mensajes consecutivos del mismo rol con el siguiente mensaje del usuario
-    chat.messages = messages;
+    chat.messages = trimHistory(messages);
     chat.turns++;
     send({ type: 'done' });
   } catch (err) {

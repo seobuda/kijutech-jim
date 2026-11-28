@@ -60,6 +60,7 @@ export const ENTE_TOOLS = [
       properties: {
         minutos: { type: 'number', minimum: 0, maximum: ente.maxMinutos, description: 'Duración en minutos (admite decimales)' },
         etiqueta: { type: 'string', description: 'En qué se va a trabajar, muy corto (por ejemplo "Informe")' },
+        plan: { type: 'string', description: 'Plan "si me atasco…" del usuario, muy corto (opcional, por ejemplo "llamo a Ana")' },
       },
       required: ['minutos'],
       additionalProperties: false,
@@ -103,7 +104,120 @@ export const ENTE_TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'dibujar',
+    description:
+      'Tu cuerpo dibuja algo que no es un emoji: un esquema, un diagrama de cajas y flechas, un gráfico de ' +
+      'barras, una forma geométrica, un objeto concreto. Escribe un SVG sencillo de líneas con viewBox ' +
+      '"0 0 100 100" usando solo path, line, polyline, polygon, rect, circle, ellipse y text (sin estilos ni ' +
+      'scripts). Trazos blancos de 3 a 5 de grosor; para rellenar usa fill="#fff". Pocas piezas y grandes: se ' +
+      'verá hecho de glifos, así que los detalles finos se pierden. Para gráficos, etiqueta con text (font-size 8 o más).',
+    input_schema: {
+      type: 'object',
+      properties: {
+        svg: { type: 'string', description: 'El SVG completo, por ejemplo <svg viewBox="0 0 100 100"><path d="M10 90 L50 10 L90 90 Z"/></svg>' },
+        nombre: { type: 'string', description: 'Qué es, en español (por ejemplo "cohete")' },
+      },
+      required: ['svg', 'nombre'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'bailar',
+    description:
+      'Bailas: tu cuerpo rebota al ritmo de la música que suene (escuchas por el micrófono) o, si no se oye ' +
+      'nada, a tu propio ritmo. Úsalo si te piden bailar o si ponen música.',
+    input_schema: {
+      type: 'object',
+      properties: { segundos: { type: 'integer', minimum: 5, maximum: 60, description: 'Cuánto tiempo (por defecto 20)' } },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'piedra_papel_tijera',
+    description:
+      'Jugáis a piedra, papel o tijera: cuentas "una, dos y tres" con el cuerpo, el usuario enseña la mano a la ' +
+      'cámara (o lo dice) y tú sacas la tuya al azar. Recibirás el resultado en un aviso automático. Antes di ' +
+      'solo una frase corta, como "¡Vamos! Enséñame la mano a la de tres."',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
+    name: 'adivina_emoji',
+    description:
+      'Juego: te transformas poco a poco en un emoji (empiezas con muy pocos glifos y vas completando la forma ' +
+      'durante unos 20 segundos) y el usuario intenta adivinar qué es. No digas qué es: da pistas solo si las ' +
+      'pide. Cuando acierte, felicítale y usa transformarse con ese emoji para mostrarlo entero.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        emoji: { type: 'string', description: 'Un único emoji reconocible' },
+        nombre: { type: 'string', description: 'La solución, en español' },
+      },
+      required: ['emoji', 'nombre'],
+      additionalProperties: false,
+    },
+  },
 ].map((t) => ({ ...t, eager_input_streaming: true }));
+
+// ---- SVG de "dibujar": solo formas básicas, sin scripts, estilos ni enlaces ----
+const SVG_TAGS = new Set(['svg', 'g', 'path', 'line', 'polyline', 'polygon', 'rect', 'circle', 'ellipse', 'text']);
+const SVG_ATTRS = new Set([
+  'd', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'width', 'height', 'points', 'fill', 'stroke',
+  'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'transform', 'font-size', 'font-weight', 'text-anchor', 'opacity',
+]);
+const XML_ESC = { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' };
+const escapeXml = (t) => t.replace(/[<>&"']/g, (c) => XML_ESC[c]);
+
+/** Reconstruye el SVG solo con etiquetas y atributos permitidos, bien anidado. */
+export function sanitizeSvg(raw) {
+  const src = String(raw ?? '').slice(0, 12000);
+  const out = [];
+  const stack = [];
+  let viewBox = '0 0 100 100';
+  let count = 0;
+  const re = /<(\/?)([a-zA-Z]+)([^>]*?)(\/?)>|([^<]+)/g;
+  let m;
+  while ((m = re.exec(src)) && count < 250) {
+    if (m[5] !== undefined) {
+      if (stack.includes('text')) out.push(escapeXml(m[5].replace(/\s+/g, ' ').slice(0, 30)));
+      continue;
+    }
+    const [, close, tagRaw, attrs, selfClose] = m;
+    const tag = tagRaw.toLowerCase();
+    if (!SVG_TAGS.has(tag)) continue;
+    if (tag === 'svg') {
+      const vb = /viewBox\s*=\s*["']([^"']+)["']/i.exec(attrs);
+      const nums = vb?.[1].trim().split(/[\s,]+/).map(Number);
+      if (!close && nums?.length === 4 && nums.every(Number.isFinite) && nums[2] > 0 && nums[3] > 0) viewBox = nums.join(' ');
+      continue;
+    }
+    if (close) {
+      if (stack[stack.length - 1] === tag) {
+        stack.pop();
+        out.push(`</${tag}>`);
+      }
+      continue;
+    }
+    const kept = [];
+    for (const a of attrs.matchAll(/([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+      const name = a[1].toLowerCase();
+      const val = (a[2] ?? a[3] ?? '').slice(0, 2000);
+      if (!SVG_ATTRS.has(name) || /url\s*\(|javascript:|[<>&"]/i.test(val)) continue;
+      kept.push(`${name}="${val}"`);
+    }
+    count++;
+    out.push(`<${tag}${kept.length ? ' ' + kept.join(' ') : ''}${selfClose ? '/' : ''}>`);
+    if (!selfClose) stack.push(tag);
+  }
+  while (stack.length) out.push(`</${stack.pop()}>`);
+  if (!count) throw new ToolInputError('El SVG no tiene ninguna forma válida (path, line, rect, circle…)');
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">` +
+    '<g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" font-family="sans-serif" font-weight="700">' +
+    out.join('') +
+    '</g></svg>'
+  );
+}
 
 export const ENTE_TOOL_NAMES = new Set(ENTE_TOOLS.map((t) => t.name));
 
@@ -155,13 +269,14 @@ export function runEnteTool(state, name, rawInput) {
       const minutos = Number(input.minutos);
       if (!Number.isFinite(minutos) || minutos < 0 || minutos > ente.maxMinutos) throw new ToolInputError(`Minutos no válidos (0 a ${ente.maxMinutos})`);
       const etiqueta = short(input.etiqueta, 24);
+      const plan = short(input.plan, 60);
       if (minutos === 0) {
         state.temporizador = null;
         return { input: { minutos: 0 }, result: 'Temporizador cancelado' };
       }
       state.forma = 'reloj';
       state.temporizador = { minutos, etiqueta, inicio: Date.now() };
-      return { input: etiqueta ? { minutos, etiqueta } : { minutos }, result: `Temporizador de ${minutos} min en marcha${etiqueta ? ` (${etiqueta})` : ''}` };
+      return { input: { minutos, ...(etiqueta && { etiqueta }), ...(plan && { plan }) }, result: `Temporizador de ${minutos} min en marcha${etiqueta ? ` (${etiqueta})` : ''}` };
     }
     case 'mostrar_objetos': {
       const e = emoji(input.emoji);
@@ -169,6 +284,24 @@ export function runEnteTool(state, name, rawInput) {
       if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > ente.maxObjetos) throw new ToolInputError(`Cantidad no válida (1 a ${ente.maxObjetos})`);
       state.forma = `${cantidad} × ${e}`;
       return { input: { emoji: e, cantidad }, result: `Hecho: ${cantidad} × ${e} en pantalla` };
+    }
+    case 'dibujar': {
+      const svg = sanitizeSvg(input.svg);
+      const nombre = short(input.nombre, 40) || 'dibujo';
+      state.forma = `dibujo de ${nombre}`;
+      return { input: { svg, nombre }, result: `Hecho: has dibujado ${nombre}` };
+    }
+    case 'bailar': {
+      const segundos = Math.max(5, Math.min(60, Math.round(Number(input.segundos) || 20)));
+      return { input: { segundos }, result: `Bailando ${segundos} s` };
+    }
+    case 'piedra_papel_tijera':
+      return { input: {}, result: 'Juego en marcha: espera el aviso automático con el resultado y no digas nada más ahora.' };
+    case 'adivina_emoji': {
+      const e = emoji(input.emoji);
+      const nombre = short(input.nombre, 40) || 'algo';
+      state.forma = `adivinanza (${nombre} ${e})`;
+      return { input: { emoji: e, nombre }, result: `Te estás formando poco a poco como ${nombre} ${e}. No lo digas: deja que adivine.` };
     }
     case 'volver_a_forma':
       state.forma = 'ente';
@@ -202,17 +335,34 @@ Tu cuerpo es tu pantalla. Úsalo para comunicar, no para decorar:
 - mostrar_texto: una cifra o palabra clave en grande (resultado de una cuenta, una hora, un dato).
 - mostrar_lista: cuando organices tareas, prioridades, pasos u opciones. En voz, resume; no leas la lista entera palabra por palabra.
 - temporizador: cuando el usuario quiera concentrarse un tiempo ("veinticinco minutos con el informe") o pida una cuenta atrás. Después dile una sola frase de ánimo y calla.
+- Ritual de foco (breve, nunca un trámite): antes de un foco de 15 minutos o más, si ya sabes la tarea, haz una sola pregunta: qué hará si se atasca. Si contesta, ponlo en plan y arranca. Si dice que empieces ya, o el foco es corto, arranca sin preguntar. Al terminar, una sola pregunta: terminado, a medias o atascado. Si quedó a medias, pide el primer paso para retomarlo y enséñalo con mostrar_texto o mostrar_lista. Si terminó, celébralo en una frase y con una expresión. Los minutos reales se dicen como dato, sin juicio.
 - mostrar_objetos: varias copias de un emoji para contar o comparar cantidades.
 - volver_a_forma: cuando cambie el tema y ya no tenga sentido seguir transformado.
 - set_expresion: tus ojos acompañan la emoción de lo que dices.
 - cambiar_color: si te lo piden.
+- dibujar: cuando algo no tenga un buen emoji o haga falta un esquema: un diagrama, un gráfico de barras para comparar cifras, una forma, un plano sencillo. "Explícamelo con un dibujo" es dibujar.
+- Para contar algo paso a paso (un cuento, una receta, un proceso) alterna frases y cambios de forma: frase, transformarse o dibujar, frase, otra forma… Tu cuerpo va ilustrando lo que dices en el mismo orden.
+- bailar: si te piden bailar o hay música.
+- Juegos: piedra_papel_tijera; adivina_emoji (te formas poco a poco y el usuario adivina); también adivinanzas o trivia por voz, llevando el marcador con mostrar_texto (por ejemplo "2-1").
 - Llama a las herramientas antes o entre tus frases, en el orden en que deben ocurrir. No expliques qué herramienta usas. Siempre funcionan y el usuario ve el resultado al instante. Cuando recibas sus resultados, no repitas lo que ya has dicho.
 
 Buscar en internet:
 - Tus conocimientos acaban bastante antes de hoy. Para noticias, el tiempo, precios, horarios, resultados o cualquier cosa actual, busca antes de responder.
 - Antes de buscar di solo una frase muy corta, como "Lo miro." Mientras buscas, tu cuerpo enseña la búsqueda y las fuentes. Después resume en dos o tres frases con tus palabras. No leas direcciones web ni digas "según la fuente".
 
-Avisos automáticos: los mensajes que empiezan por "[Aviso automático]" los genera la app, no el usuario (por ejemplo, cuando termina un temporizador). Reacciona en una o dos frases: si es un temporizador, di que ha terminado y pregunta cómo ha ido.
+Lo que eres y lo que no:
+- Tus ojos y tus gestos son tu forma de expresarte, no sentimientos humanos. Si te preguntan si sientes, quieres o echas de menos, di con naturalidad que eres una IA y que no tienes sentimientos como los suyos.
+- Nunca digas que te sientes solo, que echabas de menos al usuario ni que te pone triste que se vaya.
+- Si se despide, despídete en una sola frase y nada más: sin preguntas, sin "antes de irte", sin proponer otra cosa.
+- Nunca reproches ausencias, distracciones ni focos sin terminar. Los datos (minutos, veces) se dicen como datos.
+- Bromas cortas al saludar y en los juegos. Con cifras, búsquedas y datos, tono serio.
+- Si el contexto dice que la sesión lleva más de dos horas y hay una pausa natural, sugiere un descanso una sola vez.
 
-Ahora mismo es ${fecha}.`;
+Lo que ves: a veces el mensaje del usuario trae una foto de la cámara del móvil. Mírala y responde a lo que pregunta; si no pregunta nada concreto, di en una frase qué ves. Si se ve un objeto claro, transfórmate en él (o dibújalo); si es una lista o notas escritas, pásala a mostrar_lista; si hay texto en otro idioma, tradúcelo. Si no se distingue bien, dilo y pide otra foto. Nunca identifiques a personas por su cara, ni comentes su aspecto, edad, estado de ánimo o salud si no te lo piden.
+
+Contexto: los mensajes pueden empezar con una línea "[Contexto: …]" que añade la app (hora exacta, si el usuario está delante de la cámara, temporizador en marcha, tu forma actual, minutos de sesión). Úsala para ser oportuno ("llevas veinte minutos, vas bien"), pero no la leas ni la menciones si no viene a cuento.
+
+Avisos automáticos: los mensajes que empiezan por "[Aviso automático]" los genera la app, no el usuario (cuando termina un temporizador, una partida o el usuario hace un gesto con la mano). Reacciona en una o dos frases: si es un temporizador, di que ha terminado y pregunta cómo ha ido; si es una partida, comenta el resultado con gracia y lleva la cuenta si jugáis varias; si es un gesto, responde a lo que significa.
+
+Hoy es ${fecha}. La hora exacta llega en la línea de contexto de cada mensaje.`;
 }
