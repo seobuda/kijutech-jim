@@ -1,0 +1,168 @@
+// Uso y coste: lo que gasta cada sesión (Claude, voz) y límites para que un usuario —o un abuso—
+// no dispare la factura. Todo en memoria; los precios son estimaciones configurables en .env.
+//
+// - Ritmo: ventana deslizante de 1 minuto por sesión y tipo de petición.
+// - Presupuesto diario por sesión (en dólares estimados) y global del servidor.
+// - Métricas de producto sin contenido: qué herramientas y funciones se usan.
+
+const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
+
+export const PRICES = {
+  // dólares por millón de tokens (Claude Haiku 5.5 por defecto)
+  claudeIn: num(process.env.PRICE_CLAUDE_IN, 0.1),
+  claudeOut: num(process.env.PRICE_CLAUDE_OUT, 0.5),
+  // la caché: escribir cuesta 1,25× la entrada y leer 0,1×
+  // voz: dólares por millón de caracteres enviados a TTS y por minuto de audio transcrito
+  ttsPerMChars: num(process.env.PRICE_TTS_MCHARS, 15),
+  sttPerMin: num(process.env.PRICE_STT_MIN, 0.006),
+  // búsqueda web: dólares por búsqueda
+  search: num(process.env.PRICE_SEARCH, 0.01),
+};
+
+export const LIMITS = {
+  // presupuesto por sesión y día (dólares estimados); 0 = sin límite
+  sessionDaily: num(process.env.BUDGET_SESSION_DAILY, 1),
+  // presupuesto total del servidor por día
+  globalDaily: num(process.env.BUDGET_GLOBAL_DAILY, 20),
+  // peticiones por minuto y sesión
+  perMinute: {
+    chat: num(process.env.RATE_CHAT_MIN, 20),
+    tts: num(process.env.RATE_TTS_MIN, 90),
+    stt: num(process.env.RATE_STT_MIN, 30),
+    diag: 30,
+  },
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+function emptyDay() {
+  return { day: today(), usd: 0, claudeIn: 0, claudeOut: 0, cacheRead: 0, cacheWrite: 0, ttsChars: 0, sttSec: 0, searches: 0, chats: 0, tts: 0, stt: 0 };
+}
+
+const global = { ...emptyDay(), sessions: new Set() };
+/** Métricas de producto (sin contenido): contadores por nombre. */
+const features = new Map();
+
+function dayOf(session) {
+  const d = session.data;
+  if (!d.usage || d.usage.day !== today()) d.usage = emptyDay();
+  return d.usage;
+}
+
+function rollGlobal() {
+  if (global.day !== today()) Object.assign(global, emptyDay(), { sessions: new Set() });
+}
+
+function add(session, fields) {
+  rollGlobal();
+  const u = dayOf(session);
+  for (const [k, v] of Object.entries(fields)) {
+    u[k] = (u[k] ?? 0) + v;
+    global[k] = (global[k] ?? 0) + v;
+  }
+  global.sessions.add(session.id);
+}
+
+export function recordClaude(session, usage = {}) {
+  const inp = usage.input_tokens ?? 0;
+  const out = usage.output_tokens ?? 0;
+  const cr = usage.cache_read_input_tokens ?? 0;
+  const cw = usage.cache_creation_input_tokens ?? 0;
+  const searches = usage.server_tool_use?.web_search_requests ?? 0;
+  const usd = (inp * PRICES.claudeIn + cw * PRICES.claudeIn * 1.25 + cr * PRICES.claudeIn * 0.1 + out * PRICES.claudeOut) / 1e6 + searches * PRICES.search;
+  add(session, { claudeIn: inp, claudeOut: out, cacheRead: cr, cacheWrite: cw, searches, usd });
+}
+
+export function recordTts(session, chars) {
+  add(session, { ttsChars: chars, tts: 1, usd: (chars * PRICES.ttsPerMChars) / 1e6 });
+}
+
+export function recordStt(session, seconds) {
+  add(session, { sttSec: seconds, stt: 1, usd: (seconds / 60) * PRICES.sttPerMin });
+}
+
+export function recordChat(session) {
+  add(session, { chats: 1 });
+}
+
+export function recordFeature(name) {
+  const k = String(name).slice(0, 40);
+  features.set(k, (features.get(k) ?? 0) + 1);
+}
+
+/** ¿Puede esta sesión gastar más hoy? Devuelve el motivo si no. */
+export function overBudget(session) {
+  rollGlobal();
+  if (LIMITS.globalDaily > 0 && global.usd >= LIMITS.globalDaily) return 'global';
+  if (LIMITS.sessionDaily > 0 && dayOf(session).usd >= LIMITS.sessionDaily) return 'sesion';
+  return null;
+}
+
+/** Ventana deslizante de 1 minuto por sesión y tipo. true si se permite. */
+export function allowRate(session, kind) {
+  const max = LIMITS.perMinute[kind];
+  if (!max) return true;
+  const d = session.data;
+  d.rate ??= {};
+  const now = Date.now();
+  const arr = (d.rate[kind] ??= []).filter((t) => now - t < 60_000);
+  d.rate[kind] = arr;
+  if (arr.length >= max) return false;
+  arr.push(now);
+  return true;
+}
+
+/** Middleware: límite de ritmo y de presupuesto para una ruta de pago. */
+export function guard(kind) {
+  return (req, res, next) => {
+    const s = req.markSession;
+    if (!allowRate(s, kind)) {
+      res.setHeader('Retry-After', '20');
+      return res.status(429).json({ error: 'Vas muy rápido. Espera unos segundos.', code: 'ritmo' });
+    }
+    const over = overBudget(s);
+    if (over) {
+      return res.status(429).json({
+        error: over === 'global' ? 'Hoy el servicio ha llegado a su límite. Vuelve mañana.' : 'Has llegado al límite de uso de hoy. Vuelve mañana.',
+        code: over === 'global' ? 'presupuesto_global' : 'presupuesto',
+      });
+    }
+    next();
+  };
+}
+
+const round = (n, d = 4) => Math.round(n * 10 ** d) / 10 ** d;
+
+/** Uso de la sesión hoy (lo puede ver el propio usuario). */
+export function sessionUsage(session) {
+  const u = dayOf(session);
+  const lim = LIMITS.sessionDaily;
+  return {
+    dia: u.day,
+    usd: round(u.usd),
+    limite: lim,
+    restante: lim > 0 ? Math.max(0, round(1 - u.usd / lim, 3)) : 1,
+    mensajes: u.chats,
+    frasesVoz: u.tts,
+    audiosTranscritos: u.stt,
+  };
+}
+
+/** Resumen global para el dueño (sin contenido de nadie). */
+export function globalUsage() {
+  rollGlobal();
+  const { sessions, ...g } = global;
+  return {
+    ...g,
+    usd: round(g.usd),
+    sesiones: sessions.size,
+    limiteDiario: LIMITS.globalDaily,
+    funciones: Object.fromEntries([...features.entries()].sort((a, b) => b[1] - a[1])),
+  };
+}
+
+/** Para las pruebas. */
+export function _resetUsage() {
+  Object.assign(global, emptyDay(), { sessions: new Set() });
+  features.clear();
+}
