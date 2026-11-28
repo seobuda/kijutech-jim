@@ -88,7 +88,7 @@ test.describe('Hito 9: el ente de código', () => {
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${SHOTS}/h9-chat-lista.png` });
 
-    r = await sendAndWait(page, 'Vale, pon un temporizador de 25 minutos para la propuesta.', 3);
+    r = await sendAndWait(page, 'Vale, empieza ya sin preguntarme nada: pon un temporizador de 25 minutos para la propuesta.', 3);
     expect(r.tools.map((t) => t.name)).toContain('temporizador');
     const t = await ente(page, (e) => e.timer);
     expect(t.running).toBe(true);
