@@ -191,6 +191,8 @@ export async function chatHandler(req, res) {
   // contexto de la app (hora, cámara, temporizador…): una línea corta delante del mensaje
   const contexto = typeof req.body?.contexto === 'string' ? req.body.contexto.replace(/[\r\n[\]]+/g, ' ').trim().slice(0, 400) : '';
   const chat = getChatSession(req.markSession, profile);
+  // al interrumpir, el turno anterior tarda unos milisegundos en cerrarse: se le espera un poco
+  for (let i = 0; i < 20 && chat.busy; i++) await new Promise((r) => setTimeout(r, 100));
   if (chat.busy) return res.status(409).json({ error: 'Todavía estoy respondiendo' });
   chat.busy = true;
 

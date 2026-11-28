@@ -143,6 +143,25 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
   bostezo, vuelta, jugar, bailar, aplauso, adivinar, piedra-papel-tijera y gestos simulados).
 - Ahorro: en reposo dibuja a 30 fps y se para con la pestaña oculta. Respeta "reducir movimiento".
 
+### Como producto (hito 13)
+
+- **Primera vez**: tarjeta de bienvenida con 6 ideas que se tocan para probarlas (transformarse,
+  foco, lista, dibujo, juego, noticias). No vuelve a salir; está en ⚙ → «Ideas para empezar».
+- **⚙ Ajustes**: voz, sonidos, uso de hoy (barra), borrar la conversación, privacidad y cerrar sesión.
+- **Instalable**: icono y manifest propios del ente; abre sin conexión (service worker en `/ente`).
+  Sin red, aparece «sin conexión».
+- **No se pierde nada al recargar**: el foco en marcha y la lista (con sus tachados) vuelven; si
+  el foco terminó con la app cerrada, el ente te pregunta cómo fue.
+- **Si la sesión caduca** vuelve a pedir el PIN y repite lo que estabas haciendo.
+- **Privacidad**: `/privacidad`. La foto de la cámara frontal solo se envía con un toque; el modo
+  conversación se apaga al salir de la app o tras 3 minutos sin oírte.
+- **Coste controlado**: presupuesto diario por sesión y total, límite por minuto, tope de
+  búsquedas por mensaje. Panel del dueño (sin contenido de nadie):
+  `curl -H "x-admin-token: TU_TOKEN" https://…/api/admin/uso`.
+- **Salud**: `GET /api/health` (para un monitor externo).
+
+Detalle y lo que falta para cobrar: `docs/investigacion/10-auditoria-producto.md`.
+
 ## Qué funciona (verificado)
 
 Todo se ha verificado con los tests automáticos (`npm test`), que usan Playwright con pantalla
@@ -227,7 +246,13 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    (¿se oye?); "baila" con música puesta; pon un foco y deja el móvil 1 minuto sin tocar: la
    pantalla no debería apagarse (Safari 18.4 o más) y debería atenuarse. Ninguno de los gestos de
    mano lo he podido probar con una mano real (la cámara de pruebas de Chrome no tiene manos).
-12. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
+12. **Hito 13 en el iPhone**: borra los datos del sitio (o abre en privado) y entra en `/ente`:
+   debe salir la bienvenida; toca «Transfórmate en un dragón». Pon un foco de 5 minutos, cambia a
+   otra app un rato y vuelve: el reloj debe seguir (si iOS recargó la página, también). Añade a la
+   pantalla de inicio desde `/ente`: el icono debe ser el negro con glifos. Activa el modo avión
+   con la app abierta: debe salir «sin conexión»; quítalo y debe desaparecer. Activa
+   «Conversación» y vete a otra app: al volver debe estar apagado. Mira `/privacidad`.
+13. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
 
 ## Tests
 
@@ -257,6 +282,13 @@ npm test                          # compila y ejecuta todos los tests (~2-3 min)
 | `OPENAI_TTS_MODEL` | `gpt-4o-mini-tts` | Texto a voz |
 | `OPENAI_TTS_VOICE` | `ash` | Voz de Mark |
 | `OPENAI_STT_MODEL` | `gpt-transcribe` | Voz a texto |
+| `OPENAI_TTS_VOICE_ENTE` | (la de Mark) | Voz del ente (con tono adulto y sereno) |
+| `BUDGET_SESSION_DAILY` | `1` | Dólares estimados por sesión y día (0 = sin límite) |
+| `BUDGET_GLOBAL_DAILY` | `20` | Dólares estimados al día en total |
+| `RATE_CHAT_MIN` / `RATE_TTS_MIN` / `RATE_STT_MIN` | `20` / `90` / `30` | Peticiones por minuto y sesión |
+| `PRICE_*` | ver `.env.example` | Precios para estimar el coste |
+| `ADMIN_TOKEN` | — | Activa `/api/admin/uso` (12 caracteres o más) |
+| `TRUST_PROXY` | `loopback` | Proxy de confianza para la IP real |
 
 > ⚠️ OpenAI ha anunciado que `gpt-4o-mini-tts` **deja de funcionar el 6 de enero de 2027**. Su
 > sustituto usa otra API (Realtime). El cambio está aislado en `server/voice.js`.
