@@ -241,3 +241,62 @@ migración de la voz queda para después).
 - **Ánimo por hora** (hora local del móvil): mañana 7–12, día 12–20, tarde 20–23, noche 23–7.
   Cambia la velocidad del movimiento ambiental (no la de las transformaciones), el brillo, un
   tinte suave sobre el color elegido y cuánto entorna los ojos. Transición lenta (~2 s).
+
+## Hito 12: interactividad e inteligencia (y mejoras del análisis de Fable 5.2)
+
+- **Visión**: la foto se reduce en el navegador (lado mayor ≤ 1024 px, JPEG 0,82) y va en
+  `/api/chat` como `imagen` (límite JSON del servidor subido a 4 MB). En el historial solo se
+  guarda la foto más reciente y, pasados 3 turnos, se sustituye por "[foto anterior]" (cada imagen
+  cuesta tokens en cada turno). Nunca se envía una foto sin un gesto explícito (botón o frase
+  "¿qué es esto?"…), y siempre se enseña 1,2 s con ✕ para cancelar.
+- **Contexto**: una línea "[Contexto: …]" delante del mensaje (hora, presencia sí/no, temporizador,
+  forma, lista, gesto reciente, minutos de sesión). El prompt ya solo lleva la fecha: la hora del
+  prompt se congelaba al crear la sesión.
+- **dibujar**: SVG reconstruido en el servidor con lista blanca de etiquetas (path, line,
+  polyline, polygon, rect, circle, ellipse, text, g) y atributos geométricos; sin estilos,
+  scripts, enlaces ni `url()`. El cliente lo pinta como imagen y lo muestrea como un emoji.
+- **Herramientas en orden**: el servidor ejecuta cada herramienta del cliente al cerrarse su
+  bloque (evento `contentBlock`) y no al final del mensaje: así "frase, forma, frase, forma" llega
+  en orden. Se registra el uso de caché por vuelta en el log del servidor.
+- **Historial deslizante** (en vez de borrar todo a los 40 turnos): al pasar de 60 mensajes se
+  queda con los últimos ~30, empezando siempre por un mensaje de texto del usuario.
+- **Avisos automáticos** (`talk.notify`): con cola de uno por clave; el fin del temporizador ya no
+  se pierde si el ente está hablando. Avisos por gesto: como mucho uno cada 8 s, nunca hablando, y
+  👍/👎 solo si el ente acababa de preguntar algo (menos de 60 s).
+- **Gestos**: MediaPipe GestureRecognizer (modelo de 8 MB en `public/models`), cargado en
+  segundo plano al encender 👁, alternando con la detección de caras. Estable si se ve 2 veces
+  seguidas (3 la mano abierta) y como mucho una vez cada 2,5 s. "Saludar" = mano abierta con la
+  muñeca yendo y viniendo (≥ 2 cambios de sentido amplios en 1,4 s).
+- **Tocar**: toque < 350 ms y < 14 px; doble toque < 380 ms; mantener 600 ms; caricia = 420 px de
+  recorrido sobre el cuerpo; pellizco 0,6–1,5 y vuelve solo a 1.
+- **Sonidos**: Web Audio sintetizado (sin archivos), en el mismo contexto que la voz; se silencian
+  con 🔊. Vibración solo con `navigator.vibrate` (no existe en Safari de iPhone).
+- **Baile**: micrófono sin cancelación de eco; golpe = graves (< 150 Hz) 1,3× su media; aplauso =
+  pico de volumen 4,5× la media; ruido > 0,25 sostenido 1,5 s = se tapa. Sin música, 110 ppm.
+  En modo conversación, mientras baila no se transcribe nada, y una "frase" de 6 s sin pausas se
+  descarta (es música); frases de menos de 450 ms (aplausos) también. Se filtran transcripciones
+  típicas de ruido ("subtítulos…", "gracias por ver").
+- **Vida propia**: tras 25 s sin interacción, una acción cada 10–25 s, nunca hablando, pensando,
+  bailando, jugando ni con la cámara de fotos abierta; "jugar" (transformarse en algo pequeño)
+  solo si es la nube normal, sin lista ni reloj, y vuelve solo si nadie le ha cambiado la forma.
+- **Ética (análisis de Fable)**: el prompt prohíbe fingir sentimientos humanos, despedidas que
+  retengan, reproches y comentarios sobre el aspecto o la salud del usuario; sugiere un descanso
+  una sola vez tras más de 2 h de sesión. Indicador rojo cuando la cámara o el micrófono están
+  abiertos. La presencia se envía solo como sí/no.
+- **Ritual de foco**: plan "si-entonces" opcional (`plan` en `temporizador`), una pregunta al
+  empezar (focos ≥ 15 min) y una al acabar; "empieza ya" lo salta.
+- **Wake Lock y modo mesa**: pantalla encendida con foco o conversación; tras 45 s sin actividad
+  con foco en marcha, 15 fps, brillo ×0,6, deriva de ±12 px y cámara a 2 análisis por segundo.
+- **Animación por tiempo**: se quitó el "dibujar uno de cada dos fotogramas"; ahora el límite es
+  por tiempo (≥ 29 ms en calma), y suavizados, cambios de glifo y estela dependen de `dt` (con
+  iOS a 30 fps en bajo consumo ya no cae a 15 fps ni va a cámara lenta).
+- **Mirada**: al pensar salta entre tres puntos; al terminar de hablar y justo antes de hablar te
+  mira (turno de palabra).
+- **Accesibilidad**: el canvas y una región `aria-live` anuncian la forma; destellos ≤ ~3 por
+  segundo; con "reducir movimiento", sin giros, saltos mínimos y sin destellos (y se escucha el
+  cambio de la preferencia).
+- **Micrófono que se recupera**: si iOS corta la pista, un reintento (como mucho cada 10 s) o se
+  apaga con un aviso.
+- No aplicado del análisis: rellenos de voz (esperar a medir: las latencias medidas en pruebas
+  son 1,0–2,0 s hasta el primer evento), VAD Silero, clip de vídeo, huevos de pascua: ver
+  `docs/investigacion/09-analisis-fable.md`, sección "Después".
