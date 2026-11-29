@@ -10,7 +10,11 @@
   con foto. Suite: 58 pasan, 1 opcional saltado (tests por tandas: ver abajo).
 - Hito 15 cerrado (`v0.15`): comparar, favoritos, vigilar precios, leer webs, documentos y foto →
   comprar. Suite: 63 pasan, 1 opcional saltado.
-- Siguiente: hito 16 (rama `hito-16-avisos`): recordatorios y avisos con la app cerrada (Web Push).
+- Hito 16 cerrado (`v0.16`): recordatorios ("mañana a las nueve", "dentro de 20 minutos") y avisos
+  con la app cerrada por Web Push (`server/avisos.js`, `src/ente/avisos.ts`, `public/sw.js`). Suite:
+  67 pasan, 1 opcional saltado. Pendiente de probar en un iPhone con la app instalada.
+- Siguiente: más encargos del becario (`docs/becario/encargos.md`): horarios (trenes), sitios para
+  comer, PDFs. Y despliegue fijo (la URL del túnel cambia en cada arranque y rompe la app instalada).
 - `npm test` entero puede tardar >10 min: se puede lanzar por tandas
   (`npx playwright test tests/hito1.spec.ts …`).
 - Para el móvil: `npm run movil` en una terminal normal (la URL de cloudflared cambia en cada
@@ -21,7 +25,12 @@
   de saber si el usuario tiene Mac.
 
 ## Hito actual
-**Hito 15 completado** (v0.15): el becario, segunda parte. Comparativa en tabla, favoritos (♡, en el
+**Hito 16 completado** (v0.16): recordatorios y avisos con la app cerrada. "Recuérdame…" suena a su
+hora con la app abierta (el ente lo dice) y, con los avisos activados, llega una notificación con la
+app cerrada (recordatorios y bajadas de precio); al abrirla, el ente cuenta lo avisado. Cada aviso se
+cuenta una sola vez venga por donde venga.
+
+**Hito 15** (v0.15): el becario, segunda parte. Comparativa en tabla, favoritos (♡, en el
 móvil), vigilancia de precios con aviso (app abierta), leer y resumir una web, documentos (emails) con
 Copiar/Compartir, y foto → "¿dónde lo compro?". Tests: `tests/hito15.spec.ts` con una tienda de mentira
 (`tests/tienda.ts`) cuyo precio se cambia en caliente.

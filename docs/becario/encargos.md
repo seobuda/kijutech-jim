@@ -70,10 +70,11 @@ sacar conclusiones.
 
 ## Siguientes encargos (pendientes)
 
+Hecho en el hito 16: **"Recuérdame mañana a las nueve…"** y **"avísame si baja" con la app cerrada**
+(Web Push, `tests/hito16.spec.ts`).
+
 | Encargo | Qué falta |
 |---|---|
-| "Recuérdame mañana a las nueve…" | Recordatorios con notificación aunque la app esté cerrada (Web Push) |
-| "Avísame si baja" con la app cerrada | Lo mismo: vigilar en el servidor y avisar con Web Push |
 | "Mírame trenes a Valencia el viernes" | Tarjetas de opciones con hora, duración y precio (horarios) |
 | "Busca un sitio para comer mañana a las dos" | Tarjetas de sitios: foto, valoración, distancia, enlace a reservar |
 | "Léete este PDF" | PDFs desde enlace (Claude los lee como documento) |

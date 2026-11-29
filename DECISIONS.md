@@ -388,3 +388,29 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Documentos** (`mostrar_documento`): texto completo en pantalla con Copiar y Compartir (hoja nativa
   del móvil). En voz, una sola frase: leer un email entero en voz alta no sirve.
 - **Foto → comprar**: solo con el prompt (visión + búsqueda + fichas). No hizo falta código nuevo.
+
+## Hito 16: recordatorios y avisos con la app cerrada (Web Push)
+- **El móvil manda; el servidor solo avisa.** Recordatorios y precios vigilados siguen en `localStorage`.
+  El móvil se los pasa al servidor (`/api/avisos/sincronizar`) al cambiar algo y al abrir la app, para
+  que pueda avisar con la app cerrada. Si se borra el servidor, no se pierde nada del usuario.
+- **Persistencia mínima en un JSON** (`data/avisos.json`, escritura atómica, fuera de git) en vez de una
+  base de datos: la suscripción push y las listas de cada móvil (como mucho 50 móviles, 30
+  recordatorios y 12 precios cada uno). Cada móvil se identifica con un id aleatorio que genera él
+  mismo; todo exige además el PIN.
+- **Claves VAPID**: de `.env` si están; si no, se generan una vez y se guardan en `data/`. Para iPhone
+  conviene poner `VAPID_SUBJECT=mailto:tu@correo`.
+- **`web-push@3.6.7`** (estable desde 2024) en lugar de la 4.0.0, que tiene tres semanas.
+- **Un aviso, un id.** El recordatorio puede sonar por el temporizador del móvil (app abierta), por el
+  service worker (push con la app abierta: se lo pasa a la app en vez de notificar) o como
+  "pendiente" al abrir la app tras una notificación. El móvil recuerda los ids y solo lo cuenta una vez.
+- **"Dentro de X minutos" lo calcula el móvil** (`minutos`), no Claude: con solo HH:MM en el contexto,
+  Claude ponía el minuto en curso. Para horas concretas, `cuando` en hora local (AAAA-MM-DDTHH:MM). El
+  contexto lleva ahora la fecha local.
+- **Precios con la app cerrada**: el servidor los mira cada `AVISOS_PRECIOS_MIN` (60 por defecto), solo
+  para móviles con los avisos activados (con la app abierta ya los mira el móvil). Lo que comprueba
+  vuelve al móvil al sincronizar, para no avisar dos veces.
+- **Suscripciones que caducan** (404/410 del servicio de push) se borran solas. El endpoint de la
+  suscripción pasa por el mismo control de red que las fichas (https y dirección pública).
+- **Pruebas**: un servicio de push de mentira en https://localhost (certificado autofirmado con
+  `selfsigned`; el servidor solo acepta ese certificado en modo de pruebas) que descifra lo recibido
+  con `http_ece`. El paso por el service worker se prueba con `ServiceWorker.deliverPushMessage` de CDP.
