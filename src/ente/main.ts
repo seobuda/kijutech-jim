@@ -14,6 +14,7 @@ import { Entity, type EnteExpression } from './entity';
 import { Panel } from './panel';
 import { Gallery } from './gallery';
 import { Favorites, PriceWatch, Sheet } from './becario';
+import { Avisos } from './avisos';
 import { FocusTimer } from './timer';
 import { EnteTalk } from './talk';
 import { setupMotion } from './motion';
@@ -44,7 +45,15 @@ talk.gallery = gallery;
 const favs = new Favorites();
 const watch = new PriceWatch();
 const sheet = new Sheet(stage);
-talk.becario = { sheet, favs, watch, stage };
+// recordatorios y avisos con la app cerrada (Web Push)
+const avisos = new Avisos(watch);
+avisos.onAlert = (msg, id) => {
+  sfx.chime();
+  sfx.vibrate([120, 80, 120]);
+  talk.notify(msg, `aviso:${id}`);
+};
+watch.onChange = () => avisos.scheduleSync();
+talk.becario = { sheet, favs, watch, stage, avisos };
 gallery.isFav = (u) => favs.has(u);
 gallery.isWatched = (u) => watch.has(u);
 gallery.toggleFav = (p) => favs.toggle(p);
@@ -125,6 +134,10 @@ function contextLine(): string {
   if (fv) parts.push(fv);
   const pw = watch.describe();
   if (pw) parts.push(pw);
+  const rec = avisos.describe();
+  if (rec) parts.push(rec);
+  if (rec || pw) parts.push(`avisos con la app cerrada: ${avisos.pushActive ? 'sí' : 'no'}`);
+  parts.push(`fecha local ${new Date().toLocaleDateString('sv-SE')} (${new Date().toLocaleDateString('es-ES', { weekday: 'long' })})`);
   if (lastGesture && performance.now() - lastGesture.at < 15000) parts.push(`último gesto: ${lastGesture.name}`);
   if (matchMedia('(orientation: landscape)').matches) parts.push('móvil en horizontal');
   if (talk.lastCancelMin) {
@@ -427,6 +440,10 @@ const api = {
   favsCtl: favs,
   watchCtl: watch,
   sheetCtl: sheet,
+  avisosCtl: avisos,
+  get recordatorios() {
+    return { list: avisos.list.map((r) => ({ ...r })), pushActive: avisos.pushActive, ...avisos.stats };
+  },
   get hoja() {
     return { visible: sheet.visible, kind: sheet.kind, titulo: sheet.titulo, texto: sheet.texto, ...sheet.stats };
   },
@@ -470,8 +487,10 @@ audioAviso.addEventListener('click', () => {
 
 showPinScreen().then(() => {
   authenticated = true;
-  // precios vigilados: se comprueban al entrar y cada media hora (en pruebas, solo a mano)
+  // precios vigilados: se comprueban al entrar y cada media hora (en pruebas, solo a mano);
+  // recordatorios: temporizadores y sincronización con el servidor (lo avisado con la app cerrada)
   if (!navigator.webdriver) setTimeout(() => watch.start(), 4000);
+  setTimeout(() => avisos.start(), navigator.webdriver ? 0 : 1500);
   enableDiag();
   diag('inicio', { cuerpo: 'ente', ua: navigator.userAgent.slice(0, 160), audio: getAudioContext().state, sesionAudio: audioSessionType(), silencio: speaker.muted });
   talk.setMode('escuchando');
@@ -487,6 +506,17 @@ showPinScreen().then(() => {
 // --- Producto: bienvenida, ajustes y aviso sin conexión ---
 const product = new Product(stage, {
   send: (texto) => void sendMaybeWithPhoto(texto),
+  avisos: {
+    supported: () => avisos.supported,
+    get: () => avisos.pushActive,
+    set: async (on) => {
+      if (!on) {
+        await avisos.disablePush();
+        return 'desactivados';
+      }
+      return avisos.enablePush();
+    },
+  },
   voz: {
     get: () => !speaker.muted,
     set: (on) => {

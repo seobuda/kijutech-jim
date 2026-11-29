@@ -8,6 +8,7 @@ import type { Entity, EnteExpression, EnteMode } from './entity';
 import type { Panel } from './panel';
 import type { Gallery, Producto } from './gallery';
 import { offerNotifications, type Comparativa, type Favorites, type PriceWatch, type Sheet } from './becario';
+import type { Avisos } from './avisos';
 import { loadSvg } from './shapes';
 import type { Sfx } from './sfx';
 import type { FocusTimer } from './timer';
@@ -59,7 +60,7 @@ export class EnteTalk {
   private notices: { msg: string; clave: string }[] = [];
   extras: TalkExtras | null = null;
   gallery: Gallery | null = null;
-  becario: { sheet: Sheet; favs: Favorites; watch: PriceWatch; stage: HTMLElement } | null = null;
+  becario: { sheet: Sheet; favs: Favorites; watch: PriceWatch; stage: HTMLElement; avisos: Avisos } | null = null;
   lastCancelMin = 0;
   /** latencias del último mensaje (ms): primer evento, primer texto, primera voz */
   latencias: { evento?: number; texto?: number; voz?: number }[] = [];
@@ -217,9 +218,20 @@ export class EnteTalk {
           if (p && this.becario) {
             this.becario.watch.add(p, Number(input.objetivo) || 0);
             this.gallery?.refresh();
-            offerNotifications(this.becario.stage);
+            offerNotifications(this.becario.stage, this.becario.avisos);
           }
         };
+      case 'recordatorio':
+        return () => {
+          if (!this.becario) return;
+          const r = this.becario.avisos.add(String(input.texto), String(input.cuando ?? ''), Number(input.minutos) || 0);
+          const when = new Date(r.at).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+          this.panel.showWorking('recordatorio', [`⏰ ${when} · ${r.texto}`]);
+          this.extras?.sfx.chime();
+          offerNotifications(this.becario.stage, this.becario.avisos);
+        };
+      case 'cancelar_recordatorio':
+        return () => this.becario?.avisos.removeAt(Number(input.numero) - 1);
       case 'dejar_de_vigilar':
         return () => {
           this.becario?.watch.removeAt(Number(input.numero) - 1);

@@ -85,7 +85,7 @@ body.ente #audio-aviso { background: var(--ente); color: #000; box-shadow: none;
   transition: opacity 0.4s;
 }
 #ente-panel:empty { display: none; }
-#ente-panel.arriba { top: calc(64px + env(safe-area-inset-top)); font-size: 14px; }
+#ente-panel.arriba { top: calc(64px + env(safe-area-inset-top)); right: 68px; font-size: 14px; }
 #ente-panel.tenue { opacity: 0.5; }
 #ente-panel h2 {
   margin: 0 0 10px;
@@ -705,3 +705,5 @@ body.ente #pin-btn { background: var(--ente); color: #000; }
   font-size: 13px;
   white-space: nowrap;
 }
+.ente-ajustes .uso-avisos { font-size: 13px; color: var(--ente-dim); padding: 0 4px; }
+.ente-ajustes .uso-avisos:empty { display: none; }

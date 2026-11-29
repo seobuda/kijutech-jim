@@ -2,7 +2,7 @@
 // - Páginas: primero la red (siempre la versión nueva) y, sin conexión, la guardada.
 // - /assets (con hash), /models y /mediapipe: de la caché en cuanto se han descargado una vez.
 // - /api: nunca se guarda nada (conversación, voz, fotos).
-const VERSION = 'ente-v1';
+const VERSION = 'ente-v2';
 const SHELL = ['/ente', '/ente.webmanifest', '/ente-icon.svg', '/ente-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -21,6 +21,50 @@ self.addEventListener('activate', (e) => {
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
+  );
+});
+
+// --- Avisos (Web Push): recordatorios y precios, aunque la app esté cerrada ---
+// Si la app está abierta y a la vista, el aviso se le pasa a ella (lo dice el ente) en vez de
+// enseñar una notificación encima.
+self.addEventListener('push', (e) => {
+  let data = {};
+  try {
+    data = e.data ? e.data.json() : {};
+  } catch {
+    data = { titulo: 'Ente', cuerpo: e.data ? e.data.text() : '' };
+  }
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const visible = list.filter((c) => c.visibilityState === 'visible' && new URL(c.url).pathname.startsWith('/ente'));
+      if (visible.length && data.aviso) {
+        for (const c of visible) c.postMessage({ tipo: 'aviso', id: data.id, aviso: data.aviso });
+        return undefined;
+      }
+      return self.registration.showNotification(data.titulo || 'Ente', {
+        body: data.cuerpo || '',
+        icon: '/ente-192.png',
+        badge: '/ente-192.png',
+        tag: data.id || 'ente',
+        data: { id: data.id, aviso: data.aviso },
+      });
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const { id, aviso } = e.notification.data || {};
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const app = list.find((c) => new URL(c.url).pathname.startsWith('/ente'));
+      if (app) {
+        if (aviso) app.postMessage({ tipo: 'aviso', id, aviso });
+        return app.focus();
+      }
+      // al abrirse, la app pregunta al servidor por lo avisado (y el ente lo cuenta)
+      return self.clients.openWindow('/ente');
+    }),
   );
 });
 

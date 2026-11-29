@@ -111,13 +111,29 @@ export class PriceWatch {
     });
     this.list = this.list.slice(-12);
     save(WATCH_KEY, this.list);
+    this.onChange();
   }
   removeAt(i: number) {
     this.list.splice(i, 1);
     save(WATCH_KEY, this.list);
+    this.onChange();
   }
   has(url: string) {
     return this.list.some((v) => v.url === url);
+  }
+  /** al cambiar la lista (para pasársela al servidor) */
+  onChange: () => void = () => {};
+  /** Lo que el servidor comprobó más tarde que el móvil (con la app cerrada) manda. */
+  merge(server: Vigilado[]) {
+    let changed = false;
+    for (const s of server) {
+      const v = this.list.find((x) => x.url === s.url);
+      if (v && s.comprobado > v.comprobado) {
+        Object.assign(v, { precioNum: s.precioNum, precio: s.precio, disponibilidad: s.disponibilidad, comprobado: s.comprobado, avisado: s.avisado });
+        changed = true;
+      }
+    }
+    if (changed) save(WATCH_KEY, this.list);
   }
   describe() {
     if (!this.list.length) return '';
@@ -181,6 +197,7 @@ export class PriceWatch {
       }
     }
     save(WATCH_KEY, this.list);
+    this.onChange();
     return avisos;
   }
 }
@@ -314,16 +331,18 @@ export class Sheet {
   }
 }
 
-/** Botón de un toque para permitir notificaciones del sistema (iOS lo exige con un toque). */
-export function offerNotifications(parent: HTMLElement) {
-  if (!('Notification' in window) || Notification.permission !== 'default' || parent.querySelector('#ente-avisos')) return;
-  // sin Web Push (pendiente) solo avisa mientras la app sigue abierta, aunque esté en segundo plano
-  const b = el('button', '', '🔔 Notificarme aunque esté en otra app') as HTMLButtonElement;
+/** Botón de un toque para activar los avisos con la app cerrada (iOS exige un toque del usuario). */
+export function offerNotifications(parent: HTMLElement, avisos: { supported: boolean; pushActive: boolean; enablePush: () => Promise<string> }) {
+  if (!avisos.supported || avisos.pushActive || Notification.permission === 'denied' || parent.querySelector('#ente-avisos')) return;
+  const b = el('button', '', '🔔 Avisarme aunque cierre la app') as HTMLButtonElement;
   b.id = 'ente-avisos';
   b.type = 'button';
-  b.addEventListener('click', () => {
-    void Notification.requestPermission().finally(() => b.remove());
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    const r = await avisos.enablePush();
+    b.textContent = r === 'activo' ? '🔔 Avisos activados' : r === 'denegado' ? 'Sin permiso para avisar' : 'No se pudieron activar';
+    setTimeout(() => b.remove(), 1800);
   });
   parent.append(b);
-  setTimeout(() => b.remove(), 15_000);
+  setTimeout(() => b.isConnected && !b.disabled && b.remove(), 20_000);
 }
