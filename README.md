@@ -173,7 +173,17 @@ Detalle y lo que falta para cobrar: `docs/investigacion/10-auditoria-producto.md
 - Las tiendas que bloquean a robots (Amazon, PcComponentes, Decathlon…) se esquivan; no se saltan.
 - Banco de encargos para medir mejoras: `node scripts/becario.mjs` (método y resultados en
   `docs/becario/`).
-- En `/ente/debug`: **🛒 galería** y **🛒 ficha 3**, sin gastar API.
+- En `/ente/debug`: **🛒 galería**, **🛒 ficha 3**, **📊 comparar** y **📝 email**, sin gastar API.
+
+### El becario, segunda parte (hito 15)
+
+- **"Compárame las dos"**: tabla en pantalla con precio y características, y "mi elección".
+- **Favoritos**: "guárdame esta" o el ♡ de cada tarjeta; "¿qué tenía guardado?". Se conservan en el móvil.
+- **"Avísame si baja de 140 €"**: vigila el precio; se comprueba al abrir la app y cada media hora con
+  la app abierta, y el ente te lo dice. (Con la app cerrada todavía no: falta Web Push.)
+- **"Léete este artículo: <enlace>"**: lo abre, lo lee y te lo resume.
+- **"Redáctame un email…"**: el texto completo en pantalla con **Copiar** y **Compartir**.
+- **Foto 📷 + "¿dónde compro esto?"**: reconoce el producto, lo busca y enseña las fichas.
 
 ## Qué funciona (verificado)
 
@@ -269,7 +279,13 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    ruido". Comprueba que las tarjetas se pasan bien con el dedo (sin mover la página), que al tocar una
    se ven sus fotos en grande, que "Ver en la tienda" abre Safari y que al volver sigue la galería.
    Después di "enséñame más fotos de la segunda" y "¿cuál es la más barata?".
-14. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
+14. **Hito 15 en el iPhone**: pide productos y di "compárame las dos primeras" (¿se lee bien la tabla?);
+   toca ♡ en una tarjeta, cierra la app del todo y vuelve: "¿qué tenía guardado?". Di "redáctame un
+   email para…" y prueba **Copiar** y **Compartir** (debería abrir la hoja de compartir de iOS). Pega
+   un enlace de una noticia y di "resúmemela". Con 📷, enseña un producto con la marca visible y pregunta
+   "¿dónde lo compro?". Di "vigílame el precio de la primera" y toca **🔔 Notificarme…** (en iPhone solo
+   funciona con la app instalada en la pantalla de inicio).
+15. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
 
 ## Tests
 

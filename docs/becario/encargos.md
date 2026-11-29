@@ -57,17 +57,23 @@ sacar conclusiones.
   tiene que decirlo, no repetir el dato.
 - Los precios en dólares, libras o francos suizos confunden: la búsqueda localizada lo reduce mucho.
 
-## Siguientes encargos (pendientes)
+## Hito 15: segunda tanda de encargos (hecho)
 
-Por orden de valor para el usuario:
+| Encargo | Cómo lo hace | Verificado (`tests/hito15.spec.ts`) |
+|---|---|---|
+| "Compárame las dos" | `comparar_productos`: tabla con el precio de la ficha y las características que importan; marca "mi elección" | Usa los datos de las fichas (formato, ventiladores…) y pone "—" en lo que no sabe |
+| "Guárdame esta" | `guardar_favorito`, o ♡ en la tarjeta; `ver_favoritos`, `quitar_favorito` | Sobreviven a recargar; el contexto se los dice a Claude |
+| "Avísame si baja de 140 €" | `vigilar_precio`: el móvil guarda la lista y pregunta a `/api/precios` al abrir la app y cada media hora | La tienda baja el precio → aviso automático → "ha bajado a 129,90 €, por debajo de tu objetivo"; no se repite |
+| "Léete este artículo" | `leer_pagina`: el texto principal (sin menús ni pie), con título, web y fecha | Resume con datos que solo están en el artículo |
+| "Redáctame un email…" | `mostrar_documento`: texto completo en pantalla con Copiar y Compartir; en voz, una frase | Email con asunto, saludo, firma "Ana"; Copiar funciona |
+| (foto) "¿Dónde compro esto?" | Visión → marca y modelo → búsqueda → `mostrar_productos` | Foto con "logitech MX Master 3S" → busca ese modelo y enseña fichas reales |
+
+## Siguientes encargos (pendientes)
 
 | Encargo | Qué falta |
 |---|---|
-| "Compárame las dos mejores" | Tabla comparativa en pantalla (filas de características) |
-| "Guárdame la primera, que me la pienso" | Favoritos que sobreviven a recargas |
-| "Avísame si baja de 150 €" | Vigilar precios: tarea programada en el servidor + aviso (Web Push) |
-| "Léete este artículo y dime lo importante" | Abrir una web y resumirla (reutiliza la lectura de páginas) |
-| "Redáctame un email para pedir presupuesto" | Texto largo en pantalla para copiar o compartir |
-| (foto) "¿Dónde compro esto?" | Foto → identificar el producto → mostrar_productos |
-| "Mírame trenes a Valencia el viernes" | Búsquedas de horarios: tarjetas de opciones con hora y precio |
-| "Recuérdame mañana a las nueve…" | Recordatorios con notificación |
+| "Recuérdame mañana a las nueve…" | Recordatorios con notificación aunque la app esté cerrada (Web Push) |
+| "Avísame si baja" con la app cerrada | Lo mismo: vigilar en el servidor y avisar con Web Push |
+| "Mírame trenes a Valencia el viernes" | Tarjetas de opciones con hora, duración y precio (horarios) |
+| "Busca un sitio para comer mañana a las dos" | Tarjetas de sitios: foto, valoración, distancia, enlace a reservar |
+| "Léete este PDF" | PDFs desde enlace (Claude los lee como documento) |
