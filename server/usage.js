@@ -30,6 +30,8 @@ export const LIMITS = {
     tts: num(process.env.RATE_TTS_MIN, 90),
     stt: num(process.env.RATE_STT_MIN, 30),
     diag: 30,
+    // fotos de las fichas (gratis, pero cada una es una descarga del servidor)
+    img: num(process.env.RATE_IMG_MIN, 240),
   },
 };
 
