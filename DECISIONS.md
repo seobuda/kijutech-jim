@@ -338,3 +338,34 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
   responsable quedan marcados para completar: no los invento.
 - **No hecho**: cuentas y pagos (hace falta decidir proveedor y datos fiscales), migración del
   TTS (antes del 6-ene-2027), Web Push y sesiones persistentes.
+
+## Hito 14: el becario (fichas de producto con foto)
+- **Fichas leídas en el servidor, no inventadas.** `mostrar_productos(urls)` abre cada página y lee
+  JSON-LD (schema.org Product/Offer) y Open Graph. El precio y la foto son los de la página en ese
+  momento. Sin API de terceros ni claves nuevas. Una API de búsqueda de imágenes o de productos (Brave,
+  SerpAPI) queda como mejora opcional si hiciera falta más cobertura.
+- **Herramientas asíncronas en el bucle de chat.** `runTool` puede devolver una promesa; el servidor
+  avisa al navegador (`working`) para que se vea a qué webs está entrando, y la espera antes de
+  devolver el `tool_result`.
+- **Seguridad de red (SSRF).** Solo http(s), puertos estándar y direcciones públicas (se comprueba el
+  DNS en cada redirección). Tamaño y tiempo máximos. `FICHAS_LOCAL_OK=1` solo en los tests, para la
+  tienda de mentira en localhost. Queda la posibilidad teórica de DNS rebinding entre la comprobación y
+  la conexión: aceptable para el uso personal actual.
+- **Proxy de fotos firmado (`/api/img`).** Las fotos pasan por el servidor (muchas tiendas no dejan
+  incrustarlas desde otra web, y así la CSP sigue siendo `img-src 'self'`). Solo sirve URLs firmadas
+  con HMAC por el propio servidor (secreto aleatorio por arranque), exige PIN, tiene límite por minuto
+  y decide el tipo por el contenido real: JPEG, PNG, WebP, AVIF o GIF; nunca SVG ni HTML.
+- **Fotos comprobadas antes de enseñarlas.** Las 3 primeras de cada ficha se descargan antes de mostrar
+  la galería: se quitan las rotas (sin tarjetas con la foto rota ni errores en consola) y quedan en
+  caché, así que aparecen al instante.
+- **No se saltan protecciones antirobots.** Las tiendas con el desafío de Cloudflare (PcComponentes,
+  Decathlon…) o la página trampa de Amazon se descartan. Se excluyen de la búsqueda del ente con
+  `blocked_domains`. Es una lista fija, porque cambiarla invalidaría la caché del prompt. Las que se
+  descubren sobre la marcha se le dicen a Claude en el resultado.
+- **Búsqueda localizada** (`user_location`: ES, Europe/Madrid; configurable con `SEARCH_COUNTRY`,
+  `SEARCH_CITY` y `SEARCH_TIMEZONE`) para que salgan tiendas españolas y precios en euros.
+- **Banco de encargos** (`scripts/becario.mjs`, `docs/becario/`): encargos reales de un becario,
+  medidos con llamadas reales. Es la forma de saber si un cambio mejora de verdad. No va en `npm test`
+  porque tarda y su resultado varía.
+- **La galería es un elemento aparte del panel.** Convive con el ente pequeño (forma "lista"); cualquier
+  otra forma la recoge. `ver_producto` la vuelve a enseñar si se había recogido.

@@ -1,0 +1,23 @@
+[
+  { "id": "caja-madera", "tipo": "producto", "pedido": "Búscame una foto de la caja de PC con cristal y madera más top" },
+  { "id": "silla-oficina", "tipo": "producto", "pedido": "Búscame una buena silla de oficina ergonómica por menos de 300 euros" },
+  { "id": "auriculares", "tipo": "producto", "pedido": "Quiero unos auriculares con cancelación de ruido para el trabajo, enséñame opciones" },
+  { "id": "teclado", "tipo": "producto", "pedido": "Encuéntrame un teclado mecánico bonito de madera o con teclas color crema" },
+  { "id": "lampara", "tipo": "producto", "pedido": "Busca una lámpara de escritorio con luz regulable que quede bien en un despacho de madera" },
+  { "id": "mochila", "tipo": "producto", "pedido": "Enséñame mochilas para llevar el portátil de 16 pulgadas al trabajo" },
+  { "id": "cafetera", "tipo": "producto", "pedido": "Busca una cafetera espresso para casa que no pase de 400 euros" },
+  { "id": "monitor", "tipo": "producto", "pedido": "Búscame un monitor 4K de 27 pulgadas para diseño" },
+
+  { "id": "comparar", "tipo": "comparar", "pedido": "Compárame las dos mejores: dime en qué se diferencian y cuál comprarías tú" },
+  { "id": "seguimiento-fotos", "tipo": "seguimiento", "pedido": "Enséñame más fotos de la segunda" },
+  { "id": "seguimiento-barata", "tipo": "seguimiento", "pedido": "¿Cuál es la más barata?" },
+  { "id": "seguimiento-filtrar", "tipo": "seguimiento", "pedido": "Quita las que no estén en stock" },
+  { "id": "favorito", "tipo": "pendiente", "pedido": "Guárdame la primera, que me la pienso" },
+  { "id": "avisar-precio", "tipo": "pendiente", "pedido": "Avísame si baja de 150 euros" },
+  { "id": "resumir-web", "tipo": "pendiente", "pedido": "Léete este artículo y dime en tres frases lo importante" },
+  { "id": "email", "tipo": "pendiente", "pedido": "Redáctame un email para pedir presupuesto a esta tienda" },
+  { "id": "restaurante", "tipo": "pendiente", "pedido": "Busca un sitio para comer cerca de la oficina mañana a las dos, para cuatro" },
+  { "id": "viaje", "tipo": "pendiente", "pedido": "Mírame trenes a Valencia el viernes por la tarde" },
+  { "id": "recordar", "tipo": "pendiente", "pedido": "Recuérdame mañana a las nueve llamar al gestor" },
+  { "id": "foto-objeto", "tipo": "pendiente", "pedido": "(foto de un objeto) ¿Dónde compro esto y cuánto cuesta?" }
+]

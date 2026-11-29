@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { createAuth, sessions } from './auth.js';
 import { chatHandler, resetHandler, CONFIG as CHAT_CONFIG } from './chat.js';
 import { ttsHandler, sttHandler, VOICE_CONFIG } from './voice.js';
-import { guard, sessionUsage, globalUsage, LIMITS } from './usage.js';
+import { guard, allowRate, sessionUsage, globalUsage, LIMITS } from './usage.js';
+import { imgHandler } from './fichas.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(__dirname, '..', 'dist');
@@ -106,6 +107,8 @@ app.post('/api/diag', guard('diag'), (req, res) => {
 });
 app.post('/api/chat', guard('chat'), jsonPhoto, chatHandler);
 app.post('/api/chat/reset', resetHandler);
+// fotos de las fichas de producto (solo las que ha firmado el propio servidor)
+app.get('/api/img', (req, res, next) => (allowRate(req.markSession, 'img') ? next() : res.status(429).end()), imgHandler);
 app.post('/api/tts', guard('tts'), ttsHandler);
 app.post('/api/stt', guard('stt'), express.raw({ type: ['audio/*', 'video/mp4', 'video/webm', 'application/octet-stream'], limit: '6mb' }), sttHandler);
 

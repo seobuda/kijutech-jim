@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { TOOL_DEFINITIONS, CLIENT_TOOL_NAMES, newSceneState, runTool, ToolInputError } from './tools.js';
 import { recordClaude, recordChat, recordFeature } from './usage.js';
 import { ENTE_TOOLS, ENTE_TOOL_NAMES, newEnteState, runEnteTool, entePrompt } from './ente.js';
+import { SEARCH_BLOCKED } from './fichas.js';
 
 export const CONFIG = {
   model: process.env.CLAUDE_MODEL || 'claude-haiku-5-5',
@@ -15,9 +16,27 @@ export const CONFIG = {
 };
 const BASIC_WEB_SEARCH = 'web_search_20250305';
 
-function webSearchTool() {
+// Búsquedas localizadas (resultados y tiendas del país del usuario)
+const USER_LOCATION = {
+  type: 'approximate',
+  country: process.env.SEARCH_COUNTRY || 'ES',
+  timezone: process.env.SEARCH_TIMEZONE || 'Europe/Madrid',
+  ...(process.env.SEARCH_CITY && { city: process.env.SEARCH_CITY }),
+};
+
+function webSearchTool(profile) {
   if (CONFIG.webSearch === 'off') return [];
-  return [{ type: CONFIG.webSearch, name: 'web_search', max_uses: 3 }];
+  return [
+    {
+      type: CONFIG.webSearch,
+      name: 'web_search',
+      max_uses: 3,
+      user_location: USER_LOCATION,
+      // el ente abre las fichas de producto: fuera de los resultados las webs que no dejan entrar a robots
+      // (lista fija: cambiarla invalida la caché del prompt)
+      ...(profile?.searchBlocked?.length && { blocked_domains: profile.searchBlocked }),
+    },
+  ];
 }
 
 const MAX_ITERATIONS = 8; // vueltas del bucle de herramientas por mensaje
@@ -116,6 +135,7 @@ const PROFILES = {
       ),
     tools: ENTE_TOOLS,
     names: ENTE_TOOL_NAMES,
+    searchBlocked: SEARCH_BLOCKED,
     newState: newEnteState,
     run: runEnteTool,
   },
@@ -143,38 +163,50 @@ function runToolBlock(chat, block, send) {
   if (!chat.profile.names.has(block.name)) {
     return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: `Herramienta desconocida: ${block.name}` };
   }
-  try {
-    const { input, result } = chat.profile.run(chat.scene, block.name, block.input);
+  const ok = ({ input, result }) => {
     send({ type: 'tool', name: block.name, input });
     recordFeature(`herramienta:${block.name}`);
     return { type: 'tool_result', tool_use_id: block.id, content: result };
-  } catch (err) {
+  };
+  const fail = (err) => {
+    if (!(err instanceof ToolInputError)) console.error(`[chat] herramienta ${block.name}:`, err?.message ?? err);
     const msg = err instanceof ToolInputError ? err.message : 'Error al ejecutar la herramienta';
     return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: msg };
+  };
+  try {
+    const out = chat.profile.run(chat.scene, block.name, block.input);
+    // herramientas que trabajan en el servidor (abrir páginas…): el navegador enseña que está en ello
+    if (typeof out?.then === 'function') {
+      send({ type: 'working', name: block.name, detalle: workingDetail(block) });
+      return out.then(ok, fail);
+    }
+    return ok(out);
+  } catch (err) {
+    return fail(err);
   }
 }
 
-/** Ejecuta las herramientas de un mensaje y devuelve los tool_result (uno por tool_use). */
-function toolResults(chat, message, send, done = new Map()) {
+/** Qué enseñar mientras trabaja una herramienta lenta (los dominios de las páginas que abre). */
+function workingDetail(block) {
+  const urls = Array.isArray(block.input?.productos) ? block.input.productos.map((p) => p?.url) : [];
+  return urls
+    .map((u) => {
+      try {
+        return new URL(u).hostname.replace(/^www\./, '');
+      } catch {
+        return '';
+      }
+    })
+    .filter(Boolean)
+    .slice(0, 6);
+}
+
+/** Ejecuta (o espera) las herramientas de un mensaje y devuelve los tool_result (uno por tool_use). */
+async function toolResults(chat, message, send, done = new Map()) {
   const results = [];
   for (const block of message.content) {
     if (block.type !== 'tool_use') continue;
-    if (done.has(block.id)) {
-      results.push(done.get(block.id));
-      continue;
-    }
-    if (!chat.profile.names.has(block.name)) {
-      results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content: `Herramienta desconocida: ${block.name}` });
-      continue;
-    }
-    try {
-      const { input, result } = chat.profile.run(chat.scene, block.name, block.input);
-      send({ type: 'tool', name: block.name, input });
-      results.push({ type: 'tool_result', tool_use_id: block.id, content: result });
-    } catch (err) {
-      const msg = err instanceof ToolInputError ? err.message : 'Error al ejecutar la herramienta';
-      results.push({ type: 'tool_result', tool_use_id: block.id, is_error: true, content: msg });
-    }
+    results.push(await (done.get(block.id) ?? runToolBlock(chat, block, send)));
   }
   return results;
 }
@@ -258,7 +290,7 @@ export async function chatHandler(req, res) {
           cache_control: { type: 'ephemeral' },
           system: chat.system,
           // tope de búsquedas por mensaje (cada vuelta podría hacer varias)
-          tools: [...profile.tools, ...(searches < MAX_SEARCHES_PER_MESSAGE ? webSearchTool() : [])],
+          tools: [...profile.tools, ...(searches < MAX_SEARCHES_PER_MESSAGE ? webSearchTool(profile) : [])],
           messages,
         },
         { signal: abort.signal },
@@ -313,7 +345,12 @@ export async function chatHandler(req, res) {
       const hasToolUse = message.content.some((b) => b.type === 'tool_use');
       if (!hasToolUse) return; // end_turn u otra parada final
       if (message.stop_reason === 'max_tokens') throw new Error('Respuesta cortada (max_tokens) con una herramienta a medias');
-      messages.push({ role: 'user', content: toolResults(chat, message, emit, ran) });
+      messages.push({ role: 'user', content: await toolResults(chat, message, emit, ran) });
+      if (closed) {
+        // interrumpido mientras trabajaba una herramienta: lo de esta vuelta ya está en messages
+        partial = { blocks: [], text: '', ran: null };
+        throw Object.assign(new Error('interrumpido'), { name: 'AbortError' });
+      }
     }
   }
 
@@ -369,7 +406,11 @@ export function withInterruption(messages, partial) {
   out.push({ role: 'assistant', content: blocks });
   const results = blocks
     .filter((b) => b.type === 'tool_use')
-    .map((b) => partial.ran?.get(b.id) ?? { type: 'tool_result', tool_use_id: b.id, content: 'Hecho' });
+    .map((b) => {
+      const r = partial.ran?.get(b.id);
+      // una herramienta asíncrona a medias (promesa) no se puede guardar tal cual
+      return r && typeof r.then !== 'function' ? r : { type: 'tool_result', tool_use_id: b.id, content: 'Hecho' };
+    });
   out.push({ role: 'user', content: [...results, nota] });
   return out;
 }

@@ -2,6 +2,7 @@
 // otro cuerpo: prompt propio (perfil adulto de productividad) y herramientas para transformarse.
 import ente from '../shared/ente.json' with { type: 'json' };
 import { ToolInputError } from './tools.js';
+import { buildGaleria, FichaError, MAX_PRODUCTOS, KNOWN_BLOCKED } from './fichas.js';
 
 const COLORES = Object.keys(ente.colores);
 const enumProp = (values, description) => ({ type: 'string', enum: values, description });
@@ -157,6 +158,50 @@ export const ENTE_TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'mostrar_productos',
+    description:
+      `Abres las páginas de 1 a ${MAX_PRODUCTOS} productos y los enseñas en pantalla como fichas con su foto, ` +
+      'nombre, precio, disponibilidad y tienda, sacados de cada página en este momento. Pasa las url exactas de ' +
+      'páginas de producto (ficha de la tienda o del fabricante) que hayas visto en los resultados de búsqueda, no ' +
+      'artículos, listados ni páginas de búsqueda. El resultado te dice qué se ve y qué no se pudo abrir. Para ' +
+      'descartar o filtrar ("quita las blancas", "solo las de menos de 150 €"), vuelve a llamarla solo con las que ' +
+      'quedan: es instantáneo.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        titulo: { type: 'string', description: 'Título muy corto, por ejemplo "Cajas con madera"' },
+        productos: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_PRODUCTOS,
+          items: {
+            type: 'object',
+            properties: {
+              url: { type: 'string', description: 'URL de la página del producto, tal cual' },
+              nota: { type: 'string', description: 'Nota muy corta opcional, por ejemplo "la más barata"' },
+            },
+            required: ['url'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['productos'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'ver_producto',
+    description:
+      'Abres en grande la ficha de uno de los productos en pantalla, con todas sus fotos para pasarlas con el dedo ' +
+      '("enséñame más fotos de la segunda"). numero = 0 cierra la ficha y vuelve a la galería.',
+    input_schema: {
+      type: 'object',
+      properties: { numero: { type: 'integer', minimum: 0, maximum: MAX_PRODUCTOS, description: 'Posición en la galería (1 = la primera)' } },
+      required: ['numero'],
+      additionalProperties: false,
+    },
+  },
 ].map((t) => ({ ...t, eager_input_streaming: true }));
 
 // ---- SVG de "dibujar": solo formas básicas, sin scripts, estilos ni enlaces ----
@@ -222,7 +267,7 @@ export function sanitizeSvg(raw) {
 export const ENTE_TOOL_NAMES = new Set(ENTE_TOOLS.map((t) => t.name));
 
 export function newEnteState() {
-  return { forma: 'ente', color: 'menta', temporizador: null };
+  return { forma: 'ente', color: 'menta', temporizador: null, productos: [] };
 }
 
 const EMOJI_RE = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
@@ -303,8 +348,30 @@ export function runEnteTool(state, name, rawInput) {
       state.forma = `adivinanza (${nombre} ${e})`;
       return { input: { emoji: e, nombre }, result: `Te estás formando poco a poco como ${nombre} ${e}. No lo digas: deja que adivine.` };
     }
+    case 'mostrar_productos':
+      // asíncrona: abre las páginas (devuelve una promesa; chat.js la espera)
+      return buildGaleria(input).then(
+        (r) => {
+          state.forma = `galería (${r.input.productos.length})`;
+          state.productos = r.input.productos.map((p) => ({ nombre: p.nombre, fotos: p.fotos.length }));
+          return r;
+        },
+        (err) => {
+          throw err instanceof FichaError ? new ToolInputError(err.message) : err;
+        },
+      );
+    case 'ver_producto': {
+      const numero = Math.round(Number(input.numero));
+      const n = state.productos?.length ?? 0;
+      if (!n) throw new ToolInputError('No hay productos en pantalla: usa antes mostrar_productos');
+      if (!Number.isInteger(numero) || numero < 0 || numero > n) throw new ToolInputError(`Número no válido (1 a ${n}, o 0 para cerrar)`);
+      if (!numero) return { input: { numero: 0 }, result: 'Ficha cerrada: se ve la galería' };
+      const p = state.productos[numero - 1];
+      return { input: { numero }, result: `Abierta la ficha de ${p.nombre} con ${p.fotos} foto${p.fotos === 1 ? '' : 's'}` };
+    }
     case 'volver_a_forma':
       state.forma = 'ente';
+      state.productos = [];
       return { input: {}, result: 'Hecho: has vuelto a tu forma de ente' };
     case 'set_expresion': {
       const nombre = String(input.nombre ?? '').trim().toLowerCase();
@@ -349,6 +416,15 @@ Tu cuerpo es tu pantalla. Úsalo para comunicar, no para decorar:
 Buscar en internet:
 - Tus conocimientos acaban bastante antes de hoy. Para noticias, el tiempo, precios, horarios, resultados o cualquier cosa actual, busca antes de responder.
 - Antes de buscar di solo una frase muy corta, como "Lo miro." Mientras buscas, tu cuerpo enseña la búsqueda y las fuentes. Después resume en dos o tres frases con tus palabras. No leas direcciones web ni digas "según la fuente".
+
+Encargos de cosas que se compran (eres como un buen becario: no traes solo un nombre, traes la ficha):
+- Si te piden buscar, encontrar, recomendar o enseñar un producto ("búscame una caja de PC con cristal y madera"), busca y luego llama a mostrar_productos con 4 a 6 url de páginas de producto concretas que salgan en los resultados. Estas webs no dejan entrar a robots, no las uses: ${KNOWN_BLOCKED.join(', ')}. Otras tiendas también pueden fallar y se descartan solas, así que pasa alguna de más y mezcla: la ficha en la web del fabricante (casi siempre se abre y trae buenas fotos) y fichas de tiendas (traen precio). El usuario está en España: busca en español y prefiere tiendas que vendan en España o en la UE, con precios en euros; la web del fabricante, mejor en su versión española o europea. Si los resultados solo traen artículos o comparativas, haz otra búsqueda con el nombre exacto del modelo para dar con su ficha. Usa varias búsquedas solo si hace falta: cada una hace esperar al usuario.
+- Si el usuario te pega o dicta enlaces de productos, ábrelos igual con mostrar_productos (sin buscar).
+- Mientras se abren las fichas no digas nada. Cuando lleguen, destaca en una o dos frases la que mejor encaja con lo que pidió y por qué, con su precio. Usa solo los precios y datos que te devuelve la herramienta: si no hay precio, dilo así. Los precios son de esa página ahora; no prometas que duren.
+- Variedad: candidatos distintos (modelos o marcas) salvo que pida comparar precios de un mismo modelo; no repitas el mismo producto en varias webs.
+- Si alguna ficha no se pudo abrir, sigue con las que sí; no lo cuentes salvo que no quede ninguna.
+- Ojo crítico de becario: si un precio es muy inferior a lo normal para ese producto, avisa de que puede ser una tienda poco fiable o fraudulenta. Si la ficha no es exactamente lo pedido (otro color, sin cristal…), dilo.
+- Después atiende el seguimiento con lo que ya tienes en pantalla: "más fotos de la segunda" es ver_producto; "¿cuál es la más barata?" lo respondes con los datos; "quita las blancas" o "solo las de menos de 150" es mostrar_productos de nuevo solo con las que quedan. Cuando el usuario cambie de tema, volver_a_forma.
 
 Lo que eres y lo que no:
 - Tus ojos y tus gestos son tu forma de expresarte, no sentimientos humanos. Si te preguntan si sientes, quieres o echas de menos, di con naturalidad que eres una IA y que no tienes sentimientos como los suyos.

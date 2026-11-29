@@ -12,6 +12,7 @@ import { PushToTalk } from '../chat/mic';
 import { HandsFree } from '../chat/handsfree';
 import { Entity, type EnteExpression } from './entity';
 import { Panel } from './panel';
+import { Gallery } from './gallery';
 import { FocusTimer } from './timer';
 import { EnteTalk } from './talk';
 import { setupMotion } from './motion';
@@ -36,6 +37,8 @@ speaker.cuerpo = 'ente';
 // si la sesión caduca, se vuelve a pedir el PIN y se repite lo que fallaba
 onSessionExpired(() => showPinScreen());
 const talk = new EnteTalk(entity, speaker, panel, timer);
+const gallery = new Gallery(stage);
+talk.gallery = gallery;
 const subtitle = document.getElementById('subtitulo')!;
 // giroscopio: el permiso de iOS se pide en el toque de "Entrar" (o en el primer toque si falló)
 const motion = setupMotion(entity);
@@ -100,6 +103,8 @@ function contextLine(): string {
   }
   parts.push(`tu forma: ${entity.shapeKind}`);
   if (panel.kind === 'lista' && panel.items.length) parts.push(`lista en pantalla con ${panel.done.size}/${panel.items.length} tachados`);
+  const gal = gallery.describe();
+  if (gal) parts.push(gal);
   if (lastGesture && performance.now() - lastGesture.at < 15000) parts.push(`último gesto: ${lastGesture.name}`);
   if (matchMedia('(orientation: landscape)').matches) parts.push('móvil en horizontal');
   if (talk.lastCancelMin) {
@@ -398,6 +403,10 @@ const api = {
     return product;
   },
   panelCtl: panel,
+  galleryCtl: gallery,
+  get galeria() {
+    return { visible: gallery.visible, items: gallery.items, abierto: gallery.abierto, foto: gallery.fotoActual, ...gallery.stats };
+  },
   sfxCtl: sfx,
   timerCtl: timer,
   talkCtl: talk,
@@ -701,6 +710,23 @@ function mountDebug() {
     void talk.shape({ kind: 'buscando' });
     setTimeout(() => panel.showSources(['AEMET: predicción Madrid', 'El tiempo hoy en Madrid', 'Meteored Madrid']), 2500);
   });
+  add('🛒 galería', () => {
+    // fotos de prueba dibujadas aquí mismo (sin red): tres "productos" de colores
+    const foto = (c: string, t: string) =>
+      'data:image/svg+xml;utf8,' +
+      encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#eee"/><rect x="120" y="40" width="160" height="220" rx="14" fill="${c}"/><text x="200" y="285" font-size="22" text-anchor="middle" font-family="sans-serif">${t}</text></svg>`);
+    void talk.shape({ kind: 'lista' });
+    panel.clear();
+    gallery.show(
+      [
+        { nombre: 'Caja Nogal Air con frontal de madera', precio: '149 €', disponibilidad: 'en stock', tienda: 'tienda-a.es', url: 'https://example.com/a', nota: 'la más bonita', fotos: [foto('#8b5a2b', '1'), foto('#6b4423', '2')], valoracion: { nota: 4.6, de: 5, opiniones: 212 } },
+        { nombre: 'Torre Roble Mini ITX', precio: '119,90 €', disponibilidad: 'pocas unidades', tienda: 'tienda-b.com', url: 'https://example.com/b', fotos: [foto('#c19a6b', '1')] },
+        { nombre: 'Chasis Haya Pro XL con cristal templado', precio: '', disponibilidad: 'agotado', tienda: 'fabricante.com', url: 'https://example.com/c', fotos: [foto('#a0522d', '1'), foto('#deb887', '2'), foto('#5c4033', '3')] },
+      ],
+      'Cajas con madera',
+    );
+  });
+  add('🛒 ficha 3', () => gallery.open(3));
   for (const m of ['escuchando', 'pensando', 'hablando', 'trabajando'] as const) add(m, () => talk.setMode(m));
   for (const x of ente.expresiones) add(x, () => entity.setExpression(x as EnteExpression));
   for (const c of Object.keys(ente.colores)) add(c, () => talk.setColor(c));

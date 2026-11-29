@@ -6,6 +6,7 @@ import { streamChat } from '../chat/sse';
 import { SentenceSplitter, Timeline } from '../chat/timeline';
 import type { Entity, EnteExpression, EnteMode } from './entity';
 import type { Panel } from './panel';
+import type { Gallery, Producto } from './gallery';
 import { loadSvg } from './shapes';
 import type { Sfx } from './sfx';
 import type { FocusTimer } from './timer';
@@ -56,6 +57,7 @@ export class EnteTalk {
   private estado = document.getElementById('estado')!;
   private notices: { msg: string; clave: string }[] = [];
   extras: TalkExtras | null = null;
+  gallery: Gallery | null = null;
   lastCancelMin = 0;
   /** latencias del último mensaje (ms): primer evento, primer texto, primera voz */
   latencias: { evento?: number; texto?: number; voz?: number }[] = [];
@@ -118,6 +120,8 @@ export class EnteTalk {
   /** Cambia de forma; lo que había en el panel solo sigue si la forma nueva es la lista. */
   async shape(spec: Parameters<Entity['transform']>[0]) {
     if (spec.kind !== 'lista' && spec.kind !== 'buscando' && this.panel.kind) this.panel.clear();
+    // la galería convive con el ente pequeño (forma "lista"); cualquier otra forma la recoge
+    if (spec.kind !== 'lista' && spec.kind !== 'buscando') this.gallery?.hide();
     const p = this.entity.transform(spec);
     this.extras?.sfx.whoosh();
     this.onShape(spec);
@@ -158,6 +162,20 @@ export class EnteTalk {
           const svg = String(input.svg);
           if (await loadSvg(svg)) await this.shape({ kind: 'dibujo', svg });
           else console.warn('No se pudo pintar el dibujo');
+        };
+      case 'mostrar_productos':
+        return async () => {
+          this.panel.clear();
+          this.gallery?.show(input.productos as Producto[], input.titulo ? String(input.titulo) : '');
+          this.extras?.sfx.whoosh();
+          await this.shape({ kind: 'lista' });
+        };
+      case 'ver_producto':
+        return async () => {
+          const n = Number(input.numero) || 0;
+          // si otra forma la había recogido, vuelve a aparecer (el ente se hace pequeño otra vez)
+          if (n && !this.gallery?.visible) await this.shape({ kind: 'lista' });
+          this.gallery?.open(n);
         };
       case 'bailar':
         // no bloquea la conversación: baila mientras sigue hablando
@@ -264,6 +282,19 @@ export class EnteTalk {
             run: () => {
               this.setMode('trabajando');
               this.panel.showSearch(ev.query);
+              if (this.entity.shapeKind !== 'buscando') void this.shape({ kind: 'buscando' });
+            },
+          });
+        } else if (ev.type === 'working') {
+          // el servidor abre las páginas de los productos: se ve a qué tiendas está entrando
+          say(splitter.flush());
+          this.timeline.push({
+            kind: 'action',
+            label: 'abriendo',
+            run: () => {
+              this.setMode('trabajando');
+              this.gallery?.hide();
+              this.panel.showWorking('abriendo fichas', ev.detalle ?? []);
               if (this.entity.shapeKind !== 'buscando') void this.shape({ kind: 'buscando' });
             },
           });
