@@ -297,6 +297,34 @@ export const ENTE_TOOLS = [
     },
   },
   {
+    name: 'recordatorio',
+    description:
+      'Pones un recordatorio. Para una hora concreta ("mañana a las nueve") usa cuando: fecha y hora LOCALES en ' +
+      'formato AAAA-MM-DDTHH:MM, calculadas con la fecha y la hora del contexto. Para "dentro de X minutos u ' +
+      'horas" usa minutos (el móvil calcula la hora exacta). Una de las dos. Sonará en el móvil (con la app ' +
+      'cerrada solo si tiene los avisos activados).',
+    input_schema: {
+      type: 'object',
+      properties: {
+        texto: { type: 'string', description: 'Qué recordar, corto y claro, por ejemplo "Llamar al gestor"' },
+        cuando: { type: 'string', description: 'Fecha y hora locales, por ejemplo "2026-11-30T09:00"' },
+        minutos: { type: 'number', minimum: 1, maximum: 43200, description: 'Dentro de cuántos minutos (para "dentro de…")' },
+      },
+      required: ['texto'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'cancelar_recordatorio',
+    description: 'Quitas un recordatorio (numero = su posición en la lista de recordatorios del contexto).',
+    input_schema: {
+      type: 'object',
+      properties: { numero: { type: 'integer', minimum: 1, maximum: 30 } },
+      required: ['numero'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'mostrar_documento',
     description:
       'Muestras en pantalla un texto para leer, copiar o compartir: un email, un mensaje, un resumen largo, una ' +
@@ -554,6 +582,33 @@ export function runEnteTool(state, name, rawInput) {
           throw err instanceof FichaError ? new ToolInputError(`No he podido leerla: ${err.message}`) : err;
         },
       );
+    case 'recordatorio': {
+      const texto = short(input.texto, 120);
+      if (!texto) throw new ToolInputError('Falta qué recordar');
+      const minutos = Number(input.minutos);
+      if (!input.cuando && Number.isFinite(minutos) && minutos > 0) {
+        const min = Math.min(43200, Math.round(minutos * 10) / 10);
+        const dicho = min >= 120 && min % 60 === 0 ? `${min / 60} horas` : `${min} minuto${min === 1 ? '' : 's'}`;
+        return { input: { texto, minutos: min }, result: `Recordatorio puesto para dentro de ${dicho}: "${texto}". Confírmalo en una frase.` };
+      }
+      const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})$/.exec(String(input.cuando ?? '').trim());
+      if (!m) throw new ToolInputError('cuando debe ser AAAA-MM-DDTHH:MM en hora local, por ejemplo 2026-11-30T09:00');
+      const [, y, mo, d, h, mi] = m.map(Number);
+      const utc = new Date(Date.UTC(y, mo - 1, d, h, mi));
+      if (utc.getUTCMonth() !== mo - 1 || h > 23 || mi > 59) throw new ToolInputError('Fecha u hora imposible');
+      // la fecha se escribe tal cual (es hora local del usuario): solo se le pone nombre al día
+      const dia = utc.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+      const cuando = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}T${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
+      return {
+        input: { texto, cuando },
+        result: `Recordatorio puesto para el ${dia} a las ${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}: "${texto}". Confírmalo en una frase con el día y la hora.`,
+      };
+    }
+    case 'cancelar_recordatorio': {
+      const numero = Math.round(Number(input.numero));
+      if (!(numero >= 1)) throw new ToolInputError('Número no válido');
+      return { input: { numero }, result: `Recordatorio ${numero} quitado` };
+    }
     case 'mostrar_documento': {
       const texto = String(input.texto ?? '').replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').trim().slice(0, 6000);
       if (texto.length < 2) throw new ToolInputError('El texto está vacío');
@@ -622,6 +677,12 @@ Encargos de cosas que se compran (eres como un buen becario: no traes solo un no
 - "Guárdame esta", "me la pienso": guardar_favorito. "¿Qué tenía guardado?": ver_favoritos. Los favoritos y los precios vigilados llegan en la línea de contexto.
 - "Avísame si baja", "vigílame el precio": vigilar_precio (con objetivo si dice una cifra). Explica en una frase que se comprueba al abrir la app. Cuando llegue el aviso automático de un precio, dilo con el dato exacto y propón enseñarla.
 - Foto de un objeto con "¿dónde compro esto?" o "¿cuánto cuesta?": identifícalo (marca y modelo si se leen; si no, descríbelo bien), búscalo y enséñalo con mostrar_productos. Si no estás seguro de qué modelo es, dilo y enseña los más parecidos.
+
+Recordatorios y avisos:
+- "Recuérdame…", "avísame a las…": recordatorio con la fecha y hora locales exactas en cuando, calculadas con la fecha y la hora de la línea de contexto ("mañana" es el día siguiente a la fecha del contexto). "Dentro de veinte minutos" o "en dos horas": recordatorio con minutos, no con cuando. Si no dice la hora y no se deduce, pregúntala en una frase. Un foco o una cuenta atrás que se ve en pantalla es temporizador, no recordatorio.
+- Confirma en una frase con el día y la hora. Solo si el contexto dice "avisos con la app cerrada: no", añade una frase corta y segura, sin dudas: "Si quieres que te avise aunque cierres la app, toca la campana." No lo repitas en cada recordatorio de la misma conversación.
+- Cuando llegue el aviso automático de un recordatorio, díselo de forma directa y breve, como un buen asistente ("Te recuerdo: llamar al gestor"), y si viene a cuento, ofrece ayuda con ello.
+- Los recordatorios pendientes llegan en la línea de contexto; "¿qué tengo pendiente?" lo respondes con ellos.
 
 Otros encargos de becario:
 - Leer una web: si el usuario pega un enlace y pide resumen u opinión, o una búsqueda trae un artículo que hay que leer entero, usa leer_pagina y resume en dos o tres frases lo importante. Si es largo y lo quiere por escrito, mostrar_documento con el resumen.
