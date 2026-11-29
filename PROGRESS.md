@@ -1,7 +1,19 @@
 # Progreso
 
+## Cómo retomar (estado al 29-nov-2026)
+- Rama `hito-13-producto`, subida a GitHub y limpia. **Aún sin merge a `main` ni tag `v0.13`**:
+  la suite completa (`npm test`) se cortó por falta de memoria del PC (15 pasaban, 0 fallos) y
+  las 10 pruebas de `tests/hito13.spec.ts` pasan. Falta: `npm test` entero → merge a `main`,
+  tag `v0.13`, push.
+- Para el móvil: `npm run movil` en una terminal normal (la URL de cloudflared cambia en cada
+  arranque; abrir `/ente`). El puerto 3000 lo usa otra app del PC; `movil` usa el 3001.
+- Hablado con el usuario (sin decidir): app iOS sin App Store. Recomendado: seguir con la PWA;
+  después Capacitor + piezas nativas (audio, Vision, Live Activity del foco, push) con
+  TestFlight (cuenta de 99 $/año y Mac); nativa completa solo si el producto se valida. Pendiente
+  de saber si el usuario tiene Mac.
+
 ## Hito actual
-**Hito 13 completado** (v0.13): el ente como producto. Control de coste (presupuesto diario y
+**Hito 13 completado, pendiente de cerrar** (v0.13): el ente como producto. Control de coste (presupuesto diario y
 límite por minuto, panel del dueño), PIN robusto (IP real, bloqueo global, barrido de sesiones,
 salir), cabeceras de seguridad, salud y apagado limpio; bienvenida con ideas, ⚙ ajustes, aviso sin
 conexión, PWA propia con service worker y `/privacidad`; arreglos de uso real de la auditoría de
