@@ -18,22 +18,27 @@ export function showPinScreen(): Promise<void> {
     } catch {
       /* sin conexión: pedimos PIN */
     }
+    input.hidden = hasSession;
+    help.textContent = 'Escribe el PIN para entrar';
+    btn.textContent = 'Entrar';
     if (hasSession) {
-      input.hidden = true;
       help.textContent = 'Toca para empezar';
       btn.textContent = 'Empezar';
     }
     screen.hidden = false;
     if (!hasSession) input.focus();
 
-    form.addEventListener('submit', async (e) => {
+    // se puede volver a mostrar (sesión caducada): cada vez con su propio oyente, que se quita al entrar
+    const done = () => {
+      form.removeEventListener('submit', onSubmit);
+      screen.hidden = true;
+      resolve();
+    };
+    const onSubmit = async (e: SubmitEvent) => {
       e.preventDefault();
       unlockAudio(); // dentro del gesto del usuario
       error.textContent = '';
-      if (hasSession) {
-        screen.hidden = true;
-        return resolve();
-      }
+      if (hasSession) return done();
       btn.disabled = true;
       try {
         const r = await fetch('/api/login', {
@@ -43,9 +48,8 @@ export function showPinScreen(): Promise<void> {
           body: JSON.stringify({ pin: input.value }),
         });
         if (r.ok) {
-          screen.hidden = true;
           input.value = '';
-          resolve();
+          done();
         } else {
           const data = await r.json().catch(() => ({}));
           error.textContent = data.error || 'PIN incorrecto';
@@ -56,6 +60,7 @@ export function showPinScreen(): Promise<void> {
       } finally {
         btn.disabled = false;
       }
-    });
+    };
+    form.addEventListener('submit', onSubmit);
   });
 }

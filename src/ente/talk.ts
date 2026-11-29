@@ -203,6 +203,9 @@ export class EnteTalk {
   }
 
   async send(mensaje: string, opts: { hidden?: boolean; imagen?: string } = {}): Promise<EnteReply> {
+    // lo que dice el usuario manda: si el ente estaba respondiendo (p. ej. a un aviso automático),
+    // se corta y se atiende su frase, en vez de tirarla
+    if (this.busy && !opts.hidden) this.interrupt();
     if (this.busy && this.interrupted && this.current) await this.current.catch(() => undefined);
     const p = this.doSend(mensaje, opts.hidden ?? false, opts.imagen);
     this.current = p;

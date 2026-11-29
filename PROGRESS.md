@@ -1,7 +1,29 @@
 # Progreso
 
+## Cómo retomar (estado al 29-nov-2026)
+- Hito 13 cerrado (`v0.13`). El "corte por memoria" era en realidad el servidor cayéndose: al
+  interrumpir a Mark, el audio de `/api/tts` abortado lanzaba un error sin capturar
+  (arreglado con `pipeline` en `server/voice.js`). Suite completa: 52 pasan, 1 opcional saltado.
+- Siguiente: hito 14 "becario" (rama `hito-14-becario`): fichas de producto con foto y precio
+  reales, proxy de imágenes, galería en el ente, seguimiento ("la segunda", "la más barata") y
+  `docs/becario/encargos.md` con encargos simulados que se convierten en tests.
+- Para el móvil: `npm run movil` en una terminal normal (la URL de cloudflared cambia en cada
+  arranque; abrir `/ente`). El puerto 3000 lo usa otra app del PC; `movil` usa el 3001.
+- Hablado con el usuario (sin decidir): app iOS sin App Store. Recomendado: seguir con la PWA;
+  después Capacitor + piezas nativas (audio, Vision, Live Activity del foco, push) con
+  TestFlight (cuenta de 99 $/año y Mac); nativa completa solo si el producto se valida. Pendiente
+  de saber si el usuario tiene Mac.
+
 ## Hito actual
-**Hito 12 completado** (v0.12): el ente ve fotos, dibuja con SVG, entiende gestos de la mano,
+**Hito 13 completado, pendiente de cerrar** (v0.13): el ente como producto. Control de coste (presupuesto diario y
+límite por minuto, panel del dueño), PIN robusto (IP real, bloqueo global, barrido de sesiones,
+salir), cabeceras de seguridad, salud y apagado limpio; bienvenida con ideas, ⚙ ajustes, aviso sin
+conexión, PWA propia con service worker y `/privacidad`; arreglos de uso real de la auditoría de
+Fable 5.2 (`docs/investigacion/10-auditoria-producto.md`): sesión caducada recuperable, foco y
+lista que sobreviven a recargas, interrupciones recordadas, historial que no se bloquea, foto
+automática con toque, modo conversación que se apaga solo, voz propia del ente.
+
+**Hito 12** (v0.12): el ente ve fotos, dibuja con SVG, entiende gestos de la mano,
 se deja tocar (saltar, acariciar, pellizcar, quitar objetos, tachar la lista), suena, baila,
 tiene vida propia, juega (piedra-papel-tijera, adivinar el emoji) y recibe contexto de la app.
 Además, las 11 mejoras del análisis de Fable 5.2 (`docs/investigacion/09-analisis-fable.md`):
@@ -32,11 +54,12 @@ formas desde emoji y texto, lista, reloj de foco, búsqueda visible), con el mis
   monitor (`src/scene/scenes.ts`), modo conversación (`src/chat/handsfree.ts`) e interrupción.
 - Hito 9: el ente (`ente.html`, `src/ente/`, `server/ente.js`). Panel de pruebas en `/ente/debug`.
 
-Siguientes pasos propuestos (análisis de Fable, `docs/analisis-ente-fable.md`): migrar la voz
-antes del 6-ene-2027 y medir latencia; probar el ente en el iPhone (fluidez y batería); memoria
-persistente de tareas y perfiles; modo compacto.
+Siguientes pasos para vender (`docs/investigacion/10-auditoria-producto.md`): migrar la voz
+antes del 6-ene-2027; cuentas + Stripe + SQLite (presupuesto por cliente); sesiones
+persistentes; Web Push al terminar el foco; textos legales completos; despliegue fijo. Después:
+memoria y perfiles.
 
-Tests: `npm test` (43 tests: 42 pasan con llamadas reales a Claude y OpenAI y 1 opcional del
+Tests: `npm test` (53 tests: 52 pasan con llamadas reales a Claude y OpenAI y 1 opcional del
 túnel, que se salta salvo que se le pase `MARK_URL`/`MARK_PIN`).
 
 ## Falta (no lo puedo verificar yo)

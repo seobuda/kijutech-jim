@@ -300,3 +300,41 @@ migración de la voz queda para después).
 - No aplicado del análisis: rellenos de voz (esperar a medir: las latencias medidas en pruebas
   son 1,0–2,0 s hasta el primer evento), VAD Silero, clip de vídeo, huevos de pascua: ver
   `docs/investigacion/09-analisis-fable.md`, sección "Después".
+
+## Hito 13: producto vendible
+
+Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacion/10-auditoria-producto.md`.
+
+- **Coste en memoria y estimado**, no facturado: precios por `.env` (Haiku 5.5: 0,10/0,50 $ por
+  millón; caché ×1,25 al escribir y ×0,1 al leer). Es una red de seguridad contra abusos y sustos,
+  no contabilidad. Sin base de datos todavía: se reinicia con el servidor.
+- **Presupuesto por sesión (1 $/día) y global (20 $/día)**. Con un PIN compartido el de sesión se
+  salta volviendo a entrar; el global es el que de verdad protege hasta que haya cuentas.
+- **`trust proxy = loopback`** (antes `true`): con `true` la IP salía de `X-Forwarded-For`, que
+  inventa el cliente, y el bloqueo del PIN no servía. Cloudflare añade la IP real al final.
+- **Bloqueo global del PIN** (30 fallos en 10 min): un PIN de 4 cifras no aguanta un ataque
+  repartido entre IP. Es preferible un rato sin acceso para todos a que se adivine.
+- **CSP sin `unsafe-inline` en scripts**; `wasm-unsafe-eval` por MediaPipe y `unsafe-inline` en
+  estilos (los estilos se ponen desde JS). Sin recursos de terceros.
+- **Cuerpos**: 16 kB por defecto; 4 MB solo en `/api/chat`, ya tras el PIN.
+- **Interrupción**: se guarda lo dicho y hecho y una nota, sin restaurar la escena (el cliente ya
+  ejecutó esas acciones). Si el turno anterior aún se está cerrando, el siguiente espera hasta 2 s
+  antes de responder 409.
+- **Historial 400**: un solo reintento desde cero, y solo si no salió nada hacia el cliente.
+- **Fecha del prompt**: se renueva al cambiar de día en lugar de quitarla (una escritura de caché
+  al día es despreciable y el prompt sigue diciendo qué día es).
+- **Foto automática (cámara frontal) con toque obligatorio**; la del botón 📷 sigue saliendo sola
+  a los 1,2 s, porque ya la disparaste tú.
+- **Modo conversación**: se apaga al ocultar la app, tras 3 min sin frases válidas (el tiempo en
+  que habla el ente no cuenta) o tras 8 descartes seguidos.
+- **Persistencia en `localStorage`** del foco y la lista. Si el foco acabó hace más de 12 h, no
+  se avisa.
+- **Bienvenida** solo la primera vez (las pruebas automáticas no la ven salvo con `?bienvenida`).
+- **Service worker limitado a `/ente`**: red primero para las páginas; caché primero para
+  `/assets`, `/models` y `/mediapipe`; `/api` nunca. No se registra en desarrollo ni en pruebas.
+- **Hojas (bienvenida y ajustes) en `body` con z-index 9**, por debajo de la pantalla del PIN (10),
+  por si la sesión caduca con una abierta.
+- **Privacidad**: plantilla en lenguaje claro; edad mínima de 14 años (España). Los datos del
+  responsable quedan marcados para completar: no los invento.
+- **No hecho**: cuentas y pagos (hace falta decidir proveedor y datos fiscales), migración del
+  TTS (antes del 6-ene-2027), Web Push y sesiones persistentes.

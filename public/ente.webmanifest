@@ -1,0 +1,18 @@
+{
+  "name": "Ente",
+  "short_name": "Ente",
+  "description": "Un compañero hecho de código: habla, se transforma y te ayuda a concentrarte",
+  "lang": "es",
+  "id": "/ente",
+  "start_url": "/ente",
+  "scope": "/ente",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "/ente-icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/ente-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/ente-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

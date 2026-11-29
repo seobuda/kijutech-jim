@@ -23,6 +23,16 @@ function decode(el: HTMLElement, text: string, delayMs = 0, durMs = 520) {
   requestAnimationFrame(step);
 }
 
+const KEY = 'ente-lista';
+function save(v: unknown) {
+  try {
+    if (v) localStorage.setItem(KEY, JSON.stringify(v));
+    else localStorage.removeItem(KEY);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
 export type PanelKind = '' | 'lista' | 'busqueda' | 'fuentes';
 
 export class Panel {
@@ -32,9 +42,34 @@ export class Panel {
   done = new Set<number>();
   /** Al tachar o destachar un punto con el dedo (y si ya están todos). */
   onToggle: (i: number, done: boolean, all: boolean) => void = () => {};
+  private titulo: string | undefined;
   constructor(private el: HTMLElement) {}
 
+  /** La lista que había antes de recargar (con sus tachados), si la hay. */
+  restore(): boolean {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { items: string[]; titulo?: string; done: number[] } | null;
+      if (!v?.items?.length) return false;
+      this.showList(v.items, v.titulo);
+      for (const i of v.done ?? []) {
+        if (i < 0 || i >= v.items.length) continue;
+        this.done.add(i);
+        this.el.querySelectorAll('li')[i]?.classList.add('hecho');
+      }
+      this.persist();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private persist() {
+    save(this.kind === 'lista' ? { items: this.items, titulo: this.titulo, done: [...this.done] } : null);
+  }
+
   clear() {
+    if (this.kind === 'lista') save(null);
+    this.titulo = undefined;
     this.el.replaceChildren();
     this.el.className = '';
     this.kind = '';
@@ -50,6 +85,7 @@ export class Panel {
     if (on) this.done.add(i);
     else this.done.delete(i);
     li?.classList.toggle('hecho', on);
+    this.persist();
     this.onToggle(i, on, this.done.size === this.items.length);
   }
 
@@ -57,6 +93,8 @@ export class Panel {
     this.clear();
     this.kind = 'lista';
     this.items = items;
+    this.titulo = titulo;
+    this.persist();
     if (titulo) {
       const h = document.createElement('h2');
       this.el.append(h);

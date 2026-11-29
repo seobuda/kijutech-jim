@@ -1,6 +1,8 @@
 // Voz con la API de OpenAI: /api/tts (texto → audio) y /api/stt (audio → texto).
 import OpenAI, { toFile } from 'openai';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { recordTts, recordStt } from './usage.js';
 
 export const VOICE_CONFIG = {
   ttsModel: process.env.OPENAI_TTS_MODEL || 'gpt-4o-mini-tts',
@@ -15,8 +17,14 @@ const TTS_INSTRUCTIONS =
   'Habla en español de España, con tono alegre, cálido y expresivo, ritmo ágil y natural, ' +
   'como en una serie infantil. Pronuncia con claridad.';
 
+// el ente: un compañero adulto, sereno y cercano (nada infantil)
+const TTS_INSTRUCTIONS_ENTE =
+  'Eres un compañero digital sereno y cercano. Habla en español de España, con voz adulta, cálida y tranquila, ' +
+  'ritmo natural y ágil, sin exagerar la entonación ni sonar infantil. Pronuncia con claridad.';
+const ENTE_VOICE = process.env.OPENAI_TTS_VOICE_ENTE || '';
+
 const MAX_TTS_CHARS = 600;
-const MAX_STT_BYTES = 25 * 1024 * 1024;
+const MAX_STT_BYTES = 6 * 1024 * 1024; // 30 s de audio como mucho (el cliente corta ahí)
 
 let client = null;
 function getClient() {
@@ -38,19 +46,34 @@ export async function ttsHandler(req, res) {
   if (!texto) return res.status(400).json({ error: 'Texto vacío' });
   if (texto.length > MAX_TTS_CHARS) return res.status(400).json({ error: 'Texto demasiado largo' });
   if (!process.env.OPENAI_API_KEY) return res.status(500).json({ error: 'Falta OPENAI_API_KEY en el servidor' });
+  const ente = req.body?.cuerpo === 'ente';
+  // si el navegador cancela (interrupción), se corta también la petición a OpenAI
+  const abort = new AbortController();
+  res.on('close', () => {
+    if (!res.writableFinished) abort.abort();
+  });
   try {
-    const audio = await getClient().audio.speech.create({
-      model: VOICE_CONFIG.ttsModel,
-      voice: VOICE_CONFIG.ttsVoice,
-      input: texto,
-      instructions: VOICE_CONFIG.ttsModel.startsWith('tts-1') ? undefined : TTS_INSTRUCTIONS,
-      response_format: VOICE_CONFIG.ttsFormat,
-    });
+    const audio = await getClient().audio.speech.create(
+      {
+        model: VOICE_CONFIG.ttsModel,
+        voice: (ente && ENTE_VOICE) || VOICE_CONFIG.ttsVoice,
+        input: texto,
+        instructions: VOICE_CONFIG.ttsModel.startsWith('tts-1') ? undefined : ente ? TTS_INSTRUCTIONS_ENTE : TTS_INSTRUCTIONS,
+        response_format: VOICE_CONFIG.ttsFormat,
+      },
+      { signal: abort.signal },
+    );
+    if (req.markSession) recordTts(req.markSession, texto.length);
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Cache-Control', 'no-store');
-    // el audio llega por partes (chunked): lo reenviamos según llega
-    Readable.fromWeb(audio.body).pipe(res);
+    // el audio llega por partes (chunked): lo reenviamos según llega. pipeline (no .pipe) para que
+    // un corte a mitad (el usuario interrumpe y el navegador cierra) no deje un 'error' sin capturar
+    // que tumbaría el servidor
+    await pipeline(Readable.fromWeb(audio.body), res).catch(() => {
+      if (!res.writableEnded) res.destroy();
+    });
   } catch (err) {
+    if (abort.signal.aborted) return res.end();
     openaiError(res, err, 'tts');
   }
 }
@@ -81,6 +104,9 @@ export async function sttHandler(req, res) {
     if (VOICE_CONFIG.sttModel === 'gpt-transcribe') params.languages = ['es'];
     else params.language = 'es';
     const result = await getClient().audio.transcriptions.create(params);
+    // segundos de audio: los da la API si puede; si no, una estimación por tamaño (~16 kB/s)
+    const secs = result.usage?.type === 'duration' ? Number(result.usage.seconds) || 0 : Math.max(1, body.length / 16000);
+    if (req.markSession) recordStt(req.markSession, secs);
     res.json({ texto: String(result.text ?? '').trim() });
   } catch (err) {
     openaiError(res, err, 'stt');

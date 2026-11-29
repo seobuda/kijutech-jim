@@ -9,7 +9,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    // dos páginas: Mark (/) y el ente (/ente)
-    rolldownOptions: { input: { main: resolve(__dirname, 'index.html'), ente: resolve(__dirname, 'ente.html') } },
+    // páginas: Mark (/), el ente (/ente) y la privacidad (/privacidad)
+    rolldownOptions: { input: { main: resolve(__dirname, 'index.html'), ente: resolve(__dirname, 'ente.html'), privacidad: resolve(__dirname, 'privacidad.html') } },
   },
 });

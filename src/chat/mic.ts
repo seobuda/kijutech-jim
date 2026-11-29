@@ -4,6 +4,7 @@
 // iOS Safari graba en audio/mp4; Chrome/Android en audio/webm.
 
 import { setAudioSession } from '../audio';
+import { apiFetch } from './session';
 
 const TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
 const TAP_MS = 350;
@@ -14,10 +15,9 @@ const RELEASE_IDLE_MS = 60_000;
 /** Envía el audio a /api/stt y devuelve el texto transcrito. */
 export async function transcribe(blob: Blob): Promise<string> {
   const type = (blob.type || 'audio/webm').split(';')[0];
-  const r = await fetch('/api/stt', {
+  const r = await apiFetch('/api/stt', {
     method: 'POST',
     headers: { 'Content-Type': type },
-    credentials: 'same-origin',
     body: blob,
   });
   const data = await r.json().catch(() => ({}));

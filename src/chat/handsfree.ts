@@ -18,6 +18,8 @@ export interface HandsFreeOptions {
   onError: (message: string) => void;
   /** ¿Suena música ahora? (el ente baila): entonces no se envía nada a transcribir */
   isMusic?: () => boolean;
+  /** Se ha apagado solo (app en segundo plano o mucho rato sin frases): motivo para avisar. */
+  onAutoOff?: (motivo: 'oculta' | 'inactivo') => void;
 }
 
 // Transcripciones típicas de ruido o silencio (Whisper y similares "alucinan" estas frases)
@@ -30,6 +32,9 @@ const MIN_SPEECH_MS = 450; // un aplauso (~150 ms) no es una frase
 const NO_PAUSE_MS = 6000; // el habla tiene pausas; 6 s sin ninguna es música o ruido
 const MAX_UTTERANCE_MS = 30_000;
 const MAX_WINDOW_SILENT_MS = 15_000; // reinicia la grabación si nadie habla en un rato
+// se apaga solo si en este tiempo no ha llegado ninguna frase válida (una tele, una reunión…)
+export const IDLE_OFF_MS = 3 * 60_000;
+const MAX_DISCARDS_IN_ROW = 8;
 
 export class HandsFree {
   state: HandsFreeState = 'apagado';
@@ -49,6 +54,12 @@ export class HandsFree {
   private finishing = false;
   private lastQuiet = 0;
   private lastRecover = -Infinity;
+  /** última frase aceptada (o activación) y descartes seguidos: para el apagado automático */
+  private lastUseful = 0;
+  private discardsInRow = 0;
+  private onHidden = () => {
+    if (document.hidden && this.enabled) this.autoOff('oculta');
+  };
   /** Contexto propio solo para medir el volumen del micrófono (separado de la voz de Mark). */
   private micCtx: AudioContext | null = null;
 
@@ -74,10 +85,34 @@ export class HandsFree {
       return false;
     }
     this.timer = window.setInterval(() => this.tick(), FRAME_MS);
+    this.lastUseful = performance.now();
+    this.discardsInRow = 0;
+    // con la app en segundo plano no se escucha: ni coste, ni voces ajenas, ni batería
+    document.addEventListener('visibilitychange', this.onHidden);
     return true;
   }
 
+  private autoOff(motivo: 'oculta' | 'inactivo') {
+    diag('manos-libres-auto', { motivo });
+    this.disable();
+    this.o.onAutoOff?.(motivo);
+  }
+
+  /** Comprueba si toca apagarse por falta de uso (se llama en cada tick). */
+  private checkIdle(now: number) {
+    if (!this.o.canListen()) {
+      this.lastUseful = Math.max(this.lastUseful, now - IDLE_OFF_MS / 2); // mientras habla el ente no cuenta
+      return false;
+    }
+    if (now - this.lastUseful > IDLE_OFF_MS || this.discardsInRow >= MAX_DISCARDS_IN_ROW) {
+      this.autoOff('inactivo');
+      return true;
+    }
+    return false;
+  }
+
   disable() {
+    document.removeEventListener('visibilitychange', this.onHidden);
     clearInterval(this.timer);
     this.stopRecorder(true);
     this.closeMic();
@@ -180,6 +215,7 @@ export class HandsFree {
   private async tick() {
     if (this.finishing) return;
     const now = performance.now();
+    if (this.checkIdle(now)) return;
 
     // Mark está pensando o hablando: micrófono suelto
     if (!this.o.canListen()) {
@@ -248,6 +284,7 @@ export class HandsFree {
     const blob = await this.stopRecorder(false);
     if (!blob || speechMs < MIN_SPEECH_MS || blob.size < 1200) {
       this.stats.discarded++;
+      this.discardsInRow++;
       this.finishing = false;
       this.setState('escuchando');
       this.startRecorder();
@@ -260,9 +297,12 @@ export class HandsFree {
       this.finishing = false;
       if (text && /[a-záéíóúñü0-9]/i.test(text) && !HALLUCINATIONS.test(text)) {
         this.stats.utterances++;
+        this.lastUseful = performance.now();
+        this.discardsInRow = 0;
         this.o.onText(text);
       } else {
         this.stats.discarded++;
+        this.discardsInRow++;
       }
     } catch (err) {
       this.finishing = false;

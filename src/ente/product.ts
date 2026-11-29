@@ -1,0 +1,215 @@
+// Lo que hace falta para que alguien nuevo lo use sin explicaciones: bienvenida con ideas tocables,
+// ajustes (voz, sonidos, uso de hoy, borrar conversación, privacidad, salir) y aviso sin conexión.
+import { apiFetch } from '../chat/session';
+
+const WELCOME_KEY = 'ente-bienvenida';
+
+/** Ideas que enseñan lo que sabe hacer (una por función). */
+export const IDEAS: { texto: string; icono: string }[] = [
+  { icono: '🐉', texto: 'Transfórmate en un dragón' },
+  { icono: '⏱', texto: 'Ayúdame a concentrarme 25 minutos' },
+  { icono: '📝', texto: 'Hazme una lista para organizar mi día' },
+  { icono: '✏️', texto: 'Dibuja una casa' },
+  { icono: '✊', texto: 'Juguemos a piedra, papel o tijera' },
+  { icono: '🔎', texto: '¿Qué noticias hay hoy?' },
+];
+
+function readFlag(key: string) {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+function writeFlag(key: string, on: boolean) {
+  try {
+    if (on) localStorage.setItem(key, '1');
+    else localStorage.removeItem(key);
+  } catch {
+    /* sin almacenamiento */
+  }
+}
+
+export interface ProductDeps {
+  /** Envía una frase como si la hubiera dicho el usuario. */
+  send: (texto: string) => void;
+  /** Voz y sonidos (lo que ya controla el botón 🔊 y los efectos). */
+  voz: { get: () => boolean; set: (on: boolean) => void };
+  sonidos: { get: () => boolean; set: (on: boolean) => void };
+  /** Borra la conversación y lo que hay en pantalla. */
+  borrar: () => Promise<void>;
+  say: (texto: string) => void;
+}
+
+export class Product {
+  readonly stats = { bienvenidas: 0, ideas: 0, ajustes: 0 };
+  private sheet: HTMLElement;
+  private welcome: HTMLElement;
+  private offline: HTMLElement;
+
+  constructor(
+    private root: HTMLElement,
+    private d: ProductDeps,
+  ) {
+    this.welcome = this.make('div', 'ente-bienvenida');
+    this.welcome.hidden = true;
+    this.welcome.setAttribute('role', 'dialog');
+    this.welcome.setAttribute('aria-label', 'Bienvenida');
+    this.sheet = this.make('div', 'ente-ajustes');
+    this.sheet.hidden = true;
+    this.sheet.setAttribute('role', 'dialog');
+    this.sheet.setAttribute('aria-label', 'Ajustes');
+    this.offline = this.make('div', 'ente-offline');
+    this.offline.hidden = navigator.onLine !== false;
+    this.offline.setAttribute('role', 'status');
+    this.offline.textContent = 'sin conexión · lo que digas no me llegará';
+    // las hojas, sobre toda la app (y por debajo de la pantalla del PIN); el aviso, dentro del escenario
+    document.body.append(this.welcome, this.sheet);
+    root.append(this.offline);
+    window.addEventListener('online', () => (this.offline.hidden = true));
+    window.addEventListener('offline', () => (this.offline.hidden = false));
+
+    const btn = this.make('button', 'ente-ajustes-btn') as HTMLButtonElement;
+    btn.id = 'ajustes';
+    btn.type = 'button';
+    btn.textContent = '⚙';
+    btn.setAttribute('aria-label', 'Ajustes');
+    btn.addEventListener('click', () => this.openSettings());
+    root.append(btn);
+  }
+
+  private make(tag: string, cls: string) {
+    const el = document.createElement(tag);
+    el.className = cls;
+    return el;
+  }
+
+  get firstTime() {
+    return !readFlag(WELCOME_KEY);
+  }
+
+  /** Tarjeta de bienvenida: qué es, qué no es y por dónde empezar. */
+  showWelcome(force = false) {
+    if (!force && !this.firstTime) return false;
+    this.stats.bienvenidas++;
+    this.welcome.replaceChildren();
+    const h = this.make('h2', '');
+    h.textContent = force ? 'Ideas' : 'Hola. Soy un ente.';
+    const p = this.make('p', '');
+    p.textContent = force
+      ? 'Toca una o dímelo con tus palabras.'
+      : 'Hablas conmigo por voz o escribiendo. Me transformo, te ayudo a concentrarte y a organizarte, busco cosas y juego. Soy una inteligencia artificial: puedo equivocarme.';
+    const ul = this.make('div', 'ideas');
+    for (const idea of IDEAS) {
+      const b = this.make('button', 'idea') as HTMLButtonElement;
+      b.type = 'button';
+      b.textContent = `${idea.icono}  ${idea.texto}`;
+      b.addEventListener('click', () => {
+        this.stats.ideas++;
+        this.closeWelcome();
+        this.d.send(idea.texto);
+      });
+      ul.append(b);
+    }
+    const tip = this.make('p', 'consejo');
+    tip.textContent = 'Mantén pulsado el micro para hablar, o toca «Conversación» para hablar sin tocar nada.';
+    const close = this.make('button', 'cerrar') as HTMLButtonElement;
+    close.type = 'button';
+    close.textContent = 'Empezar';
+    close.addEventListener('click', () => this.closeWelcome());
+    this.welcome.append(h, p, ul, tip, close);
+    this.welcome.hidden = false;
+    return true;
+  }
+
+  closeWelcome() {
+    this.welcome.hidden = true;
+    writeFlag(WELCOME_KEY, true);
+  }
+
+  async openSettings() {
+    this.stats.ajustes++;
+    const s = this.sheet;
+    s.replaceChildren();
+    const h = this.make('h2', '');
+    h.textContent = 'ajustes';
+
+    const toggle = (label: string, get: () => boolean, set: (on: boolean) => void) => {
+      const row = this.make('label', 'fila');
+      const span = this.make('span', '');
+      span.textContent = label;
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.setAttribute('role', 'switch');
+      input.checked = get();
+      input.addEventListener('change', () => set(input.checked));
+      row.append(span, input);
+      return row;
+    };
+
+    const uso = this.make('div', 'uso');
+    uso.textContent = 'uso de hoy: …';
+    void this.loadUsage(uso);
+
+    const action = (label: string, fn: () => void, cls = '') => {
+      const b = this.make('button', `accion ${cls}`) as HTMLButtonElement;
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', fn);
+      return b;
+    };
+
+    const priv = document.createElement('a');
+    priv.className = 'accion';
+    priv.href = '/privacidad';
+    priv.target = '_blank';
+    priv.rel = 'noopener';
+    priv.textContent = 'Privacidad y datos';
+
+    s.append(
+      h,
+      toggle('Voz', this.d.voz.get, this.d.voz.set),
+      toggle('Sonidos', this.d.sonidos.get, this.d.sonidos.set),
+      uso,
+      action('Ideas para empezar', () => {
+        this.closeSettings();
+        this.showWelcome(true);
+      }),
+      action('Borrar la conversación', async () => {
+        await this.d.borrar();
+        this.closeSettings();
+        this.d.say('He olvidado esta conversación. Empezamos de cero.');
+      }),
+      priv,
+      action('Cerrar sesión', async () => {
+        await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
+        location.reload();
+      }, 'tenue'),
+      action('Cerrar', () => this.closeSettings(), 'cerrar'),
+    );
+    s.hidden = false;
+  }
+
+  closeSettings() {
+    this.sheet.hidden = true;
+  }
+
+  private async loadUsage(el: HTMLElement) {
+    try {
+      const r = await apiFetch('/api/uso');
+      if (!r.ok) throw new Error();
+      const u = (await r.json()) as { restante: number; mensajes: number; limite: number };
+      const pct = Math.round((1 - u.restante) * 100);
+      el.replaceChildren();
+      const t = this.make('div', '');
+      t.textContent = u.limite > 0 ? `uso de hoy: ${pct}% · ${u.mensajes} mensajes` : `uso de hoy: ${u.mensajes} mensajes`;
+      const bar = this.make('div', 'barra');
+      const fill = this.make('i', '');
+      fill.style.width = `${Math.min(100, pct)}%`;
+      bar.append(fill);
+      el.append(t, bar);
+    } catch {
+      el.textContent = 'uso de hoy: no disponible';
+    }
+  }
+}

@@ -1,6 +1,7 @@
 // /api/chat: conversación con Claude en streaming (Server-Sent Events) con bucle de herramientas.
 import Anthropic from '@anthropic-ai/sdk';
 import { TOOL_DEFINITIONS, CLIENT_TOOL_NAMES, newSceneState, runTool, ToolInputError } from './tools.js';
+import { recordClaude, recordChat, recordFeature } from './usage.js';
 import { ENTE_TOOLS, ENTE_TOOL_NAMES, newEnteState, runEnteTool, entePrompt } from './ente.js';
 
 export const CONFIG = {
@@ -23,6 +24,18 @@ const MAX_ITERATIONS = 8; // vueltas del bucle de herramientas por mensaje
 const MAX_TURNS = 400; // por seguridad; el historial se recorta antes (ventana deslizante)
 const HISTORY_MAX = 60; // mensajes guardados como mucho…
 const HISTORY_KEEP = 30; // …y al pasarse, se queda con los últimos ~30
+const KEEP_FULL = 8; // los últimos mensajes van completos; los anteriores, sin búsquedas ni thinking
+const MAX_SEARCHES_PER_MESSAGE = 3;
+
+/** Quita de un mensaje del asistente lo que pesa y ya no hace falta: el razonamiento, las búsquedas
+ *  y sus resultados (van en el mismo mensaje, así que no se rompe ninguna pareja) y las citas. */
+function slimAssistant(m) {
+  if (m.role !== 'assistant' || !Array.isArray(m.content)) return m;
+  const heavy = (b) => b.type === 'thinking' || b.type === 'redacted_thinking' || b.type === 'server_tool_use' || b.type === 'web_search_tool_result';
+  if (!m.content.some((b) => heavy(b) || (b.type === 'text' && b.citations))) return m;
+  const content = m.content.filter((b) => !heavy(b)).map((b) => (b.type === 'text' && b.citations ? { type: 'text', text: b.text } : b));
+  return { ...m, content: content.length ? content : [{ type: 'text', text: '…' }] };
+}
 
 /** Ventana deslizante: descarta lo más antiguo empezando siempre por un mensaje de texto del usuario
  *  (nunca parte un par tool_use/tool_result). Las fotos antiguas se sustituyen por texto. */
@@ -33,6 +46,10 @@ export function trimHistory(messages) {
     let start = out.length - HISTORY_KEEP;
     while (start < out.length && !isUserText(out[start])) start++;
     if (start < out.length) out = out.slice(start);
+  }
+  if (out.length > KEEP_FULL) {
+    const cut = out.length - KEEP_FULL;
+    out = out.map((m, i) => (i < cut ? slimAssistant(m) : m));
   }
   // solo la foto más reciente, y solo si es de los últimos 3 turnos del usuario
   let userTurns = 0;
@@ -51,7 +68,7 @@ const MAX_MESSAGE_CHARS = 1000;
 
 let client = null;
 function getClient() {
-  if (!client) client = new Anthropic(); // lee ANTHROPIC_API_KEY del entorno
+  if (!client) client = new Anthropic({ maxRetries: 3 }); // lee ANTHROPIC_API_KEY; reintenta 429/5xx antes de empezar a emitir
   return client;
 }
 
@@ -104,12 +121,20 @@ const PROFILES = {
   },
 };
 
+const dayKey = () => new Date().toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' });
+
 function getChatSession(markSession, profile) {
   const d = markSession.data;
   if (!d[profile.key] || d[profile.key].turns >= MAX_TURNS) {
-    d[profile.key] = { messages: [], scene: profile.newState(), system: profile.system(new Date()), turns: 0, busy: false, profile };
+    d[profile.key] = { messages: [], scene: profile.newState(), system: profile.system(new Date()), day: dayKey(), turns: 0, busy: false, profile };
   }
-  return d[profile.key];
+  const chat = d[profile.key];
+  // la fecha va en el prompt: se renueva al cambiar de día (una sola escritura de caché al día)
+  if (chat.day !== dayKey()) {
+    chat.system = profile.system(new Date());
+    chat.day = dayKey();
+  }
+  return chat;
 }
 
 /** Ejecuta una herramienta del cliente en cuanto se cierra su bloque (así llega al navegador en
@@ -121,6 +146,7 @@ function runToolBlock(chat, block, send) {
   try {
     const { input, result } = chat.profile.run(chat.scene, block.name, block.input);
     send({ type: 'tool', name: block.name, input });
+    recordFeature(`herramienta:${block.name}`);
     return { type: 'tool_result', tool_use_id: block.id, content: result };
   } catch (err) {
     const msg = err instanceof ToolInputError ? err.message : 'Error al ejecutar la herramienta';
@@ -165,6 +191,8 @@ export async function chatHandler(req, res) {
   // contexto de la app (hora, cámara, temporizador…): una línea corta delante del mensaje
   const contexto = typeof req.body?.contexto === 'string' ? req.body.contexto.replace(/[\r\n[\]]+/g, ' ').trim().slice(0, 400) : '';
   const chat = getChatSession(req.markSession, profile);
+  // al interrumpir, el turno anterior tarda unos milisegundos en cerrarse: se le espera un poco
+  for (let i = 0; i < 20 && chat.busy; i++) await new Promise((r) => setTimeout(r, 100));
   if (chat.busy) return res.status(409).json({ error: 'Todavía estoy respondiendo' });
   chat.busy = true;
 
@@ -203,10 +231,24 @@ export async function chatHandler(req, res) {
       { type: 'text', text: textoFinal },
     ];
   }
-  const messages = [...history, { role: 'user', content }];
+  const userMsg = { role: 'user', content };
+  let messages = [...history, userMsg];
   const sceneBefore = structuredClone(chat.scene);
-  try {
+  let emitted = false; // ¿ya ha salido texto o una acción hacia el navegador?
+  const emit = (obj) => {
+    if (obj.type === 'text' || obj.type === 'tool') emitted = true;
+    send(obj);
+  };
+  // lo que va llegando de la vuelta en curso, por si el usuario interrumpe a medias
+  let partial = { blocks: [], text: '', ran: null };
+  let searches = 0;
+  recordChat(req.markSession);
+  recordFeature(`chat:${profile.key}${imagen ? ':foto' : ''}`);
+
+  async function runLoop() {
     for (let i = 0; i < MAX_ITERATIONS; i++) {
+      const ran = new Map();
+      partial = { blocks: [], text: '', ran };
       const stream = getClient().messages.stream(
         {
           model: CONFIG.model,
@@ -215,16 +257,23 @@ export async function chatHandler(req, res) {
           output_config: { effort: CONFIG.effort },
           cache_control: { type: 'ephemeral' },
           system: chat.system,
-          tools: [...profile.tools, ...webSearchTool()],
+          // tope de búsquedas por mensaje (cada vuelta podría hacer varias)
+          tools: [...profile.tools, ...(searches < MAX_SEARCHES_PER_MESSAGE ? webSearchTool() : [])],
           messages,
         },
         { signal: abort.signal },
       );
-      stream.on('text', (delta) => send({ type: 'text', text: delta }));
-      const ran = new Map();
+      stream.on('text', (delta) => {
+        partial.text += delta;
+        emit({ type: 'text', text: delta });
+      });
       stream.on('contentBlock', (block) => {
-        if (block.type === 'tool_use') {
-          ran.set(block.id, runToolBlock(chat, block, send));
+        if (block.type === 'text') {
+          partial.blocks.push({ type: 'text', text: block.text });
+          partial.text = '';
+        } else if (block.type === 'tool_use') {
+          partial.blocks.push(block);
+          ran.set(block.id, runToolBlock(chat, block, emit));
         } else if (block.type === 'server_tool_use' && block.name === 'web_search') {
           send({ type: 'search', query: String(block.input?.query ?? '') });
         } else if (block.type === 'web_search_tool_result') {
@@ -246,38 +295,90 @@ export async function chatHandler(req, res) {
         }
         throw err;
       }
-      messages.push({ role: 'assistant', content: message.content });
       const u = message.usage ?? {};
+      recordClaude(req.markSession, u);
+      searches += u.server_tool_use?.web_search_requests ?? 0;
       console.log(`[chat] ${profile.key} vuelta ${i + 1}: entrada ${u.input_tokens ?? '?'} (caché leída ${u.cache_read_input_tokens ?? 0}, escrita ${u.cache_creation_input_tokens ?? 0}), salida ${u.output_tokens ?? '?'}`);
 
-      if (message.stop_reason === 'pause_turn') continue; // herramienta de servidor a medias
       if (message.stop_reason === 'refusal') {
-        send({ type: 'text', text: 'Uy, de eso prefiero no hablar. ¿Hablamos de otra cosa?' });
-        break;
+        // el turno rechazado no se guarda: podría dejar el historial inservible
+        messages = messages.slice(0, messages.lastIndexOf(userMsg));
+        refused = true;
+        emit({ type: 'text', text: 'Uy, de eso prefiero no hablar. ¿Hablamos de otra cosa?' });
+        return;
       }
+      // un mensaje del asistente vacío haría fallar el siguiente turno: no se guarda
+      if (message.content.length) messages.push({ role: 'assistant', content: message.content });
+      if (message.stop_reason === 'pause_turn') continue; // herramienta de servidor a medias
       const hasToolUse = message.content.some((b) => b.type === 'tool_use');
-      if (!hasToolUse) break; // end_turn u otra parada final
+      if (!hasToolUse) return; // end_turn u otra parada final
       if (message.stop_reason === 'max_tokens') throw new Error('Respuesta cortada (max_tokens) con una herramienta a medias');
-      messages.push({ role: 'user', content: toolResults(chat, message, send, ran) });
+      messages.push({ role: 'user', content: toolResults(chat, message, emit, ran) });
+    }
+  }
+
+  let refused = false;
+  try {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await runLoop();
+        break;
+      } catch (err) {
+        // historial que la API ya no acepta (400): una sola vez, se empieza de cero con este mensaje
+        if (attempt === 0 && err instanceof Anthropic.BadRequestError && !emitted && !closed && messages.length > 1 && !/web_search/.test(err.message)) {
+          console.warn('[chat] historial rechazado (400); empiezo de cero:', err.message);
+          messages = [userMsg];
+          continue;
+        }
+        throw err;
+      }
     }
     // si se agotaron las vueltas, el historial acaba en tool_results: no pasa nada, la API
     // combina mensajes consecutivos del mismo rol con el siguiente mensaje del usuario
     chat.messages = trimHistory(messages);
-    chat.turns++;
+    if (!refused) chat.turns++;
     send({ type: 'done' });
   } catch (err) {
-    chat.scene = sceneBefore;
-    if (!closed) console.error('[chat] error:', err?.status ?? '', err?.message ?? err);
-    send({ type: 'error', message: errorMessage(err) });
+    if (closed && abort.signal.aborted) {
+      // interrumpido por el usuario: se guarda lo que ya dijo e hizo, para que no pierda el hilo
+      chat.messages = trimHistory(withInterruption(messages, partial));
+      chat.turns++;
+    } else {
+      chat.scene = sceneBefore;
+      console.error('[chat] error:', err?.status ?? '', err?.message ?? err);
+      send({ type: 'error', message: errorMessage(err) });
+    }
   } finally {
     chat.busy = false;
     res.end();
   }
 }
 
+/** Historial tras una interrupción: lo ya dicho y hecho en la vuelta en curso, y una nota. */
+export function withInterruption(messages, partial) {
+  const out = [...messages];
+  const blocks = [...partial.blocks];
+  if (partial.text.trim()) blocks.push({ type: 'text', text: partial.text });
+  const nota = { type: 'text', text: '[El usuario te ha interrumpido aquí.]' };
+  if (!blocks.length) {
+    // no llegó a decir nada en esta vuelta
+    if (out[out.length - 1]?.role === 'user') out.push({ role: 'assistant', content: [{ type: 'text', text: '…' }] });
+    out.push({ role: 'user', content: [nota] });
+    return out;
+  }
+  out.push({ role: 'assistant', content: blocks });
+  const results = blocks
+    .filter((b) => b.type === 'tool_use')
+    .map((b) => partial.ran?.get(b.id) ?? { type: 'tool_result', tool_use_id: b.id, content: 'Hecho' });
+  out.push({ role: 'user', content: [...results, nota] });
+  return out;
+}
+
 function errorMessage(err) {
   if (err instanceof Anthropic.AuthenticationError) return 'La clave de Anthropic no es válida';
   if (err instanceof Anthropic.RateLimitError) return 'Demasiadas peticiones, espera un momento';
+  if (err?.status === 529 || err instanceof Anthropic.InternalServerError) return 'Ahora mismo estoy saturado. Prueba en unos segundos';
+  if (err instanceof Anthropic.APIConnectionError) return 'No consigo conectar. Prueba en unos segundos';
   if (err instanceof Anthropic.APIError) return `Error de la API de Claude (${err.status ?? 'red'})`;
   return 'No he podido responder';
 }

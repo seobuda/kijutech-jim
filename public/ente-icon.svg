@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#000"/>
+  <g fill="#5ef2c8" font-family="Menlo, Consolas, monospace" font-weight="700" text-anchor="middle">
+    <text x="256" y="150" font-size="56" opacity="0.55">0 1 0</text>
+    <text x="256" y="215" font-size="64" opacity="0.8">1 0 1 1</text>
+    <text x="256" y="285" font-size="72">0       0</text>
+    <text x="256" y="352" font-size="64" opacity="0.8">1 1 0 1</text>
+    <text x="256" y="412" font-size="56" opacity="0.55">0 1 1</text>
+  </g>
+  <circle cx="214" cy="262" r="30" fill="#000"/><circle cx="298" cy="262" r="30" fill="#000"/>
+  <circle cx="214" cy="262" r="22" fill="#d7fff2"/><circle cx="298" cy="262" r="22" fill="#d7fff2"/>
+</svg>
