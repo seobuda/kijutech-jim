@@ -13,6 +13,8 @@ export interface Producto {
   nota?: string;
   esProducto?: boolean;
   fotos: string[];
+  precioNum?: number | null;
+  moneda?: string;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
@@ -32,6 +34,13 @@ export class Gallery {
   stats = { cargadas: 0, fallidas: 0 };
   /** al tocar una tarjeta o cerrar la ficha (para el contexto de Claude) */
   onChange: () => void = () => {};
+  /** 'productos' (lo que ha traído el ente) o 'favoritos' */
+  modo: 'productos' | 'favoritos' = 'productos';
+  /** favoritos y vigilados (los conecta main.ts) */
+  isFav: (url: string) => boolean = () => false;
+  isWatched: (url: string) => boolean = () => false;
+  onFav: (p: Producto, on: boolean) => void = () => {};
+  toggleFav: (p: Producto) => boolean = () => false;
   private root: HTMLElement;
 
   constructor(parent: HTMLElement) {
@@ -46,11 +55,39 @@ export class Gallery {
     return !this.root.hidden;
   }
 
-  show(items: Producto[], titulo = '') {
+  show(items: Producto[], titulo = '', modo: 'productos' | 'favoritos' = 'productos') {
     this.items = items;
     this.titulo = titulo;
+    this.modo = modo;
     this.abierto = 0;
     this.render();
+  }
+
+  /** Vuelve a pintar (p. ej. tras quitar un favorito) conservando la ficha abierta si sigue existiendo. */
+  refresh(items?: Producto[]) {
+    if (items) this.items = items;
+    if (this.abierto > this.items.length) this.abierto = 0;
+    if (this.visible) this.render();
+  }
+
+  private heart(p: Producto) {
+    const b = el('button', 'gal-fav') as HTMLButtonElement;
+    b.type = 'button';
+    const paint = () => {
+      const on = this.isFav(p.url);
+      b.textContent = on ? '♥' : '♡';
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', on ? 'Quitar de favoritos' : 'Guardar en favoritos');
+    };
+    paint();
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const on = this.toggleFav(p);
+      paint();
+      this.onFav(p, on);
+    });
+    return b;
   }
 
   /** Abre la ficha n (1..N); 0 cierra y vuelve a la galería. Si estaba oculta, la vuelve a enseñar. */
@@ -73,7 +110,7 @@ export class Gallery {
   describe(): string {
     if (!this.visible || !this.items.length) return '';
     const list = this.items.map((p, i) => `${i + 1}. ${p.nombre.slice(0, 40)}${p.precio ? ` (${p.precio})` : ''}`).join(', ');
-    return `productos en pantalla: ${list}${this.abierto ? `; el usuario mira la ficha ${this.abierto}, foto ${this.fotoActual + 1}` : ''}`;
+    return `${this.modo === 'favoritos' ? 'galería de favoritos en pantalla' : 'productos en pantalla'}: ${list}${this.abierto ? `; el usuario mira la ficha ${this.abierto}, foto ${this.fotoActual + 1}` : ''}`;
   }
 
   private img(src: string, alt: string, onFail: () => void) {
@@ -131,6 +168,10 @@ export class Gallery {
 
     const head = el('div', 'gal-cabecera');
     head.append(el('h2', '', this.titulo || 'Lo que he encontrado'), el('span', 'gal-cuenta', `${this.items.length}`));
+    if (!this.items.length) {
+      this.root.append(head, el('p', 'gal-vacia', this.modo === 'favoritos' ? 'Aún no hay favoritos. Toca ♡ en una ficha para guardarla.' : 'No hay nada que enseñar.'));
+      return;
+    }
     const pista = el('div', 'gal-pista');
     this.items.forEach((p, i) => {
       const card = el('article', 'gal-ficha');
@@ -141,6 +182,8 @@ export class Gallery {
       const foto = this.photoBox(p);
       foto.append(el('span', 'gal-n', String(i + 1)));
       if (p.fotos.length > 1) foto.append(el('span', 'gal-nfotos', `${p.fotos.length} fotos`));
+      foto.append(this.heart(p));
+      if (this.isWatched(p.url)) foto.append(el('span', 'gal-vigila', '🔔 vigilando'));
       const datos = el('div', 'gal-datos');
       if (p.nota) datos.append(el('span', 'gal-nota', p.nota));
       datos.append(el('div', 'gal-nombre', p.nombre));
@@ -203,7 +246,7 @@ export class Gallery {
     );
     setCount();
     const marco = el('div', 'gal-marco');
-    marco.append(fotos, contador);
+    marco.append(fotos, contador, this.heart(p));
 
     const datos = el('div', 'gal-datos');
     if (p.nota) datos.append(el('span', 'gal-nota', p.nota));

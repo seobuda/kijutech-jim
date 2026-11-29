@@ -7,6 +7,7 @@ import { SentenceSplitter, Timeline } from '../chat/timeline';
 import type { Entity, EnteExpression, EnteMode } from './entity';
 import type { Panel } from './panel';
 import type { Gallery, Producto } from './gallery';
+import { offerNotifications, type Comparativa, type Favorites, type PriceWatch, type Sheet } from './becario';
 import { loadSvg } from './shapes';
 import type { Sfx } from './sfx';
 import type { FocusTimer } from './timer';
@@ -58,6 +59,7 @@ export class EnteTalk {
   private notices: { msg: string; clave: string }[] = [];
   extras: TalkExtras | null = null;
   gallery: Gallery | null = null;
+  becario: { sheet: Sheet; favs: Favorites; watch: PriceWatch; stage: HTMLElement } | null = null;
   lastCancelMin = 0;
   /** latencias del último mensaje (ms): primer evento, primer texto, primera voz */
   latencias: { evento?: number; texto?: number; voz?: number }[] = [];
@@ -120,8 +122,11 @@ export class EnteTalk {
   /** Cambia de forma; lo que había en el panel solo sigue si la forma nueva es la lista. */
   async shape(spec: Parameters<Entity['transform']>[0]) {
     if (spec.kind !== 'lista' && spec.kind !== 'buscando' && this.panel.kind) this.panel.clear();
-    // la galería convive con el ente pequeño (forma "lista"); cualquier otra forma la recoge
-    if (spec.kind !== 'lista' && spec.kind !== 'buscando') this.gallery?.hide();
+    // la galería y la hoja conviven con el ente pequeño (forma "lista"); cualquier otra forma las recoge
+    if (spec.kind !== 'lista' && spec.kind !== 'buscando') {
+      this.gallery?.hide();
+      this.becario?.sheet.hide();
+    }
     const p = this.entity.transform(spec);
     this.extras?.sfx.whoosh();
     this.onShape(spec);
@@ -166,6 +171,7 @@ export class EnteTalk {
       case 'mostrar_productos':
         return async () => {
           this.panel.clear();
+          this.becario?.sheet.hide();
           this.gallery?.show(input.productos as Producto[], input.titulo ? String(input.titulo) : '');
           this.extras?.sfx.whoosh();
           await this.shape({ kind: 'lista' });
@@ -175,7 +181,62 @@ export class EnteTalk {
           const n = Number(input.numero) || 0;
           // si otra forma la había recogido, vuelve a aparecer (el ente se hace pequeño otra vez)
           if (n && !this.gallery?.visible) await this.shape({ kind: 'lista' });
+          this.becario?.sheet.hide();
           this.gallery?.open(n);
+        };
+      case 'comparar_productos':
+        return async () => {
+          this.panel.clear();
+          this.gallery?.hide();
+          this.becario?.sheet.showComparison(input as unknown as Comparativa);
+          this.extras?.sfx.whoosh();
+          if (this.entity.shapeKind !== 'lista') await this.shape({ kind: 'lista' });
+        };
+      case 'guardar_favorito':
+        return () => {
+          const p = this.gallery?.items[Number(input.numero) - 1];
+          if (p && this.becario && !this.becario.favs.has(p.url)) this.becario.favs.add(p);
+          this.gallery?.refresh();
+          this.extras?.sfx.chime();
+        };
+      case 'ver_favoritos':
+        return async () => {
+          this.panel.clear();
+          this.becario?.sheet.hide();
+          this.gallery?.show(this.becario?.favs.list ?? [], 'Favoritos', 'favoritos');
+          await this.shape({ kind: 'lista' });
+        };
+      case 'quitar_favorito':
+        return () => {
+          this.becario?.favs.removeAt(Number(input.numero) - 1);
+          if (this.gallery?.modo === 'favoritos') this.gallery.refresh(this.becario?.favs.list ?? []);
+        };
+      case 'vigilar_precio':
+        return () => {
+          const p = this.gallery?.items[Number(input.numero) - 1];
+          if (p && this.becario) {
+            this.becario.watch.add(p, Number(input.objetivo) || 0);
+            this.gallery?.refresh();
+            offerNotifications(this.becario.stage);
+          }
+        };
+      case 'dejar_de_vigilar':
+        return () => {
+          this.becario?.watch.removeAt(Number(input.numero) - 1);
+          this.gallery?.refresh();
+        };
+      case 'leer_pagina':
+        return () => {
+          this.panel.showWorking('leído', [`${String(input.titulo ?? '').slice(0, 70)} · ${String(input.sitio ?? '')}`]);
+          this.panel.dim(true);
+        };
+      case 'mostrar_documento':
+        return async () => {
+          this.panel.clear();
+          this.gallery?.hide();
+          this.becario?.sheet.showDocument(String(input.titulo), String(input.texto));
+          this.extras?.sfx.whoosh();
+          if (this.entity.shapeKind !== 'lista') await this.shape({ kind: 'lista' });
         };
       case 'bailar':
         // no bloquea la conversación: baila mientras sigue hablando
