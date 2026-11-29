@@ -1,6 +1,7 @@
 // Voz con la API de OpenAI: /api/tts (texto → audio) y /api/stt (audio → texto).
 import OpenAI, { toFile } from 'openai';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { recordTts, recordStt } from './usage.js';
 
 export const VOICE_CONFIG = {
@@ -65,8 +66,12 @@ export async function ttsHandler(req, res) {
     if (req.markSession) recordTts(req.markSession, texto.length);
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Cache-Control', 'no-store');
-    // el audio llega por partes (chunked): lo reenviamos según llega
-    Readable.fromWeb(audio.body).pipe(res);
+    // el audio llega por partes (chunked): lo reenviamos según llega. pipeline (no .pipe) para que
+    // un corte a mitad (el usuario interrumpe y el navegador cierra) no deje un 'error' sin capturar
+    // que tumbaría el servidor
+    await pipeline(Readable.fromWeb(audio.body), res).catch(() => {
+      if (!res.writableEnded) res.destroy();
+    });
   } catch (err) {
     if (abort.signal.aborted) return res.end();
     openaiError(res, err, 'tts');

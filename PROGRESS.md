@@ -1,10 +1,12 @@
 # Progreso
 
 ## Cómo retomar (estado al 29-nov-2026)
-- Rama `hito-13-producto`, subida a GitHub y limpia. **Aún sin merge a `main` ni tag `v0.13`**:
-  la suite completa (`npm test`) se cortó por falta de memoria del PC (15 pasaban, 0 fallos) y
-  las 10 pruebas de `tests/hito13.spec.ts` pasan. Falta: `npm test` entero → merge a `main`,
-  tag `v0.13`, push.
+- Hito 13 cerrado (`v0.13`). El "corte por memoria" era en realidad el servidor cayéndose: al
+  interrumpir a Mark, el audio de `/api/tts` abortado lanzaba un error sin capturar
+  (arreglado con `pipeline` en `server/voice.js`). Suite completa: 52 pasan, 1 opcional saltado.
+- Siguiente: hito 14 "becario" (rama `hito-14-becario`): fichas de producto con foto y precio
+  reales, proxy de imágenes, galería en el ente, seguimiento ("la segunda", "la más barata") y
+  `docs/becario/encargos.md` con encargos simulados que se convierten en tests.
 - Para el móvil: `npm run movil` en una terminal normal (la URL de cloudflared cambia en cada
   arranque; abrir `/ente`). El puerto 3000 lo usa otra app del PC; `movil` usa el 3001.
 - Hablado con el usuario (sin decidir): app iOS sin App Store. Recomendado: seguir con la PWA;
