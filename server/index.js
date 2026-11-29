@@ -11,6 +11,7 @@ import { chatHandler, resetHandler, CONFIG as CHAT_CONFIG } from './chat.js';
 import { ttsHandler, sttHandler, VOICE_CONFIG } from './voice.js';
 import { guard, allowRate, sessionUsage, globalUsage, LIMITS } from './usage.js';
 import { imgHandler, preciosHandler } from './fichas.js';
+import { clave, suscribir, sincronizar, probar, tickHandler, startAvisos } from './avisos.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(__dirname, '..', 'dist');
@@ -109,6 +110,12 @@ app.post('/api/chat', guard('chat'), jsonPhoto, chatHandler);
 app.post('/api/chat/reset', resetHandler);
 // fotos de las fichas de producto (solo las que ha firmado el propio servidor)
 app.get('/api/img', (req, res, next) => (allowRate(req.markSession, 'img') ? next() : res.status(429).end()), imgHandler);
+// avisos con la app cerrada (Web Push): clave pública, suscripción y listas del móvil
+app.get('/api/avisos/clave', clave);
+app.post('/api/avisos/suscribir', suscribir);
+app.post('/api/avisos/sincronizar', (req, res, next) => (allowRate(req.markSession, 'avisos') ? next() : res.status(429).json({ error: 'Espera un poco' })), sincronizar);
+app.post('/api/avisos/probar', (req, res, next) => (allowRate(req.markSession, 'precios') ? next() : res.status(429).json({ error: 'Espera un poco' })), probar);
+app.post('/api/avisos/_tick', tickHandler); // solo responde en las pruebas
 // precios vigilados (los guarda el móvil; aquí solo se comprueban)
 app.post('/api/precios', (req, res, next) => (allowRate(req.markSession, 'precios') ? next() : res.status(429).json({ error: 'Espera un poco' })), preciosHandler);
 app.post('/api/tts', guard('tts'), ttsHandler);
@@ -146,6 +153,7 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: status === 413 ? 'Demasiado grande' : status < 500 ? 'Petición no válida' : 'Error del servidor' });
 });
 
+startAvisos();
 const server = app.listen(PORT, () => {
   console.log(`[mark] Servidor escuchando en http://localhost:${PORT}`);
   console.log(`[mark] Claude: ${CHAT_CONFIG.model} (effort ${CHAT_CONFIG.effort}, búsqueda ${CHAT_CONFIG.webSearch})`);

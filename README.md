@@ -185,6 +185,18 @@ Detalle y lo que falta para cobrar: `docs/investigacion/10-auditoria-producto.md
 - **"Redáctame un email…"**: el texto completo en pantalla con **Copiar** y **Compartir**.
 - **Foto 📷 + "¿dónde compro esto?"**: reconoce el producto, lo busca y enseña las fichas.
 
+### Recordatorios y avisos con la app cerrada (hito 16)
+
+- **"Recuérdame mañana a las nueve llamar al gestor"**, **"recuérdame dentro de 20 minutos…"**, "¿qué
+  tengo pendiente?", "quita ese recordatorio". Con la app abierta suena y el ente te lo dice.
+- **Con la app cerrada** (Web Push): actívalo con la 🔔 que aparece al poner un recordatorio o vigilar
+  un precio, o en ⚙ → «Avisos con la app cerrada». Llega una notificación; al abrir la app, el ente
+  te cuenta lo que pasó. Los precios vigilados también se miran con la app cerrada (cada hora).
+- **En iPhone** (iOS 16.4 o más) solo funciona con la app **añadida a la pantalla de inicio** y
+  abierta desde el icono.
+- Las claves VAPID se generan solas la primera vez (en `data/`). Para iPhone, pon
+  `VAPID_SUBJECT=mailto:tu@correo` en `.env`.
+
 ## Qué funciona (verificado)
 
 Todo se ha verificado con los tests automáticos (`npm test`), que usan Playwright con pantalla
@@ -285,7 +297,13 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    un enlace de una noticia y di "resúmemela". Con 📷, enseña un producto con la marca visible y pregunta
    "¿dónde lo compro?". Di "vigílame el precio de la primera" y toca **🔔 Notificarme…** (en iPhone solo
    funciona con la app instalada en la pantalla de inicio).
-15. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
+15. **Hito 16 en el iPhone (avisos con la app cerrada)**: añade la app a la pantalla de inicio desde
+   `/ente` y ábrela desde el icono. Di "recuérdame dentro de dos minutos mirar el horno" y toca
+   **🔔 Avisarme aunque cierre la app** (acepta el permiso). **Cierra la app del todo** y espera:
+   debe llegar la notificación «⏰ Recordatorio». Tócala: la app se abre y el ente te lo dice. Repite
+   con la app abierta: no debe salir la notificación encima, solo el ente hablando. (Necesita que el
+   servidor siga encendido y el túnel abierto; si la URL del túnel cambia, hay que reinstalar.)
+16. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
 
 ## Tests
 
@@ -324,6 +342,10 @@ npm test                          # compila y ejecuta todos los tests (~2-3 min)
 | `TRUST_PROXY` | `loopback` | Proxy de confianza para la IP real |
 | `SEARCH_COUNTRY` / `SEARCH_TIMEZONE` / `SEARCH_CITY` | `ES` / `Europe/Madrid` / — | Ubicación para las búsquedas web |
 | `RATE_IMG_MIN` | `240` | Fotos de fichas por minuto y sesión |
+| `IMG_SECRET` | (derivado de las claves) | Firma de las fotos de las fichas |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | (se generan en `data/`) | Claves de Web Push |
+| `VAPID_SUBJECT` | `mailto:avisos@example.com` | Contacto para los servicios de push (pon tu correo) |
+| `AVISOS_PRECIOS_MIN` | `60` | Cada cuántos minutos se miran los precios con la app cerrada |
 
 > ⚠️ OpenAI ha anunciado que `gpt-4o-mini-tts` **deja de funcionar el 6 de enero de 2027**. Su
 > sustituto usa otra API (Realtime). El cambio está aislado en `server/voice.js`.

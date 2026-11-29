@@ -39,6 +39,8 @@ export interface ProductDeps {
   /** Borra la conversación y lo que hay en pantalla. */
   borrar: () => Promise<void>;
   say: (texto: string) => void;
+  /** Avisos con la app cerrada (recordatorios y precios, por Web Push). */
+  avisos?: { supported: () => boolean; get: () => boolean; set: (on: boolean) => Promise<string> };
 }
 
 export class Product {
@@ -166,10 +168,32 @@ export class Product {
     priv.rel = 'noopener';
     priv.textContent = 'Privacidad y datos';
 
+    // avisos con la app cerrada: el interruptor pide el permiso (en iPhone, solo con la app instalada)
+    const avisosRow: HTMLElement[] = [];
+    const av = this.d.avisos;
+    if (av?.supported()) {
+      const row = toggle('Avisos con la app cerrada', av.get, () => undefined);
+      const input = row.querySelector('input')!;
+      const note = this.make('div', 'uso-avisos');
+      input.addEventListener('change', async () => {
+        input.disabled = true;
+        const r = await av.set(input.checked);
+        input.checked = av.get();
+        input.disabled = false;
+        note.textContent = r === 'activo' ? 'Activados: recordatorios y precios te llegarán aunque cierres la app.' : r === 'denegado' ? 'El móvil no ha dado permiso. Puedes darlo en los ajustes del navegador.' : r === 'error' ? 'No se han podido activar.' : '';
+      });
+      avisosRow.push(row, note);
+    } else if (av) {
+      const note = this.make('div', 'uso-avisos');
+      note.textContent = 'Avisos con la app cerrada: en iPhone, añade la app a la pantalla de inicio y ábrela desde ahí.';
+      avisosRow.push(note);
+    }
+
     s.append(
       h,
       toggle('Voz', this.d.voz.get, this.d.voz.set),
       toggle('Sonidos', this.d.sonidos.get, this.d.sonidos.set),
+      ...avisosRow,
       uso,
       action('Ideas para empezar', () => {
         this.closeSettings();
