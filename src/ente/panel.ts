@@ -145,6 +145,28 @@ export class Panel {
     this.el.append(ul);
   }
 
+  /** El ente trabaja (abre páginas de productos…): un título y a dónde está entrando. */
+  showWorking(titulo: string, lugares: string[]) {
+    this.clear();
+    // como las fuentes: se retira sola al cambiar de tema
+    this.kind = 'fuentes';
+    this.el.className = 'arriba';
+    const h = document.createElement('h2');
+    h.textContent = titulo;
+    const q = document.createElement('div');
+    q.className = 'consulta';
+    const ul = document.createElement('ul');
+    ul.className = 'fuentes';
+    lugares.forEach((t, i) => {
+      const li = document.createElement('li');
+      const s = document.createElement('span');
+      li.append(s);
+      ul.append(li);
+      decode(s, `→ ${t}`, i * 180, 420);
+    });
+    this.el.append(h, q, ul);
+  }
+
   dim(on = true) {
     this.el.classList.toggle('tenue', on);
   }

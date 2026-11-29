@@ -5,6 +5,7 @@ export type ChatEvent =
   | { type: 'tool'; name: string; input: Record<string, unknown> }
   | { type: 'search'; query: string }
   | { type: 'search_done'; results: number; titles: string[]; error?: string }
+  | { type: 'working'; name: string; detalle?: string[] }
   | { type: 'done' }
   | { type: 'error'; message: string };
 

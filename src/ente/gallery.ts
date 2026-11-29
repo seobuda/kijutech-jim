@@ -1,0 +1,224 @@
+// Galería de fichas de producto (herramientas mostrar_productos y ver_producto): lo que traería un
+// buen becario — foto, nombre, precio, disponibilidad y tienda — en tarjetas que se pasan con el dedo.
+// Tocar una tarjeta abre su ficha con todas las fotos; "Ver en la tienda" abre la página real.
+
+export interface Producto {
+  nombre: string;
+  marca?: string;
+  precio?: string;
+  disponibilidad?: string;
+  valoracion?: { nota: number; de: number; opiniones: number } | null;
+  tienda?: string;
+  url: string;
+  nota?: string;
+  esProducto?: boolean;
+  fotos: string[];
+}
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+};
+
+export class Gallery {
+  items: Producto[] = [];
+  titulo = '';
+  /** ficha abierta (1 = la primera); 0 = ninguna */
+  abierto = 0;
+  /** foto que se ve en la ficha abierta */
+  fotoActual = 0;
+  stats = { cargadas: 0, fallidas: 0 };
+  /** al tocar una tarjeta o cerrar la ficha (para el contexto de Claude) */
+  onChange: () => void = () => {};
+  private root: HTMLElement;
+
+  constructor(parent: HTMLElement) {
+    this.root = el('div');
+    this.root.id = 'ente-galeria';
+    this.root.hidden = true;
+    this.root.setAttribute('aria-label', 'Productos');
+    parent.append(this.root);
+  }
+
+  get visible() {
+    return !this.root.hidden;
+  }
+
+  show(items: Producto[], titulo = '') {
+    this.items = items;
+    this.titulo = titulo;
+    this.abierto = 0;
+    this.render();
+  }
+
+  /** Abre la ficha n (1..N); 0 cierra y vuelve a la galería. Si estaba oculta, la vuelve a enseñar. */
+  open(n: number) {
+    if (!this.items.length) return;
+    this.abierto = n >= 1 && n <= this.items.length ? n : 0;
+    this.fotoActual = 0;
+    this.render();
+    this.onChange();
+  }
+
+  hide() {
+    if (this.root.hidden) return;
+    this.root.hidden = true;
+    this.root.replaceChildren();
+    this.abierto = 0;
+  }
+
+  /** Línea para el contexto de Claude: qué hay en pantalla y qué está mirando el usuario. */
+  describe(): string {
+    if (!this.visible || !this.items.length) return '';
+    const list = this.items.map((p, i) => `${i + 1}. ${p.nombre.slice(0, 40)}${p.precio ? ` (${p.precio})` : ''}`).join(', ');
+    return `productos en pantalla: ${list}${this.abierto ? `; el usuario mira la ficha ${this.abierto}, foto ${this.fotoActual + 1}` : ''}`;
+  }
+
+  private img(src: string, alt: string, onFail: () => void) {
+    const i = el('img');
+    i.alt = alt;
+    i.decoding = 'async';
+    i.referrerPolicy = 'no-referrer';
+    i.addEventListener('load', () => this.stats.cargadas++);
+    i.addEventListener('error', () => {
+      this.stats.fallidas++;
+      onFail();
+    });
+    i.src = src;
+    return i;
+  }
+
+  /** Foto de tarjeta: si una falla, prueba con la siguiente; si no queda ninguna, un hueco con glifos. */
+  private photoBox(p: Producto, idx = 0): HTMLElement {
+    const box = el('div', 'gal-foto');
+    const tryAt = (k: number) => {
+      box.replaceChildren();
+      if (k >= p.fotos.length) {
+        box.classList.add('vacia');
+        box.append(el('span', '', '{ sin foto }'));
+        return;
+      }
+      box.append(this.img(p.fotos[k], p.nombre, () => tryAt(k + 1)));
+    };
+    tryAt(idx);
+    return box;
+  }
+
+  private meta(p: Producto) {
+    const m = el('div', 'gal-meta');
+    const bits = [p.disponibilidad, p.valoracion ? `★ ${p.valoracion.nota.toLocaleString('es-ES')}${p.valoracion.opiniones ? ` (${p.valoracion.opiniones})` : ''}` : '', p.tienda].filter(Boolean) as string[];
+    m.textContent = bits.join(' · ');
+    if (p.disponibilidad && /agotado|descatalogado/.test(p.disponibilidad)) m.classList.add('malo');
+    return m;
+  }
+
+  private shopLink(p: Producto, text: string) {
+    const a = el('a', 'gal-tienda', text) as HTMLAnchorElement;
+    a.href = p.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.addEventListener('click', (e) => e.stopPropagation());
+    return a;
+  }
+
+  private render() {
+    this.root.hidden = false;
+    this.root.replaceChildren();
+    this.root.classList.toggle('abierta', !!this.abierto);
+    if (this.abierto) return this.renderDetail(this.items[this.abierto - 1], this.abierto);
+
+    const head = el('div', 'gal-cabecera');
+    head.append(el('h2', '', this.titulo || 'Lo que he encontrado'), el('span', 'gal-cuenta', `${this.items.length}`));
+    const pista = el('div', 'gal-pista');
+    this.items.forEach((p, i) => {
+      const card = el('article', 'gal-ficha');
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', `${i + 1}. ${p.nombre}${p.precio ? `, ${p.precio}` : ''}. Toca para ver sus fotos`);
+      card.style.animationDelay = `${i * 90}ms`;
+      const foto = this.photoBox(p);
+      foto.append(el('span', 'gal-n', String(i + 1)));
+      if (p.fotos.length > 1) foto.append(el('span', 'gal-nfotos', `${p.fotos.length} fotos`));
+      const datos = el('div', 'gal-datos');
+      if (p.nota) datos.append(el('span', 'gal-nota', p.nota));
+      datos.append(el('div', 'gal-nombre', p.nombre));
+      const fila = el('div', 'gal-fila');
+      fila.append(el('span', 'gal-precio', p.precio || (p.esProducto === false ? 'página' : 'sin precio')), this.shopLink(p, 'Abrir ↗'));
+      datos.append(fila, this.meta(p));
+      card.append(foto, datos);
+      const go = () => this.open(i + 1);
+      card.addEventListener('click', go);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          go();
+        }
+      });
+      pista.append(card);
+    });
+    this.root.append(head, pista);
+  }
+
+  private renderDetail(p: Producto, n: number) {
+    const top = el('div', 'gal-cabecera');
+    const back = el('button', 'gal-cerrar', '‹ Volver') as HTMLButtonElement;
+    back.type = 'button';
+    back.setAttribute('aria-label', 'Volver a la galería');
+    back.addEventListener('click', () => this.open(0));
+    const counter = el('span', 'gal-cuenta', `${n} / ${this.items.length}`);
+    top.append(back, counter);
+
+    const fotos = el('div', 'gal-fotos');
+    const contador = el('span', 'gal-contador');
+    const fotosOk = p.fotos.slice();
+    const setCount = () => (contador.textContent = fotosOk.length > 1 ? `${this.fotoActual + 1} / ${fotosOk.length}` : '');
+    p.fotos.forEach((src) => {
+      const slide = el('div', 'gal-foto grande');
+      slide.append(
+        this.img(src, p.nombre, () => {
+          slide.remove();
+          fotosOk.splice(fotosOk.indexOf(src), 1);
+          if (!fotosOk.length) {
+            const vacia = el('div', 'gal-foto grande vacia');
+            vacia.append(el('span', '', '{ sin foto }'));
+            fotos.append(vacia);
+          }
+          setCount();
+        }),
+      );
+      fotos.append(slide);
+    });
+    fotos.addEventListener(
+      'scroll',
+      () => {
+        const k = Math.round(fotos.scrollLeft / Math.max(1, fotos.clientWidth));
+        if (k !== this.fotoActual) {
+          this.fotoActual = k;
+          setCount();
+        }
+      },
+      { passive: true },
+    );
+    setCount();
+    const marco = el('div', 'gal-marco');
+    marco.append(fotos, contador);
+
+    const datos = el('div', 'gal-datos');
+    if (p.nota) datos.append(el('span', 'gal-nota', p.nota));
+    datos.append(el('div', 'gal-nombre grande', p.nombre));
+    const fila = el('div', 'gal-fila');
+    fila.append(el('span', 'gal-precio', p.precio || 'sin precio'), this.shopLink(p, 'Ver en la tienda ↗'));
+    datos.append(fila, this.meta(p));
+    this.root.append(top, marco, datos);
+  }
+
+  /** Para las pruebas: pasa a la foto k de la ficha abierta. */
+  goToPhoto(k: number) {
+    const fotos = this.root.querySelector<HTMLElement>('.gal-fotos');
+    if (!fotos) return;
+    // el contador y fotoActual los actualiza el evento scroll, como al pasar con el dedo
+    fotos.scrollTo({ left: k * fotos.clientWidth, behavior: 'instant' as ScrollBehavior });
+  }
+}
