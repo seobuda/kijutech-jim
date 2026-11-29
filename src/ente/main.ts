@@ -13,6 +13,7 @@ import { HandsFree } from '../chat/handsfree';
 import { Entity, type EnteExpression } from './entity';
 import { Panel } from './panel';
 import { Gallery } from './gallery';
+import { Favorites, PriceWatch, Sheet } from './becario';
 import { FocusTimer } from './timer';
 import { EnteTalk } from './talk';
 import { setupMotion } from './motion';
@@ -39,6 +40,20 @@ onSessionExpired(() => showPinScreen());
 const talk = new EnteTalk(entity, speaker, panel, timer);
 const gallery = new Gallery(stage);
 talk.gallery = gallery;
+// el becario: favoritos y precios vigilados (en este móvil), comparativas y documentos
+const favs = new Favorites();
+const watch = new PriceWatch();
+const sheet = new Sheet(stage);
+talk.becario = { sheet, favs, watch, stage };
+gallery.isFav = (u) => favs.has(u);
+gallery.isWatched = (u) => watch.has(u);
+gallery.toggleFav = (p) => favs.toggle(p);
+gallery.onFav = (p, on) => {
+  sfx.chime();
+  if (!on && gallery.modo === 'favoritos') gallery.refresh(favs.list);
+  void p;
+};
+watch.onAlert = (msg) => talk.notify(msg, `precio:${msg}`);
 const subtitle = document.getElementById('subtitulo')!;
 // giroscopio: el permiso de iOS se pide en el toque de "Entrar" (o en el primer toque si falló)
 const motion = setupMotion(entity);
@@ -105,6 +120,11 @@ function contextLine(): string {
   if (panel.kind === 'lista' && panel.items.length) parts.push(`lista en pantalla con ${panel.done.size}/${panel.items.length} tachados`);
   const gal = gallery.describe();
   if (gal) parts.push(gal);
+  if (sheet.visible) parts.push(sheet.kind === 'documento' ? `documento en pantalla: "${sheet.titulo}"` : 'comparativa en pantalla');
+  const fv = favs.describe();
+  if (fv) parts.push(fv);
+  const pw = watch.describe();
+  if (pw) parts.push(pw);
   if (lastGesture && performance.now() - lastGesture.at < 15000) parts.push(`último gesto: ${lastGesture.name}`);
   if (matchMedia('(orientation: landscape)').matches) parts.push('móvil en horizontal');
   if (talk.lastCancelMin) {
@@ -404,6 +424,18 @@ const api = {
   },
   panelCtl: panel,
   galleryCtl: gallery,
+  favsCtl: favs,
+  watchCtl: watch,
+  sheetCtl: sheet,
+  get hoja() {
+    return { visible: sheet.visible, kind: sheet.kind, titulo: sheet.titulo, texto: sheet.texto, ...sheet.stats };
+  },
+  get favoritos() {
+    return favs.list.map((p) => ({ nombre: p.nombre, url: p.url, precio: p.precio }));
+  },
+  get vigilados() {
+    return { list: watch.list.map((v) => ({ ...v })), ...watch.stats };
+  },
   get galeria() {
     return { visible: gallery.visible, items: gallery.items, abierto: gallery.abierto, foto: gallery.fotoActual, ...gallery.stats };
   },
@@ -438,6 +470,8 @@ audioAviso.addEventListener('click', () => {
 
 showPinScreen().then(() => {
   authenticated = true;
+  // precios vigilados: se comprueban al entrar y cada media hora (en pruebas, solo a mano)
+  if (!navigator.webdriver) setTimeout(() => watch.start(), 4000);
   enableDiag();
   diag('inicio', { cuerpo: 'ente', ua: navigator.userAgent.slice(0, 160), audio: getAudioContext().state, sesionAudio: audioSessionType(), silencio: speaker.muted });
   talk.setMode('escuchando');
@@ -727,6 +761,29 @@ function mountDebug() {
     );
   });
   add('🛒 ficha 3', () => gallery.open(3));
+  add('📊 comparar', () => {
+    void talk.shape({ kind: 'lista' });
+    gallery.hide();
+    sheet.showComparison({
+      productos: [
+        { numero: 1, nombre: 'Caja Nogal Air', precio: '149 €' },
+        { numero: 2, nombre: 'Torre Roble Mini ITX', precio: '119,90 €' },
+        { numero: 3, nombre: 'Chasis Haya Pro XL', precio: '—' },
+      ],
+      filas: [
+        { caracteristica: 'Formato', valores: ['ATX', 'Mini-ITX', 'E-ATX'] },
+        { caracteristica: 'Madera', valores: ['Nogal macizo', 'Roble chapado', 'Haya'] },
+        { caracteristica: 'Cristal', valores: ['Lateral', 'No', 'Lateral y frontal'] },
+        { caracteristica: 'Ventiladores', valores: ['3 incluidos', '1', '—'] },
+      ],
+      recomendada: 1,
+    });
+  });
+  add('📝 email', () => {
+    void talk.shape({ kind: 'lista' });
+    gallery.hide();
+    sheet.showDocument('Email a la tienda', 'Hola:\n\nMe interesa la caja Nogal Air con frontal de madera. ¿Podríais confirmarme si tenéis stock y el plazo de entrega a Madrid?\n\nGracias y un saludo,\nAna');
+  });
   for (const m of ['escuchando', 'pensando', 'hablando', 'trabajando'] as const) add(m, () => talk.setMode(m));
   for (const x of ente.expresiones) add(x, () => entity.setExpression(x as EnteExpression));
   for (const c of Object.keys(ente.colores)) add(c, () => talk.setColor(c));

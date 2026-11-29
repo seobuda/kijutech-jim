@@ -188,7 +188,7 @@ function runToolBlock(chat, block, send) {
 
 /** Qué enseñar mientras trabaja una herramienta lenta (los dominios de las páginas que abre). */
 function workingDetail(block) {
-  const urls = Array.isArray(block.input?.productos) ? block.input.productos.map((p) => p?.url) : [];
+  const urls = Array.isArray(block.input?.productos) ? block.input.productos.map((p) => p?.url) : block.input?.url ? [block.input.url] : [];
   return urls
     .map((u) => {
       try {

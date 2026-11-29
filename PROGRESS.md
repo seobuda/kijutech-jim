@@ -8,8 +8,9 @@
   (`server/fichas.js`), proxy de fotos firmado, galería (`src/ente/gallery.ts`), seguimiento, banco
   de encargos (`scripts/becario.mjs`, `docs/becario/`). Última medición: 7/8 encargos con 2+ fichas
   con foto. Suite: 58 pasan, 1 opcional saltado (tests por tandas: ver abajo).
-- Siguiente (método del becario, `docs/becario/encargos.md`): comparar en tabla, favoritos, avisar
-  si baja de precio, resumir una web, foto → "¿dónde compro esto?".
+- Hito 15 cerrado (`v0.15`): comparar, favoritos, vigilar precios, leer webs, documentos y foto →
+  comprar. Suite: 63 pasan, 1 opcional saltado.
+- Siguiente: hito 16 (rama `hito-16-avisos`): recordatorios y avisos con la app cerrada (Web Push).
 - `npm test` entero puede tardar >10 min: se puede lanzar por tandas
   (`npx playwright test tests/hito1.spec.ts …`).
 - Para el móvil: `npm run movil` en una terminal normal (la URL de cloudflared cambia en cada
@@ -20,7 +21,13 @@
   de saber si el usuario tiene Mac.
 
 ## Hito actual
-**Hito 14 completado** (v0.14): el becario. "Búscame una caja de PC con cristal y madera" → busca
+**Hito 15 completado** (v0.15): el becario, segunda parte. Comparativa en tabla, favoritos (♡, en el
+móvil), vigilancia de precios con aviso (app abierta), leer y resumir una web, documentos (emails) con
+Copiar/Compartir, y foto → "¿dónde lo compro?". Tests: `tests/hito15.spec.ts` con una tienda de mentira
+(`tests/tienda.ts`) cuyo precio se cambia en caliente.
+Siguiente: hito 16, recordatorios y avisos con la app cerrada (Web Push).
+
+**Hito 14** (v0.14): el becario. "Búscame una caja de PC con cristal y madera" → busca
 (localizado en España, sin webs que bloquean), abre 4–6 fichas en el servidor (JSON-LD/Open Graph),
 comprueba las fotos y enseña una galería con foto, precio, disponibilidad y tienda; "más fotos de la
 segunda", "quita las agotadas", avisa de precios sospechosos.

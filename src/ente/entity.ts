@@ -631,7 +631,7 @@ export class Entity {
     };
     const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
     el.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('button, a, #ente-panel li, #ente-camara, #ente-galeria')) return;
+      if ((e.target as HTMLElement).closest('button, a, #ente-panel li, #ente-camara, #ente-galeria, #ente-hoja')) return;
       const p = pos(e);
       this.pointers.set(e.pointerId, p);
       if (this.pointers.size === 2) {

@@ -265,10 +265,22 @@ export function parseFicha(html, pageUrl) {
   }
   const siteName = clean(meta['og:site_name'] ?? '', 40);
   const tienda = (siteName && !/^https?:|^www\.|\//i.test(siteName) && siteName) || new URL(base).hostname.replace(/^www\./, '');
+  // para comparar: descripción corta y características que publique la tienda
+  const descripcion = clean(product?.description || meta['og:description'] || meta['description'] || '', 260);
+  const specs = [].concat(product?.additionalProperty ?? [])
+    .map((p) => (p && typeof p === 'object' ? `${clean(p.name, 30)}: ${clean(p.value ?? '', 40)}` : ''))
+    .filter((s) => s.length > 3 && !s.endsWith(': '))
+    .slice(0, 8);
+  for (const [k, label] of [['color', 'color'], ['material', 'material'], ['weight', 'peso'], ['model', 'modelo']]) {
+    const v = product?.[k];
+    if (v && typeof v !== 'object' && specs.length < 10) specs.push(`${label}: ${clean(v, 40)}`);
+  }
   return {
     url: base,
     nombre,
     marca,
+    descripcion,
+    specs,
     precio,
     moneda: moneda || (precio != null ? 'EUR' : ''),
     disponibilidad,
@@ -305,10 +317,10 @@ function charsetOf(headers, body) {
   }
 }
 
-export async function getFicha(url) {
+export async function getFicha(url, { maxAgeMs = CACHE_MS } = {}) {
   const key = String(url);
   const hit = fichaCache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_MS) {
+  if (hit && Date.now() - hit.at < maxAgeMs) {
     if (hit.error) throw new FichaError(hit.error);
     return hit.ficha;
   }
@@ -365,7 +377,13 @@ function trimCache(map, max) {
 // ---------------------------------------------------------------------------------------------
 // Proxy de imágenes firmado
 // ---------------------------------------------------------------------------------------------
-const SECRET = crypto.randomBytes(32);
+// Secreto estable entre reinicios (los favoritos guardados en el móvil siguen enseñando sus fotos):
+// IMG_SECRET si existe; si no, derivado de las claves del servidor (nunca sale de aquí).
+const SECRET = process.env.IMG_SECRET
+  ? Buffer.from(process.env.IMG_SECRET)
+  : process.env.ANTHROPIC_API_KEY || process.env.APP_PIN
+    ? crypto.createHash('sha256').update(`img|${process.env.ANTHROPIC_API_KEY ?? ''}|${process.env.APP_PIN ?? ''}`).digest()
+    : crypto.randomBytes(32);
 const sign = (u, r) => crypto.createHmac('sha256', SECRET).update(`${u}\n${r}`).digest('base64url').slice(0, 22);
 
 /** URL local (/api/img) para mostrar una foto externa. Solo vale para fotos que ha firmado el servidor. */
@@ -490,6 +508,9 @@ export async function buildGaleria(input) {
       tienda: f.tienda,
       url: f.url,
       nota,
+      moneda: f.moneda,
+      descripcion: f.descripcion,
+      specs: f.specs,
       esProducto: f.esProducto,
       fotos: f.fotos.map((src) => proxied(src, f.url)),
     });
@@ -520,7 +541,8 @@ export async function buildGaleria(input) {
       const datos = [it.precio || 'precio no publicado', it.disponibilidad, it.valoracion && `${it.valoracion.nota}/${it.valoracion.de}${it.valoracion.opiniones ? ` (${it.valoracion.opiniones} opiniones)` : ''}`, it.tienda, `${it.fotos.length} foto${it.fotos.length === 1 ? '' : 's'}`, !it.esProducto && 'no es ficha de tienda']
         .filter(Boolean)
         .join(' · ');
-      return `${i + 1}. ${it.nombre} — ${datos}`;
+      const extra = [it.descripcion && `«${it.descripcion.slice(0, 140)}»`, it.specs?.length && it.specs.slice(0, 4).join('; ')].filter(Boolean).join(' ');
+      return `${i + 1}. ${it.nombre} — ${datos}${extra ? `\n   ${extra}` : ''}`;
     })
     .join('\n');
   const result =
@@ -530,4 +552,96 @@ export async function buildGaleria(input) {
       ? '\nSe han abierto pocas: si en los resultados de búsqueda hay otras fichas de producto que encajen, llama otra vez a mostrar_productos con las que ya se ven más esas (una sola vez); si no, sigue.'
       : '\nCuenta en una o dos frases cuál destacas y por qué. No leas la lista entera.');
   return { input: { ...(titulo && { titulo }), productos: items }, result };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Leer una página (artículo, noticia, receta…) para resumirla
+// ---------------------------------------------------------------------------------------------
+const MAX_TEXTO = 9000;
+
+/** Texto principal de un HTML: el <article> o <main> si lo hay; sin menús, scripts ni pies. */
+export function extractText(html, pageUrl) {
+  const meta = {};
+  for (const m of html.slice(0, 300_000).matchAll(/<meta\b[^>]*>/gi)) {
+    const a = attrs(m[0]);
+    const key = (a.property || a.name || '').toLowerCase();
+    if (key && a.content != null && !(key in meta)) meta[key] = a.content;
+  }
+  const titleTag = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '';
+  let fecha = meta['article:published_time'] || meta['date'] || '';
+  let autor = meta['author'] || '';
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      for (const n of walk(JSON.parse(m[1].trim()))) {
+        if (typeOf(n).some((t) => /Article|BlogPosting|Recipe|Report/.test(t))) {
+          fecha ||= n.datePublished ?? '';
+          autor ||= [].concat(n.author ?? []).map((a) => (typeof a === 'string' ? a : a?.name)).filter(Boolean).join(', ');
+        }
+      }
+    } catch {
+      /* JSON roto */
+    }
+  }
+  let body = html.replace(/<(script|style|noscript|svg|template|iframe|form|button|select)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ');
+  const pick = (tag) => {
+    const parts = [...body.matchAll(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'gi'))].map((m) => m[1]);
+    return parts.sort((a, b) => b.length - a.length)[0] ?? '';
+  };
+  const article = pick('article');
+  const main = pick('main');
+  body = article.length > 1500 ? article : main.length > 1500 ? main : (/<body[^>]*>([\s\S]*)<\/body>/i.exec(body)?.[1] ?? body);
+  body = body.replace(/<(nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi, ' ');
+  const text = decodeEntities(
+    body
+      .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/blockquote|\/section)\b[^>]*>/gi, '\n')
+      .replace(/<li\b[^>]*>/gi, '\n• ')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .split('\n')
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    // fuera las líneas muy cortas (restos de menús, botones, migas)
+    .filter((l) => l.length >= 40 || /^• .{12,}/.test(l))
+    .join('\n');
+  return {
+    url: String(pageUrl),
+    titulo: clean(meta['og:title'] || titleTag, 140),
+    sitio: clean(meta['og:site_name'] ?? '', 40) || new URL(pageUrl).hostname.replace(/^www\./, ''),
+    fecha: clean(fecha, 30),
+    autor: clean(autor, 60),
+    texto: text.length > MAX_TEXTO ? text.slice(0, MAX_TEXTO) + '…' : text,
+  };
+}
+
+export async function leerPagina(url) {
+  const res = await safeFetch(url, { accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', timeoutMs: PAGE_TIMEOUT_MS, maxBytes: PAGE_MAX_BYTES });
+  const type = res.headers.get('content-type') ?? '';
+  if (/pdf/i.test(type)) throw new FichaError('Es un PDF: todavía no sé leer PDF desde un enlace');
+  if (type && !/html|xml|text\/plain/i.test(type)) throw new FichaError('No es una página de texto');
+  const html = charsetOf(res.headers, res.body).decode(res.body);
+  if (/<title[^>]*>\s*(Just a moment\.\.\.|Attention Required!|Access Denied)\s*<\/title>/i.test(html)) throw new FichaError('La web no deja entrar a robots');
+  const p = /text\/plain/i.test(type) ? { url: String(res.url), titulo: '', sitio: new URL(res.url).hostname, fecha: '', autor: '', texto: html.slice(0, MAX_TEXTO) } : extractText(html, res.url);
+  if (p.texto.length < 200) throw new FichaError('La página casi no tiene texto (puede que se cargue con JavaScript)');
+  return p;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Precios vigilados: el móvil guarda la lista y pregunta al abrir la app (y cada rato)
+// ---------------------------------------------------------------------------------------------
+export async function preciosHandler(req, res) {
+  const list = Array.isArray(req.body?.vigilados) ? req.body.vigilados.slice(0, 12) : [];
+  // fresco: sin caché (comprobación pedida a mano); si no, vale lo leído en los últimos 10 min
+  const maxAgeMs = req.body?.fresco ? 0 : 10 * 60_000;
+  const out = await Promise.all(
+    list.map(async (v) => {
+      const url = String(v?.url ?? '');
+      try {
+        const f = await getFicha(url, { maxAgeMs });
+        return { url, precio: f.precio, moneda: f.moneda, precioTexto: formatPrecio(f.precio, f.moneda), disponibilidad: f.disponibilidad };
+      } catch (err) {
+        return { url, error: err instanceof FichaError ? err.message : 'No se pudo abrir' };
+      }
+    }),
+  );
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ precios: out });
 }

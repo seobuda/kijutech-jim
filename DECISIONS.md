@@ -369,3 +369,22 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
   porque tarda y su resultado varía.
 - **La galería es un elemento aparte del panel.** Convive con el ente pequeño (forma "lista"); cualquier
   otra forma la recoge. `ver_producto` la vuelve a enseñar si se había recogido.
+
+## Hito 15: el becario, segunda parte
+- **Favoritos y precios vigilados viven en el móvil** (`localStorage`), sin base de datos: el servidor no
+  guarda nada del usuario. Claude los conoce por la línea de contexto. Las fotos de los favoritos siguen
+  funcionando tras reiniciar el servidor porque la firma del proxy usa un secreto estable (`IMG_SECRET`,
+  o derivado de las claves del servidor).
+- **Vigilancia de precios sin servidor de tareas**: el móvil pregunta a `/api/precios` al abrir la app y
+  cada media hora (también en segundo plano mientras el sistema no congele la página). Si baja del
+  objetivo, sin objetivo si baja del último precio visto, o si vuelve a haber stock: aviso automático
+  para Claude y, si el usuario lo permitió, notificación del sistema. **Con la app cerrada no avisa**:
+  para eso hace falta Web Push (siguiente hito). El botón de permiso lo dice con honestidad.
+- **Comparativa**: Claude rellena las filas; el precio siempre sale de la ficha, como primera fila, y no
+  se repite si Claude lo añade. Lo que no sabe, "—".
+- **Leer páginas** con nuestro propio lector (no la herramienta `web_fetch` de Anthropic): mismo control
+  de red (SSRF), se ve en pantalla qué está leyendo y sirve para cualquier URL que pegue el usuario. Se
+  queda con el `<article>`/`<main>` y quita menús y pies; máximo 9.000 caracteres. PDF, pendiente.
+- **Documentos** (`mostrar_documento`): texto completo en pantalla con Copiar y Compartir (hoja nativa
+  del móvil). En voz, una sola frase: leer un email entero en voz alta no sirve.
+- **Foto → comprar**: solo con el prompt (visión + búsqueda + fichas). No hizo falta código nuevo.

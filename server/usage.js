@@ -32,6 +32,7 @@ export const LIMITS = {
     diag: 30,
     // fotos de las fichas (gratis, pero cada una es una descarga del servidor)
     img: num(process.env.RATE_IMG_MIN, 240),
+    precios: 6,
   },
 };
 
