@@ -162,6 +162,19 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
 
 Detalle y lo que falta para cobrar: `docs/investigacion/10-auditoria-producto.md`.
 
+### El becario (hito 14)
+
+- **"Búscame una caja de PC con cristal y madera"**: busca, abre las fichas de producto en el
+  servidor y enseña una **galería** con foto, nombre, precio, disponibilidad y tienda (los datos de la
+  página en ese momento). Toca una tarjeta para ver todas sus fotos; "Ver en la tienda" abre la página.
+- Seguimiento: "enséñame más fotos de la segunda", "¿cuál es la más barata?", "quita las agotadas".
+  También abre los enlaces de producto que le pegues.
+- Avisa si un precio parece de tienda fraudulenta o si la ficha no es exactamente lo pedido.
+- Las tiendas que bloquean a robots (Amazon, PcComponentes, Decathlon…) se esquivan; no se saltan.
+- Banco de encargos para medir mejoras: `node scripts/becario.mjs` (método y resultados en
+  `docs/becario/`).
+- En `/ente/debug`: **🛒 galería** y **🛒 ficha 3**, sin gastar API.
+
 ## Qué funciona (verificado)
 
 Todo se ha verificado con los tests automáticos (`npm test`), que usan Playwright con pantalla
@@ -252,7 +265,11 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    pantalla de inicio desde `/ente`: el icono debe ser el negro con glifos. Activa el modo avión
    con la app abierta: debe salir «sin conexión»; quítalo y debe desaparecer. Activa
    «Conversación» y vete a otra app: al volver debe estar apagado. Mira `/privacidad`.
-13. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
+13. **Hito 14 (becario) en el iPhone**: en `/ente` di "búscame unos auriculares con cancelación de
+   ruido". Comprueba que las tarjetas se pasan bien con el dedo (sin mover la página), que al tocar una
+   se ven sus fotos en grande, que "Ver en la tienda" abre Safari y que al volver sigue la galería.
+   Después di "enséñame más fotos de la segunda" y "¿cuál es la más barata?".
+14. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
 
 ## Tests
 
@@ -289,6 +306,8 @@ npm test                          # compila y ejecuta todos los tests (~2-3 min)
 | `PRICE_*` | ver `.env.example` | Precios para estimar el coste |
 | `ADMIN_TOKEN` | — | Activa `/api/admin/uso` (12 caracteres o más) |
 | `TRUST_PROXY` | `loopback` | Proxy de confianza para la IP real |
+| `SEARCH_COUNTRY` / `SEARCH_TIMEZONE` / `SEARCH_CITY` | `ES` / `Europe/Madrid` / — | Ubicación para las búsquedas web |
+| `RATE_IMG_MIN` | `240` | Fotos de fichas por minuto y sesión |
 
 > ⚠️ OpenAI ha anunciado que `gpt-4o-mini-tts` **deja de funcionar el 6 de enero de 2027**. Su
 > sustituto usa otra API (Realtime). El cambio está aislado en `server/voice.js`.

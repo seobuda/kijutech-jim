@@ -4,9 +4,14 @@
 - Hito 13 cerrado (`v0.13`). El "corte por memoria" era en realidad el servidor cayéndose: al
   interrumpir a Mark, el audio de `/api/tts` abortado lanzaba un error sin capturar
   (arreglado con `pipeline` en `server/voice.js`). Suite completa: 52 pasan, 1 opcional saltado.
-- Siguiente: hito 14 "becario" (rama `hito-14-becario`): fichas de producto con foto y precio
-  reales, proxy de imágenes, galería en el ente, seguimiento ("la segunda", "la más barata") y
-  `docs/becario/encargos.md` con encargos simulados que se convierten en tests.
+- Hito 14 cerrado (`v0.14`): el becario. Fichas de producto con foto y precio reales
+  (`server/fichas.js`), proxy de fotos firmado, galería (`src/ente/gallery.ts`), seguimiento, banco
+  de encargos (`scripts/becario.mjs`, `docs/becario/`). Última medición: 7/8 encargos con 2+ fichas
+  con foto. Suite: 58 pasan, 1 opcional saltado (tests por tandas: ver abajo).
+- Siguiente (método del becario, `docs/becario/encargos.md`): comparar en tabla, favoritos, avisar
+  si baja de precio, resumir una web, foto → "¿dónde compro esto?".
+- `npm test` entero puede tardar >10 min: se puede lanzar por tandas
+  (`npx playwright test tests/hito1.spec.ts …`).
 - Para el móvil: `npm run movil` en una terminal normal (la URL de cloudflared cambia en cada
   arranque; abrir `/ente`). El puerto 3000 lo usa otra app del PC; `movil` usa el 3001.
 - Hablado con el usuario (sin decidir): app iOS sin App Store. Recomendado: seguir con la PWA;
@@ -15,7 +20,12 @@
   de saber si el usuario tiene Mac.
 
 ## Hito actual
-**Hito 13 completado, pendiente de cerrar** (v0.13): el ente como producto. Control de coste (presupuesto diario y
+**Hito 14 completado** (v0.14): el becario. "Búscame una caja de PC con cristal y madera" → busca
+(localizado en España, sin webs que bloquean), abre 4–6 fichas en el servidor (JSON-LD/Open Graph),
+comprueba las fotos y enseña una galería con foto, precio, disponibilidad y tienda; "más fotos de la
+segunda", "quita las agotadas", avisa de precios sospechosos.
+
+**Hito 13** (v0.13): el ente como producto. Control de coste (presupuesto diario y
 límite por minuto, panel del dueño), PIN robusto (IP real, bloqueo global, barrido de sesiones,
 salir), cabeceras de seguridad, salud y apagado limpio; bienvenida con ideas, ⚙ ajustes, aviso sin
 conexión, PWA propia con service worker y `/privacidad`; arreglos de uso real de la auditoría de
