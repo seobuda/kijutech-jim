@@ -13,6 +13,7 @@ const COOKIE = 'ente_sid';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 días
 const INVITACION_MS = 1000 * 60 * 60 * 24 * 7; // 7 días
 const MAX_FAILS = 5;
+const MAX_FAILS_IP = 15; // una oficina entera sale por la misma dirección
 const LOCK_MS = 60 * 1000;
 // límite global: una clave corta no aguanta un ataque repartido entre muchas IP
 const GLOBAL_MAX_FAILS = Number(process.env.PIN_GLOBAL_MAX_FAILS) || 30;
@@ -28,14 +29,18 @@ const iguales = (a, b) => crypto.timingSafeEqual(Buffer.from(resumen(a)), Buffer
 const SCRYPT = { N: 2 ** 14, r: 8, p: 5 };
 let calculando = 0;
 const esperan = [];
-async function deriva(clave, sal, { N, r, p } = SCRYPT) {
+/** @param sigue se mira al llegar el turno: si dice que no, no se calcula (devuelve null) */
+async function deriva(clave, sal, { N, r, p } = SCRYPT, sigue = () => true) {
   if (calculando >= 2) await new Promise((ok) => esperan.push(ok));
-  calculando++;
+  else calculando++;
   try {
+    if (!sigue()) return null;
     return await new Promise((ok, mal) => crypto.scrypt(clave.normalize('NFKC'), sal, 32, { N, r, p, maxmem: 64 * 1024 * 1024 }, (e, k) => (e ? mal(e) : ok(k))));
   } finally {
-    calculando--;
-    esperan.shift()?.();
+    // el hueco pasa directamente al siguiente
+    const otro = esperan.shift();
+    if (otro) otro();
+    else calculando--;
   }
 }
 async function cifraClave(clave) {
@@ -44,10 +49,11 @@ async function cifraClave(clave) {
   return ['scrypt', SCRYPT.N, SCRYPT.r, SCRYPT.p, sal.toString('base64url'), k.toString('base64url')].join('$');
 }
 const DE_PEGA = `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${Buffer.alloc(16).toString('base64url')}$${Buffer.alloc(32).toString('base64url')}`;
-async function claveVale(clave, guardada) {
+async function claveVale(clave, guardada, sigue) {
   // si el usuario no existe se calcula igual: tardar menos diría quién tiene cuenta
   const [, N, r, p, sal, k] = (guardada ?? DE_PEGA).split('$');
-  const mia = await deriva(clave, Buffer.from(sal, 'base64url'), { N: +N, r: +r, p: +p });
+  const mia = await deriva(clave, Buffer.from(sal, 'base64url'), { N: +N, r: +r, p: +p }, sigue);
+  if (!mia) return null;
   return crypto.timingSafeEqual(mia, Buffer.from(k, 'base64url')) && !!guardada;
 }
 
@@ -168,26 +174,24 @@ export function createAuth(pin, alBorrar = () => undefined) {
     globalFails = globalFails.filter((t) => now - t < GLOBAL_WINDOW_MS);
   }, 60_000).unref();
 
-  /** ¿Demasiados fallos? Contesta 429 y devuelve true. */
-  function frenado(res, claves) {
+  /** Por qué no se admiten más intentos ahora, o ''. */
+  function freno(claves) {
     const now = Date.now();
-    if (claves.some((k) => fails.get(k)?.until > now)) {
-      res.status(429).json({ error: 'Demasiados intentos. Espera un minuto.' });
-      return true;
-    }
+    if (claves.some((k) => fails.get(k)?.until > now)) return 'Demasiados intentos. Espera un minuto.';
     globalFails = globalFails.filter((t) => now - t < GLOBAL_WINDOW_MS);
-    if (globalFails.length >= GLOBAL_MAX_FAILS) {
-      res.status(429).json({ error: 'Demasiados intentos. Espera unos minutos.' });
-      return true;
-    }
-    return false;
+    return globalFails.length >= GLOBAL_MAX_FAILS ? 'Demasiados intentos. Espera unos minutos.' : '';
+  }
+  function frenado(res, claves) {
+    const error = freno(claves);
+    if (error) res.status(429).json({ error });
+    return !!error;
   }
   function fallo(claves) {
     const now = Date.now();
     for (const k of claves) {
       const f = fails.get(k);
       const count = (f && !(f.until && f.until <= now) ? f.count : 0) + 1;
-      fails.set(k, { count, at: now, until: count >= MAX_FAILS ? now + LOCK_MS : 0 });
+      fails.set(k, { count, at: now, until: count >= (k.startsWith('ip:') ? MAX_FAILS_IP : MAX_FAILS) ? now + LOCK_MS : 0 });
     }
     globalFails.push(now);
   }
@@ -198,14 +202,17 @@ export function createAuth(pin, alBorrar = () => undefined) {
     const usuario = usuarioDe(req.body?.usuario);
     const claves = [ipDe(req), `u:${usuario}`];
     if (frenado(res, claves)) return;
-    // el fallo se apunta antes de calcular: muchos intentos a la vez no se cuelan por el hueco
-    fallo(claves);
     const f = usuario && (await consulta('select id, clave from personas where usuario = $1', [usuario]))[0];
-    const vale = await claveVale(String(req.body?.clave ?? '').slice(0, 200), f?.clave);
+    // el freno se vuelve a mirar cuando le toca: mil intentos a la vez no se cuelan mientras se calcula el primero
+    const vale = await claveVale(String(req.body?.clave ?? '').slice(0, 200), f?.clave, () => !freno(claves));
+    if (vale === null) return void frenado(res, claves);
     const p = vale && personas.get(f.id);
-    if (!p) return res.status(401).json({ error: 'Usuario o clave incorrectos' });
-    claves.forEach((k) => fails.delete(k));
-    globalFails.pop();
+    if (!p) {
+      fallo(claves);
+      return res.status(401).json({ error: 'Usuario o clave incorrectos' });
+    }
+    // solo la cuenta: entrar en la propia no da más intentos contra las demás
+    fails.delete(`u:${usuario}`);
     if (!p.activa) return res.status(403).json({ error: 'Esta cuenta no tiene acceso ahora mismo' });
     await abreSesion(req, res, p);
   }
