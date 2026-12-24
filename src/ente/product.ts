@@ -1,6 +1,7 @@
 // Lo que hace falta para que alguien nuevo lo use sin explicaciones: bienvenida con ideas tocables,
 // ajustes (voz, sonidos, uso de hoy, borrar conversación, privacidad, salir) y aviso sin conexión.
 import { apiFetch } from '../chat/session';
+import type { Cuaderno } from './cuaderno';
 
 const WELCOME_KEY = 'ente-bienvenida';
 
@@ -39,6 +40,8 @@ export interface ProductDeps {
   /** Borra la conversación y lo que hay en pantalla. */
   borrar: () => Promise<void>;
   say: (texto: string) => void;
+  /** Permiso para guardar lo que se habla. */
+  cuaderno: Cuaderno;
   /** Avisos con la app cerrada (recordatorios y precios, por Web Push). */
   avisos?: { supported: () => boolean; get: () => boolean; set: (on: boolean) => Promise<string> };
 }
@@ -48,6 +51,7 @@ export class Product {
   private sheet: HTMLElement;
   private welcome: HTMLElement;
   private offline: HTMLElement;
+  private permiso: HTMLElement;
 
   constructor(
     private root: HTMLElement,
@@ -61,12 +65,16 @@ export class Product {
     this.sheet.hidden = true;
     this.sheet.setAttribute('role', 'dialog');
     this.sheet.setAttribute('aria-label', 'Ajustes');
+    this.permiso = this.make('div', 'ente-permiso');
+    this.permiso.hidden = true;
+    this.permiso.setAttribute('role', 'dialog');
+    this.permiso.setAttribute('aria-label', 'Guardar conversaciones');
     this.offline = this.make('div', 'ente-offline');
     this.offline.hidden = navigator.onLine !== false;
     this.offline.setAttribute('role', 'status');
     this.offline.textContent = 'Sin conexión: lo que digas no me llegará';
     // las hojas, sobre toda la app (y por debajo de la pantalla del PIN); el aviso, dentro del escenario
-    document.body.append(this.welcome, this.sheet);
+    document.body.append(this.welcome, this.sheet, this.permiso);
     root.append(this.offline);
     window.addEventListener('online', () => (this.offline.hidden = true));
     window.addEventListener('offline', () => (this.offline.hidden = false));
@@ -82,6 +90,30 @@ export class Product {
 
   get firstTime() {
     return !readFlag(WELCOME_KEY);
+  }
+
+  /** Una vez por móvil: ¿se puede guardar lo que hablemos? Las dos respuestas pesan lo mismo. */
+  askNotebook(luego: () => void) {
+    const h = this.make('h2', '');
+    h.textContent = '¿Guardo lo que hablemos?';
+    const p = this.make('p', '');
+    p.textContent = 'Serviría para mejorarme. Lo leerá quien me ha creado, con ayuda de una inteligencia artificial, y se borra a los 90 días. No guardo tu voz ni tus fotos.';
+    const p2 = this.make('p', 'consejo');
+    p2.textContent = 'Si dices que no, funciono igual. Puedes cambiarlo o borrarlo en Ajustes.';
+    const fila = this.make('div', 'opciones');
+    for (const [texto, si] of [['No, gracias', false], ['Sí, guárdalo', true]] as const) {
+      const b = this.make('button', '') as HTMLButtonElement;
+      b.type = 'button';
+      b.textContent = texto;
+      b.addEventListener('click', async () => {
+        this.permiso.hidden = true;
+        if (!(await this.d.cuaderno.elige(si)) && si) this.d.say('No he podido activarlo. Prueba en Ajustes.');
+        luego();
+      });
+      fila.append(b);
+    }
+    this.permiso.replaceChildren(h, p, p2, fila);
+    this.permiso.hidden = false;
   }
 
   /** Tarjeta de bienvenida: qué es, qué no es y por dónde empezar. */
@@ -183,11 +215,27 @@ export class Product {
       avisosRow.push(note);
     }
 
+    // guardar lo que se habla: interruptor y, aparte, borrar lo ya guardado
+    const cuad = this.d.cuaderno;
+    const cuadNota = this.make('div', 'uso-avisos');
+    cuadNota.setAttribute('role', 'status');
+    const cuadFila = toggle('Guardar lo que hablo', () => cuad.permiso, () => undefined);
+    const cuadInput = cuadFila.querySelector('input')!;
+    cuadInput.addEventListener('change', async () => {
+      cuadInput.disabled = true;
+      const ok = await cuad.elige(cuadInput.checked);
+      cuadInput.checked = cuad.permiso;
+      cuadInput.disabled = false;
+      cuadNota.textContent = !ok ? 'No se ha podido cambiar.' : cuad.permiso ? 'Se guarda 90 días, para mejorarme.' : 'Ya no guardo nada nuevo. Lo anterior sigue hasta que lo borres.';
+    });
+
     s.append(
       h,
       toggle('Voz', this.d.voz.get, this.d.voz.set),
       toggle('Sonidos', this.d.sonidos.get, this.d.sonidos.set),
       ...avisosRow,
+      cuadFila,
+      cuadNota,
       uso,
       action('Ideas para empezar', () => {
         this.closeSettings();
@@ -196,7 +244,10 @@ export class Product {
       action('Borrar la conversación', async () => {
         await this.d.borrar();
         this.closeSettings();
-        this.d.say('He olvidado esta conversación. Empezamos de cero.');
+        this.d.say(cuad.permiso ? 'Empezamos de cero. Lo guardado para mejorarme se borra aparte, en Ajustes.' : 'He olvidado esta conversación. Empezamos de cero.');
+      }),
+      action('Borrar lo guardado de mí', async () => {
+        cuadNota.textContent = (await cuad.borra()) ? 'Borrado.' : 'No se ha podido borrar. Prueba otra vez.';
       }),
       priv,
       action('Cerrar sesión', async () => {

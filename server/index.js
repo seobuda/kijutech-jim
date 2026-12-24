@@ -11,6 +11,7 @@ import { chatHandler, resetHandler, CONFIG as CHAT_CONFIG } from './chat.js';
 import { ttsHandler, sttHandler, VOICE_CONFIG } from './voice.js';
 import { guard, allowRate, sessionUsage, globalUsage, LIMITS } from './usage.js';
 import { imgHandler, preciosHandler } from './fichas.js';
+import { apuntaDiag, apuntaPeticion, borrarHandler, permisoHandler, startCuaderno } from './cuaderno.js';
 import { clave, suscribir, sincronizar, probar, tickHandler, startAvisos } from './avisos.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -94,7 +95,12 @@ app.get('/api/uso', (req, res) => res.json(sessionUsage(req.markSession)));
 app.use('/api', (req, res, next) => {
   if (!/^\/(tts|stt|chat)$/.test(req.path)) return next();
   const start = Date.now();
-  res.on('finish', () => console.log(`[api] ${req.method} ${req.path} ${res.statusCode} ${Date.now() - start} ms`));
+  const ruta = req.path;
+  res.on('finish', () => {
+    const ms = Date.now() - start;
+    console.log(`[api] ${req.method} ${ruta} ${res.statusCode} ${ms} ms`);
+    apuntaPeticion(req.markSession, ruta, res.statusCode, ms);
+  });
   next();
 });
 
@@ -104,10 +110,15 @@ app.post('/api/diag', guard('diag'), (req, res) => {
   const e = String(req.body?.e ?? '').slice(0, 40);
   const d = JSON.stringify(req.body?.d ?? '').slice(0, 400);
   console.log(`[diag ${sid}] ${e} ${d}`);
+  apuntaDiag(req.markSession, e, req.body?.d);
   res.status(204).end();
 });
 app.post('/api/chat', guard('chat'), jsonPhoto, chatHandler);
 app.post('/api/chat/reset', resetHandler);
+// cuaderno de uso: permiso de la persona para guardar su texto, y borrarlo
+const ritmoCuaderno = (req, res, next) => (allowRate(req.markSession, 'cuaderno') ? next() : res.status(429).json({ error: 'Espera un poco' }));
+app.post('/api/cuaderno', ritmoCuaderno, permisoHandler);
+app.post('/api/cuaderno/borrar', ritmoCuaderno, borrarHandler);
 // fotos de las fichas de producto (solo las que ha firmado el propio servidor)
 app.get('/api/img', (req, res, next) => (allowRate(req.markSession, 'img') ? next() : res.status(429).end()), imgHandler);
 // avisos con la app cerrada (Web Push): clave pública, suscripción y listas del móvil
@@ -154,6 +165,7 @@ app.use((err, req, res, next) => {
 });
 
 startAvisos();
+startCuaderno();
 const server = app.listen(PORT, () => {
   console.log(`[mark] Servidor escuchando en http://localhost:${PORT}`);
   console.log(`[mark] Claude: ${CHAT_CONFIG.model} (effort ${CHAT_CONFIG.effort}, búsqueda ${CHAT_CONFIG.webSearch})`);

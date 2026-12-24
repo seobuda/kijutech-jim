@@ -11,7 +11,7 @@ const BASE = `http://localhost:${PORT}`;
 const encargos = JSON.parse(fs.readFileSync('docs/becario/encargos.json', 'utf8')).filter((e) => e.tipo === 'producto');
 const limit = Number(process.argv[2]) || encargos.length;
 
-const server = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(PORT), APP_PIN: PIN }, stdio: ['ignore', 'pipe', 'pipe'] });
+const server = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(PORT), APP_PIN: PIN, USO_REGISTRO: 'off' }, stdio: ['ignore', 'pipe', 'pipe'] });
 const serverLog = [];
 server.stdout.on('data', (d) => serverLog.push(String(d)));
 server.stderr.on('data', (d) => serverLog.push(String(d)));

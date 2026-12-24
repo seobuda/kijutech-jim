@@ -18,7 +18,7 @@ async function loginEnte(page: Page, path = '/ente') {
 
 /** Un servidor aparte (otro puerto, otro PIN, otros límites) para probar bloqueos sin afectar al resto. */
 async function startServer(port: number, env: Record<string, string>): Promise<ChildProcess> {
-  const p = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(port), ...env }, stdio: 'ignore' });
+  const p = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(port), USO_REGISTRO: 'off', ...env }, stdio: 'ignore' });
   for (let i = 0; i < 100; i++) {
     try {
       if ((await fetch(`http://localhost:${port}/api/health`)).ok) return p;
@@ -115,7 +115,7 @@ test.describe('Hito 13: producto', () => {
     const priv = await request.get('/privacidad');
     expect(priv.ok()).toBe(true);
     const txt = await priv.text();
-    expect(txt).toContain('No guardamos tus conversaciones');
+    expect(txt).toContain('Solo guardamos tus conversaciones si nos dices que sí');
     expect(txt).toContain('024');
     // PWA
     const man = await (await request.get('/ente.webmanifest')).json();
@@ -224,7 +224,7 @@ test.describe('Hito 13: producto', () => {
       e.panelCtl.showList(['uno', 'dos']);
       e.timerCtl.start(5, 'prueba');
     });
-    await sheet.locator('button', { hasText: 'Borrar' }).click();
+    await sheet.locator('button', { hasText: 'Borrar la conversación' }).click();
     await expect(sheet).toBeHidden();
     expect(await ente(page, (e) => [e.panel.kind, e.timer.running])).toEqual(['', false]);
     await expect(page.locator('#subtitulo')).toContainText('olvidado');

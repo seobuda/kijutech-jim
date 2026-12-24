@@ -38,6 +38,7 @@ export const LIMITS = {
     img: num(process.env.RATE_IMG_MIN, 240),
     precios: 6,
     avisos: 30,
+    cuaderno: 20,
   },
 };
 
