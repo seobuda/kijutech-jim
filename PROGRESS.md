@@ -24,8 +24,10 @@
   (falta Container Station): mismo túnel, se apaga aquí y se enciende allí.
   La wiki Outline de la agencia NO es de este proyecto: la monta el usuario y luego se conecta.
 - Hito 24 (`v0.24`, 24-dic-2026): Mark borrado; cuentas por persona, memoria por niveles y pantalla para
-  verla (`server/memoria.js`, `src/ente/recuerdos.ts`). **Sin desplegar hasta que el usuario lo autorice.** Al
-  desplegar: copia de la base antes, `npm run docker`, y crear la primera cuenta con el PIN enseguida.
+  verla (`server/memoria.js`, `src/ente/recuerdos.ts`). Publicado el 24-dic-2026.
+  Falta que el usuario cree la primera cuenta con el PIN y complete el responsable en `privacidad.html`.
+  Vuelta atrás: imagen `ente:v0.23` y copia `antes-v0.24.dump` en el volumen de copias (borrarla cuando ya no
+  haga falta: no caduca sola).
 - No lanzar a la vez en tandas distintas hito14, 15 y 16: comparten el puerto 3198.
 - Por tandas en paralelo, cada una con su servidor: `TEST_PORT=3111 npx playwright test hito18`.
 - Siguiente: más encargos del becario (`docs/becario/encargos.md`): horarios (trenes), sitios para
