@@ -9,5 +9,6 @@ playwright-report/
 tests/screenshots/
 .movil-url
 data/
-despliegue/.env
+despliegue/*.env
+!despliegue/ejemplo.env
 despliegue/datos-prueba/

@@ -1,0 +1,12 @@
+# Lo que cambia al montar el despliegue en este PC (`npm run docker`): una puerta solo para este
+# ordenador y los datos en volúmenes de Docker, porque PostgreSQL no va bien sobre carpetas de Windows.
+services:
+  ente:
+    ports: ["127.0.0.1:3050:3000"]
+  bd:
+    volumes: !override ["bd:/var/lib/postgresql/data"]
+  copias:
+    volumes: !override ["copias:/copias"]
+volumes:
+  bd:
+  copias:
