@@ -7,7 +7,7 @@ import { parseFicha, assertPublicUrl, formatPrecio } from '../server/fichas.js';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-async function loginEnte(page: Page, path = '/ente') {
+async function loginEnte(page: Page, path = '/') {
   await page.goto(path);
   await page.locator('#pin-input').fill(TEST_PIN);
   await page.locator('#pin-btn').click();
@@ -92,7 +92,7 @@ test.describe('Hito 14: el becario (fichas de producto con foto)', () => {
 
   test('galería en pantalla: tarjetas, ficha con fotos que se pasan y volver (panel de pruebas)', async ({ page }) => {
     const errors = watchErrors(page);
-    await loginEnte(page, '/ente/debug');
+    await loginEnte(page, '/debug');
     await page.getByRole('button', { name: '🛒 galería' }).click();
     const cards = page.locator('#ente-galeria .gal-ficha');
     await expect(cards).toHaveCount(3);

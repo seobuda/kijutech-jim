@@ -68,11 +68,11 @@ gesto, escena, estado, objeto y para el cartel.
 - **Añadir a la pantalla de inicio** (PWA): en iPhone, en Safari, Compartir → "Añadir a pantalla
   de inicio". En Android, en Chrome, menú ⋮ → "Añadir a pantalla de inicio".
 
-## El ente (`/ente`)
+## El ente (`/`)
 
 Un segundo cuerpo para el mismo cerebro: un ser hecho de miles de glifos de código (ceros, unos y
 símbolos) sobre fondo negro, con dos ojos que conserva siempre. Perfil adulto, pensado para
-productividad. Se abre en **`/ente`** (por ejemplo `https://….trycloudflare.com/ente`; `npm run
+productividad. Se abre en **la raíz** (Mark está en `/mark`) (por ejemplo `https://….trycloudflare.com`; `npm run
 movil` imprime los dos enlaces y el QR va al ente). El PIN, el micrófono, el modo conversación y
 el silencio funcionan igual que con Mark; su conversación es independiente.
 
@@ -139,7 +139,7 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
   - **Investiga**: se ve la búsqueda real y los títulos de las fuentes que ha encontrado.
   - "Vuelve a tu forma", "ponte morado" (colores: menta, verde, cian, azul, morado, rosa, rojo,
     naranja, amarillo, blanco), y expresiones de los ojos.
-- Panel de pruebas sin gastar API: **`/ente/debug`** (formas, estados, ojos, colores, saltar,
+- Panel de pruebas sin gastar API: **`/debug`** (formas, estados, ojos, colores, saltar,
   bostezo, vuelta, jugar, bailar, aplauso, adivinar, piedra-papel-tijera y gestos simulados).
 - Ahorro: en reposo dibuja a 30 fps y se para con la pestaña oculta. Respeta "reducir movimiento".
 
@@ -153,14 +153,14 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
   pesa, en coral si urge y unida a lo que se relaciona. Sobrevive a cerrar la app; «Recoger» lo borra.
 - **Dos botones**: el micrófono y «Escribir», que abre teclado, cámara, conversación, voz y ajustes. Si
   pone "Micrófono cerrado", no te está oyendo.
-- El cuerpo es 3D (WebGL). `/ente?sin3d` fuerza el cuerpo antiguo.
+- El cuerpo es 3D (WebGL). `/?sin3d` fuerza el cuerpo antiguo.
 
 ### Como producto (hito 13)
 
 - **Primera vez**: tarjeta de bienvenida con 6 ideas que se tocan para probarlas (transformarse,
   foco, lista, dibujo, juego, noticias). No vuelve a salir; está en Ajustes → «Ideas para empezar».
 - **Ajustes** (en «Escribir»): voz, sonidos, uso de hoy (barra), borrar la conversación, privacidad y cerrar sesión.
-- **Instalable**: icono y manifest propios del ente; abre sin conexión (service worker en `/ente`).
+- **Instalable**: icono y manifest propios del ente; abre sin conexión (service worker en la raíz).
   Sin red, aparece «sin conexión».
 - **No se pierde nada al recargar**: el foco en marcha y la lista (con sus tachados) vuelven; si
   el foco terminó con la app cerrada, el ente te pregunta cómo fue.
@@ -189,7 +189,7 @@ Detalle y lo que falta para cobrar: `docs/investigacion/10-auditoria-producto.md
   cuaderno de uso. Las conversaciones siguen solo en memoria, salvo el cuaderno con permiso.
 - **En este PC**: `npm run movil` arranca la base sola (hace falta Docker abierto; `npm run bd` la arranca a mano).
   Sin Docker el ente funciona, pero no guarda nada. Las pruebas sí lo necesitan.
-- **Como en el NAS, pero en este PC**: `npm run docker` lo monta entero en http://localhost:3050/ente y lo deja en
+- **Como en el NAS, pero en este PC**: `npm run docker` lo monta entero en http://localhost:3050 y lo deja en
   marcha. `npm run docker -- stop` lo para; con un `APP_PIN` de 8 caracteres o más
   enciende también el túnel de `ente.kijutech.com`; después de cambiar el código, `npm run docker` lo actualiza.
 - **En el NAS o un servidor**: `docker build -t ente:local .` y `despliegue/compose.yaml` con las variables de
@@ -209,7 +209,7 @@ Detalle y lo que falta para cobrar: `docs/investigacion/10-auditoria-producto.md
 - Las tiendas que bloquean a robots (Amazon, PcComponentes, Decathlon…) se esquivan; no se saltan.
 - Banco de encargos para medir mejoras: `node scripts/becario.mjs` (método y resultados en
   `docs/becario/`).
-- En `/ente/debug`: **🛒 galería**, **🛒 ficha 3**, **📊 comparar** y **📝 email**, sin gastar API.
+- En `/debug`: **🛒 galería**, **🛒 ficha 3**, **📊 comparar** y **📝 email**, sin gastar API.
 
 ### El becario, segunda parte (hito 15)
 
@@ -262,7 +262,7 @@ de móvil (390×844), capturas revisadas a ojo y **llamadas reales** a Claude y 
   PIN, la cookie segura, el chat en streaming, las herramientas y la voz. Lo probé con
   Playwright contra la URL pública, pero desde el ordenador.
 
-- **El ente (`/ente`, hito 9)**, en Chromium con pantalla de móvil y llamadas reales a Claude:
+- **El ente (`/`, hito 9)**, en Chromium con pantalla de móvil y llamadas reales a Claude:
   se dibuja y se mueve solo, cambia a todas sus formas, las expresiones de los ojos se ven, y
   Claude lo maneja: "Transfórmate en un perro" → forma de 🐶; "organízame…" → lista de 3 puntos;
   "temporizador de 25 minutos" → reloj; al acabar un temporizador, el aviso automático hace que
@@ -306,7 +306,7 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
 9. **Vida del ente en el iPhone**: sacude el móvil (¿se desordena?, si no, prueba más fuerte);
    en «Escribir» pulsa «Que me mire», acepta la cámara y muévete: los ojos deberían seguir tu cara; habla con el
    micrófono y mira si asiente. No lo he podido probar con una cara real ni con un iPhone.
-10. **El ente en el iPhone** (`/ente`): que al pulsar Entrar pida permiso de movimiento y que al
+10. **El ente en el iPhone** (`/`): que al pulsar Entrar pida permiso de movimiento y que al
    inclinar el móvil gire (si lo rechazaste: cierra la pestaña de Safari y vuelve a abrirla); que vaya fluido (debería ir a 30–60 fps), cuánta batería
    gasta en 15–30 minutos, y cómo se ven los emojis (en iPhone se dibujan con los de Apple, que
    no he podido ver). Prueba: "transfórmate en un gato", "pon un temporizador de 1 minuto" (y
@@ -317,13 +317,13 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    (¿se oye?); "baila" con música puesta; pon un foco y deja el móvil 1 minuto sin tocar: la
    pantalla no debería apagarse (Safari 18.4 o más) y debería atenuarse. Ninguno de los gestos de
    mano lo he podido probar con una mano real (la cámara de pruebas de Chrome no tiene manos).
-12. **Hito 13 en el iPhone**: borra los datos del sitio (o abre en privado) y entra en `/ente`:
+12. **Hito 13 en el iPhone**: borra los datos del sitio (o abre en privado) y entra en `/`:
    debe salir la bienvenida; toca «Transfórmate en un dragón». Pon un foco de 5 minutos, cambia a
    otra app un rato y vuelve: el reloj debe seguir (si iOS recargó la página, también). Añade a la
-   pantalla de inicio desde `/ente`: el icono debe ser el negro con glifos. Activa el modo avión
+   pantalla de inicio desde `/`: el icono debe ser el negro con glifos. Activa el modo avión
    con la app abierta: debe salir «sin conexión»; quítalo y debe desaparecer. Activa
    «Conversación» y vete a otra app: al volver debe estar apagado. Mira `/privacidad`.
-13. **Hito 14 (becario) en el iPhone**: en `/ente` di "búscame unos auriculares con cancelación de
+13. **Hito 14 (becario) en el iPhone**: en `/` di "búscame unos auriculares con cancelación de
    ruido". Comprueba que las tarjetas se pasan bien con el dedo (sin mover la página), que al tocar una
    se ven sus fotos en grande, que "Ver en la tienda" abre Safari y que al volver sigue la galería.
    Después di "enséñame más fotos de la segunda" y "¿cuál es la más barata?".
@@ -334,15 +334,15 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    "¿dónde lo compro?". Di "vigílame el precio de la primera" y toca **Notificarme…** (en iPhone solo
    funciona con la app instalada en la pantalla de inicio).
 15. **Hito 16 en el iPhone (avisos con la app cerrada)**: añade la app a la pantalla de inicio desde
-   `/ente` y ábrela desde el icono. Di "recuérdame dentro de dos minutos mirar el horno" y toca
+   `/` y ábrela desde el icono. Di "recuérdame dentro de dos minutos mirar el horno" y toca
    **🔔 Avisarme aunque cierre la app** (acepta el permiso). **Cierra la app del todo** y espera:
    debe llegar la notificación «⏰ Recordatorio». Tócala: la app se abre y el ente te lo dice. Repite
    con la app abierta: no debe salir la notificación encima, solo el ente hablando. (Necesita que el
    servidor siga encendido y el túnel abierto; si la URL del túnel cambia, hay que reinstalar.)
 16. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
 
-16. **Hitos 17–19 en el iPhone**: abre `/ente` y mira si el cuerpo se mueve fluido y si el móvil se
-   calienta tras unos minutos (si va mal, prueba `/ente?sin3d` y compara). Di "reparte entre tus
+16. **Hitos 17–19 en el iPhone**: abre `/` y mira si el cuerpo se mueve fluido y si el móvil se
+   calienta tras unos minutos (si va mal, prueba `/?sin3d` y compara). Di "reparte entre tus
    ayudantes: ¿qué móvil me compro por 400 euros?" y comprueba que lees lo que se dicen sin agobio.
    Di "represéntame un cuento corto" con el volumen puesto: cada personaje debe sonar distinto.
    Toca «Vamos a pensar», suelta tres cosas, cierra la app y ábrela: el mapa debe seguir.

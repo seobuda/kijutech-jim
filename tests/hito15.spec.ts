@@ -8,7 +8,7 @@ import { startShop, precios, SHOP } from './tienda';
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 const send = (page: Page, msg: string) => page.evaluate((m) => window.__ente.talk.send(m), msg);
 
-async function loginEnte(page: Page, path = '/ente') {
+async function loginEnte(page: Page, path = '/') {
   await page.goto(path);
   await page.locator('#pin-input').fill(TEST_PIN);
   await page.locator('#pin-btn').click();
@@ -40,7 +40,7 @@ test.describe('Hito 15: el becario, segunda parte', () => {
   test('pantalla: comparativa, documento con copiar, favoritos que sobreviven a recargar', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const errors = watchErrors(page);
-    await loginEnte(page, '/ente/debug');
+    await loginEnte(page, '/debug');
     await page.getByRole('button', { name: '📊 comparar' }).click();
     await expect(page.locator('#ente-hoja table tbody tr')).toHaveCount(5); // precio + 4 filas
     await expect(page.locator('#ente-hoja thead th.recomendada')).toContainText('mi elección');

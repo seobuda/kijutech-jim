@@ -12,7 +12,7 @@ import { startShop, precios, SHOP } from './tienda';
 const BASE = `http://localhost:${TEST_PORT}`;
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-async function loginEnte(page: Page, path = '/ente') {
+async function loginEnte(page: Page, path = '/') {
   await page.goto(path);
   await page.locator('#pin-input').fill(TEST_PIN);
   await page.locator('#pin-btn').click();
@@ -201,9 +201,9 @@ test.describe('Hito 16: recordatorios y avisos con la app cerrada', () => {
     const regs: { registrationId: string; scopeURL: string }[] = [];
     cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => regs.push(...e.registrations));
     await cdp.send('ServiceWorker.enable');
-    await page.evaluate(() => navigator.serviceWorker.register('/sw.js', { scope: '/ente' }).then(() => navigator.serviceWorker.ready));
-    await expect.poll(() => regs.find((r) => r.scopeURL.endsWith('/ente'))?.registrationId).toBeTruthy();
-    const reg = regs.find((r) => r.scopeURL.endsWith('/ente'))!;
+    await page.evaluate(() => navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(() => navigator.serviceWorker.ready));
+    await expect.poll(() => regs.find((r) => r.scopeURL.endsWith(`:${TEST_PORT}/`))?.registrationId).toBeTruthy();
+    const reg = regs.find((r) => r.scopeURL.endsWith(`:${TEST_PORT}/`))!;
     await cdp.send('ServiceWorker.deliverPushMessage', {
       origin: BASE,
       registrationId: reg.registrationId,
@@ -219,7 +219,7 @@ test.describe('Hito 16: recordatorios y avisos con la app cerrada', () => {
     await cdp.send('ServiceWorker.deliverPushMessage', { origin: BASE, registrationId: reg.registrationId, data: JSON.stringify({ tipo: 'recordatorio', id: 'rec-sw', aviso: '[Aviso automático] Recordatorio: Regar las plantas.' }) });
     await page.waitForTimeout(2000);
     expect(await ente(page, (e) => e.recordatorios.disparados)).toBe(1);
-    await page.evaluate(() => navigator.serviceWorker.getRegistration('/ente').then((r) => r?.unregister()));
+    await page.evaluate(() => navigator.serviceWorker.getRegistration('/').then((r) => r?.unregister()));
     expect(errors).toEqual([]);
   });
 });

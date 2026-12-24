@@ -473,3 +473,4 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Contenedor del ente** sin escritura en disco, sin privilegios y con tope de 512 MB; la base no sale a internet.
 - **Tope de gasto de 5 $ al día** en el despliegue (20 $ en el PC), porque la dirección será pública.
 - **Arreglo**: un primer fotograma con hora anterior dejaba los ojos con radio negativo y rompía ese dibujo.
+- **El ente vive en la raíz** (lo pidió el usuario) y Mark en `/mark`. Los enlaces a `/ente` saltan a la raíz.

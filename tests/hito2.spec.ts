@@ -8,7 +8,7 @@ const click = (page: Page, id: string) => page.locator(`[data-testid="${id}"]`).
 test.describe('Hito 2: expresiones, gestos, escenas, humo y objetos', () => {
   test('panel /debug: expresiones', async ({ page }) => {
     const errors = watchErrors(page);
-    await login(page, '/debug');
+    await login(page, '/mark/debug');
     await expect(page.locator('#debug')).toBeVisible();
     for (const [id, name] of [
       ['alegre', 'alegre'],
@@ -44,7 +44,7 @@ test.describe('Hito 2: expresiones, gestos, escenas, humo y objetos', () => {
 
   test('panel /debug: gestos', async ({ page }) => {
     const errors = watchErrors(page);
-    await login(page, '/debug');
+    await login(page, '/mark/debug');
     const checks: Record<string, (p: Window['__mark']['pose']) => boolean> = {
       saludar: (p) => p.armR_sh > 80,
       asentir: (p) => true,
@@ -85,7 +85,7 @@ test.describe('Hito 2: expresiones, gestos, escenas, humo y objetos', () => {
 
   test('panel /debug: escenas con humo', async ({ page }) => {
     const errors = watchErrors(page);
-    await login(page, '/debug');
+    await login(page, '/mark/debug');
     await click(page, 'dbg-escena-escritorio');
     await page.waitForTimeout(250);
     expect(await page.locator('#effects .smoke').count()).toBe(1);
@@ -110,7 +110,7 @@ test.describe('Hito 2: expresiones, gestos, escenas, humo y objetos', () => {
 
   test('panel /debug: objetos y cartel', async ({ page }) => {
     const errors = watchErrors(page);
-    await login(page, '/debug');
+    await login(page, '/mark/debug');
     await page.locator('[data-testid="dbg-obj-tipo"]').selectOption('manzana');
     await page.locator('[data-testid="dbg-obj-cantidad"]').fill('5');
     await click(page, 'dbg-obj-mostrar');
@@ -155,7 +155,7 @@ test.describe('Hito 2: expresiones, gestos, escenas, humo y objetos', () => {
   });
 
   test('estados visibles', async ({ page }) => {
-    await login(page, '/debug');
+    await login(page, '/mark/debug');
     for (const [id, label] of [
       ['pensando', /Pensando/],
       ['hablando', /Hablando/],

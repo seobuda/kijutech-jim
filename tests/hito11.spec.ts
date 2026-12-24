@@ -4,7 +4,7 @@ import { abreBandeja, watchErrors, SHOTS } from './helpers';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-async function loginEnte(page: Page, path = '/ente/debug') {
+async function loginEnte(page: Page, path = '/debug') {
   await page.goto(path);
   await page.locator('#pin-input').fill(TEST_PIN);
   await page.locator('#pin-btn').click();
@@ -95,7 +95,7 @@ test.describe('Hito 11: más vida en el ente', () => {
       });
       const p = await ctx.newPage();
       const errors = watchErrors(p);
-      await loginEnte(p, '/ente');
+      await loginEnte(p, '/');
       await abreBandeja(p);
       await p.locator('#mirame').click();
       await expect(p.locator('#mirame')).toHaveClass(/activo/, { timeout: 60_000 });

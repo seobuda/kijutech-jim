@@ -24,7 +24,7 @@ const speaker = new VoiceSpeaker(animator);
 onSessionExpired(() => showPinScreen());
 const conversation = new Conversation(ctrl, speaker, behavior);
 let authenticated = false;
-const isDebug = location.pathname.replace(/\/+$/, '') === '/debug';
+const isDebug = location.pathname.replace(/\/+$/, '') === '/mark/debug';
 
 // Estado expuesto para los tests (Playwright)
 const api = {

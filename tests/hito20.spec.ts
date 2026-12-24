@@ -84,7 +84,7 @@ test.describe('Hito 20: cuaderno de uso', () => {
 
   test('pantalla: se pregunta una vez, se cambia en Ajustes y se borra', async ({ page }) => {
     const errors = watchErrors(page);
-    await pin(page, '/ente?permiso&bienvenida');
+    await pin(page, '/?permiso&bienvenida');
     const card = page.locator('.ente-permiso');
     await expect(card).toBeVisible();
     await expect(page.locator('.ente-bienvenida')).toBeHidden();

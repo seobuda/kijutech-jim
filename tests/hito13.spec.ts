@@ -8,7 +8,7 @@ import { sessions, sweepSessions } from '../server/auth.js';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-async function loginEnte(page: Page, path = '/ente') {
+async function loginEnte(page: Page, path = '/') {
   await page.goto(path);
   await page.locator('#pin-input').fill(TEST_PIN);
   await page.locator('#pin-btn').click();
@@ -99,7 +99,7 @@ test.describe('Hito 13: producto', () => {
     const h = await request.get('/api/health');
     expect(h.ok()).toBe(true);
     expect(await h.json()).toMatchObject({ ok: true, claude: true, voz: true, pin: true });
-    const page = await request.get('/ente');
+    const page = await request.get('/');
     const hd = page.headers();
     expect(hd['content-security-policy']).toContain("default-src 'self'");
     expect(hd['content-security-policy']).toContain("frame-ancestors 'none'");
@@ -119,7 +119,7 @@ test.describe('Hito 13: producto', () => {
     expect(txt).toContain('024');
     // PWA
     const man = await (await request.get('/ente.webmanifest')).json();
-    expect(man).toMatchObject({ start_url: '/ente', display: 'standalone', background_color: '#000000' });
+    expect(man).toMatchObject({ start_url: '/', display: 'standalone', background_color: '#000000' });
     expect((await request.get('/ente-512.png')).ok()).toBe(true);
     const sw = await request.get('/sw.js');
     expect(sw.ok()).toBe(true);
@@ -178,7 +178,7 @@ test.describe('Hito 13: producto', () => {
 
   test('bienvenida con ideas tocables (y una idea llega a Claude)', async ({ page }) => {
     const errors = watchErrors(page);
-    await loginEnte(page, '/ente?bienvenida');
+    await loginEnte(page, '/?bienvenida');
     const card = page.locator('.ente-bienvenida');
     await expect(card).toBeVisible();
     await expect(card.locator('.idea')).toHaveCount(6);

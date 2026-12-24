@@ -206,7 +206,7 @@ export class PriceWatch {
 async function systemNotify(title: string, body: string) {
   if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
   try {
-    const reg = await navigator.serviceWorker?.getRegistration('/ente');
+    const reg = await navigator.serviceWorker?.getRegistration('/');
     if (reg) await reg.showNotification(title, { body, icon: '/ente-192.png', tag: 'precio' });
     else new Notification(title, { body, icon: '/ente-192.png' });
   } catch {

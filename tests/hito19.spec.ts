@@ -5,7 +5,7 @@ import { ENTE_TOOLS } from '../server/ente.js';
 import { abreBandeja, watchErrors, SHOTS } from './helpers';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
-async function loginEnte(page: Page, path = '/ente') {
+async function loginEnte(page: Page, path = '/') {
   await page.goto(path);
   await page.locator('#pin-input').fill(TEST_PIN);
   await page.locator('#pin-btn').click();
@@ -83,7 +83,7 @@ test.describe('Hito 19: ayudantes, representaciones y mapa', () => {
 
   test('en pantalla: salen, se hablan a la vista, se lee la charla y vuelven al ente', async ({ page }) => {
     const errors = watchErrors(page);
-    await loginEnte(page, '/ente/debug');
+    await loginEnte(page, '/debug');
     await page.getByRole('button', { name: 'ayudantes', exact: true }).click();
     await expect(page.locator('.corro-cuerpo')).toHaveCount(3);
     await expect(page.locator('.corro-dicho').last()).toBeVisible();
@@ -120,7 +120,7 @@ test.describe('Hito 19: ayudantes, representaciones y mapa', () => {
 
   test('mapa: pesos, urgencia, enlaces, notas y sobrevive a recargar', async ({ page }) => {
     const errors = watchErrors(page);
-    await loginEnte(page, '/ente/debug');
+    await loginEnte(page, '/debug');
     await page.getByRole('button', { name: 'mapa', exact: true }).click();
     await expect(page.locator('.corro-cuerpo')).toHaveCount(5);
     await page.waitForTimeout(2500);
