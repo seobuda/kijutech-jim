@@ -1,4 +1,4 @@
-// Contexto de audio compartido para la voz de Mark.
+// Contexto de audio compartido para la voz del ente.
 // iOS Safari es delicado:
 // - El contexto debe arrancar dentro de un gesto del usuario (lo hacemos al pulsar "Entrar").
 // - Puede quedarse "suspended" o "interrupted" (p. ej. tras usar el micrófono, una llamada o al

@@ -2,6 +2,7 @@
 // ajustes (voz, sonidos, uso de hoy, borrar conversación, privacidad, salir) y aviso sin conexión.
 import { apiFetch } from '../chat/session';
 import type { Cuaderno } from './cuaderno';
+import { botonSeguro } from './recuerdos';
 
 const WELCOME_KEY = 'ente-bienvenida';
 
@@ -40,7 +41,11 @@ export interface ProductDeps {
   /** Borra la conversación y lo que hay en pantalla. */
   borrar: () => Promise<void>;
   say: (texto: string) => void;
-  /** Permiso para guardar lo que se habla. */
+  /** Lo que recuerda de la persona. */
+  memoria: { ver: () => Promise<void>; get: () => boolean; set: (on: boolean) => Promise<void>; olvidar: () => Promise<boolean> };
+  cuenta: () => void;
+  salir: () => Promise<void>;
+  /** Permiso para apuntar lo que se habla y mejorarlo. */
   cuaderno: Cuaderno;
   /** Avisos con la app cerrada (recordatorios y precios, por Web Push). */
   avisos?: { supported: () => boolean; get: () => boolean; set: (on: boolean) => Promise<string> };
@@ -68,7 +73,7 @@ export class Product {
     this.permiso = this.make('div', 'ente-permiso');
     this.permiso.hidden = true;
     this.permiso.setAttribute('role', 'dialog');
-    this.permiso.setAttribute('aria-label', 'Guardar conversaciones');
+    this.permiso.setAttribute('aria-label', 'Ayudar a mejorarme');
     this.offline = this.make('div', 'ente-offline');
     this.offline.hidden = navigator.onLine !== false;
     this.offline.setAttribute('role', 'status');
@@ -92,16 +97,16 @@ export class Product {
     return !readFlag(WELCOME_KEY);
   }
 
-  /** Una vez por móvil: ¿se puede guardar lo que hablemos? Las dos respuestas pesan lo mismo. */
+  /** Una vez por persona: ¿se puede usar lo que hablemos para mejorarlo? Las dos respuestas pesan lo mismo. */
   askNotebook(luego: () => void) {
     const h = this.make('h2', '');
-    h.textContent = '¿Guardo lo que hablemos?';
+    h.textContent = '¿Me ayudas a mejorar?';
     const p = this.make('p', '');
-    p.textContent = 'Serviría para mejorarme. Lo leerá quien me ha creado, con ayuda de una inteligencia artificial, y se borra a los 90 días. No guardo tu voz ni tus fotos.';
+    p.textContent = 'Lo que recuerdo de ti es solo para ti. Aparte, quien me ha creado podría leer una copia de lo que hablemos, con ayuda de una inteligencia artificial, para mejorarme. Se borra a los 90 días. Nunca guardo tu voz ni tus fotos.';
     const p2 = this.make('p', 'consejo');
     p2.textContent = 'Si dices que no, funciono igual. Puedes cambiarlo o borrarlo en Ajustes.';
     const fila = this.make('div', 'opciones');
-    for (const [texto, si] of [['No, gracias', false], ['Sí, guárdalo', true]] as const) {
+    for (const [texto, si] of [['No, gracias', false], ['Sí, te ayudo', true]] as const) {
       const b = this.make('button', '') as HTMLButtonElement;
       b.type = 'button';
       b.textContent = texto;
@@ -126,7 +131,7 @@ export class Product {
     const p = this.make('p', '');
     p.textContent = force
       ? 'Toca una o dímelo con tus palabras.'
-      : 'Háblame o escríbeme. Pienso contigo, busco cosas y, si el trabajo es grande, saco ayudantes que lo hacen por partes. Soy una inteligencia artificial: puedo equivocarme.';
+      : 'Háblame o escríbeme. Pienso contigo, busco cosas y, si el trabajo es grande, saco ayudantes que lo hacen por partes. Recuerdo lo que hablamos: en Ajustes lo ves y lo borras. Soy una inteligencia artificial: puedo equivocarme.';
     const ul = this.make('div', 'ideas');
     for (const idea of IDEAS) {
       const b = this.make('button', 'idea') as HTMLButtonElement;
@@ -219,18 +224,31 @@ export class Product {
     const cuad = this.d.cuaderno;
     const cuadNota = this.make('div', 'uso-avisos');
     cuadNota.setAttribute('role', 'status');
-    const cuadFila = toggle('Guardar lo que hablo', () => cuad.permiso, () => undefined);
+    const cuadFila = toggle('Ayudar a mejorarme', () => cuad.permiso, () => undefined);
     const cuadInput = cuadFila.querySelector('input')!;
     cuadInput.addEventListener('change', async () => {
       cuadInput.disabled = true;
       const ok = await cuad.elige(cuadInput.checked);
       cuadInput.checked = cuad.permiso;
       cuadInput.disabled = false;
-      cuadNota.textContent = !ok ? 'No se ha podido cambiar.' : cuad.permiso ? 'Se guarda 90 días, para mejorarme.' : 'Ya no guardo nada nuevo. Lo anterior sigue hasta que lo borres.';
+      cuadNota.textContent = !ok ? 'No se ha podido cambiar.' : cuad.permiso ? 'Quien me ha creado podrá leer lo que hablemos. Se borra a los 90 días.' : 'Ya no apunto nada nuevo. Lo anterior sigue hasta que lo borres.';
     });
+
+    const mem = this.d.memoria;
+    const memNota = this.make('div', 'uso-avisos');
+    memNota.setAttribute('role', 'status');
 
     s.append(
       h,
+      action('Lo que recuerdo de ti', () => {
+        this.closeSettings();
+        void mem.ver();
+      }),
+      toggle('Recordar lo que hablamos', mem.get, async (on) => {
+        await mem.set(on);
+        memNota.textContent = mem.get() !== on ? 'No se ha podido cambiar.' : on ? 'Encendida.' : 'Ya no aprendo ni uso nada. Lo que sabía sigue guardado hasta que lo borres.';
+      }),
+      memNota,
       toggle('Voz', this.d.voz.get, this.d.voz.set),
       toggle('Sonidos', this.d.sonidos.get, this.d.sonidos.set),
       ...avisosRow,
@@ -244,16 +262,21 @@ export class Product {
       action('Borrar la conversación', async () => {
         await this.d.borrar();
         this.closeSettings();
-        this.d.say(cuad.permiso ? 'Empezamos de cero. Lo guardado para mejorarme se borra aparte, en Ajustes.' : 'He olvidado esta conversación. Empezamos de cero.');
+        this.d.say('He olvidado esta conversación. Empezamos de cero.');
       }),
-      action('Borrar lo guardado de mí', async () => {
+      action('Borrar lo apuntado para mejorarme', async () => {
         cuadNota.textContent = (await cuad.borra()) ? 'Borrado.' : 'No se ha podido borrar. Prueba otra vez.';
       }),
+      botonSeguro('Olvidar todo lo que sé de ti', '¿Seguro? No se puede deshacer', async () => {
+        memNota.textContent = (await mem.olvidar()) ? 'Olvidado todo.' : 'No se ha podido borrar. Prueba otra vez.';
+        memNota.scrollIntoView({ block: 'nearest' });
+      }, 'accion'),
       priv,
-      action('Cerrar sesión', async () => {
-        await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
-        location.reload();
-      }, 'tenue'),
+      action('Tu cuenta', () => {
+        this.closeSettings();
+        this.d.cuenta();
+      }),
+      action('Cerrar sesión', () => void this.d.salir(), 'tenue'),
       action('Cerrar', () => this.closeSettings(), 'cerrar'),
     );
     s.hidden = false;

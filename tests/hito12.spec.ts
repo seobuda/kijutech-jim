@@ -1,17 +1,10 @@
 import { test, expect, chromium, type Page } from '@playwright/test';
-import { TEST_PIN } from '../playwright.config';
-import { abreBandeja, watchErrors, SHOTS } from './helpers';
+import { abreBandeja, entraEnte, watchErrors, SHOTS } from './helpers';
 import { sanitizeSvg } from '../server/ente.js';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-async function loginEnte(page: Page, path = '/debug') {
-  await page.goto(path);
-  await page.locator('#pin-input').fill(TEST_PIN);
-  await page.locator('#pin-btn').click();
-  await expect(page.locator('#pin-screen')).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.__ente?.authenticated)).toBe(true);
-}
+const loginEnte = (page: Page, path = '/debug') => entraEnte(page, path);
 
 /** Toques sintéticos sobre el escenario (pointer events, con varios dedos si hace falta). */
 async function pointer(page: Page, type: string, x: number, y: number, id = 1) {

@@ -14,34 +14,28 @@ const configurado = process.env.OPENAI_TTS_MODEL || MODELO_VOZ;
 export const VOICE_CONFIG = {
   // un .env antiguo puede pedir todavía un modelo que se apaga: se usa ya el sustituto
   ttsModel: RETIRADOS.test(configurado) ? MODELO_VOZ : configurado,
-  ttsVoice: process.env.OPENAI_TTS_VOICE || 'ash',
+  ttsVoice: process.env.OPENAI_TTS_VOICE_ENTE || process.env.OPENAI_TTS_VOICE || 'ash',
   // respaldo mientras exista (si la voz nueva falla o no dice lo que tiene que decir)
   ttsFallback: 'gpt-4o-mini-tts',
   sttModel: process.env.OPENAI_STT_MODEL || 'gpt-transcribe',
 };
 
-const TTS_INSTRUCTIONS =
-  'Eres Mark, un personaje de dibujos animados joven, simpático y lleno de energía. ' +
-  'Habla en español de España, con tono alegre, cálido y expresivo, ritmo ágil y natural, ' +
-  'como en una serie infantil. Pronuncia con claridad.';
-
 // el ente: un compañero adulto, sereno y cercano (nada infantil)
-const TTS_INSTRUCTIONS_ENTE =
+const TTS_INSTRUCTIONS =
   'Eres un compañero digital sereno y cercano. Habla en español de España, con voz adulta, cálida y tranquila, ' +
   'ritmo natural y ágil, sin exagerar la entonación ni sonar infantil. Pronuncia con claridad.';
-const ENTE_VOICE = process.env.OPENAI_TTS_VOICE_ENTE || '';
 // voces que admite la Realtime API (los personajes de una representación hablan cada uno con la suya)
 const VOCES = new Set(['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse', 'marin', 'cedar']);
 const VOZ_POR_DEFECTO = 'cedar';
 
-function vozPara(ente, pedida) {
-  const v = VOCES.has(pedida) ? pedida : (ente && ENTE_VOICE) || VOICE_CONFIG.ttsVoice;
+function vozPara(pedida) {
+  const v = VOCES.has(pedida) ? pedida : VOICE_CONFIG.ttsVoice;
   return VOCES.has(v) ? v : VOZ_POR_DEFECTO;
 }
 
 /** Deja lista una conexión de voz mientras Claude piensa. */
-export function prepararVoz(ente) {
-  if (process.env.OPENAI_API_KEY) calentarVoz(getClient(), VOICE_CONFIG.ttsModel, vozPara(ente));
+export function prepararVoz() {
+  if (process.env.OPENAI_API_KEY) calentarVoz(getClient(), VOICE_CONFIG.ttsModel, vozPara());
 }
 
 const MAX_TTS_CHARS = 600;
@@ -67,21 +61,19 @@ export async function ttsHandler(req, res) {
   if (!texto) return res.status(400).json({ error: 'Texto vacío' });
   if (texto.length > MAX_TTS_CHARS) return res.status(400).json({ error: 'Texto demasiado largo' });
   if (!process.env.OPENAI_API_KEY) return res.status(500).json({ error: 'Falta OPENAI_API_KEY en el servidor' });
-  const ente = req.body?.cuerpo === 'ente';
   // si el navegador cancela (interrupción), se corta también la petición a OpenAI
   const abort = new AbortController();
   res.on('close', () => {
     if (!res.writableFinished) abort.abort();
   });
-  const voice = vozPara(ente, req.body?.voz);
-  const estilo = ente ? TTS_INSTRUCTIONS_ENTE : TTS_INSTRUCTIONS;
+  const voice = vozPara(req.body?.voz);
   const { signal } = abort;
   let fallo;
   // dos intentos: si no ha leído el texto tal cual, se repite antes de dar por buena una frase inventada
   for (let i = 0; i < 2 && !signal.aborted; i++) {
     try {
-      const r = await leer(getClient(), { model: VOICE_CONFIG.ttsModel, voice, estilo, texto, signal });
-      if (req.markSession) recordTts(req.markSession, texto.length, r.usage);
+      const r = await leer(getClient(), { model: VOICE_CONFIG.ttsModel, voice, estilo: TTS_INSTRUCTIONS, texto, signal });
+      recordTts(req.persona, texto.length, r.usage);
       if (!esLiteral(texto, r.dicho)) {
         fallo = new Error('la voz no ha leído el texto literal');
         console.warn('[tts] lectura no literal; repito');
@@ -99,10 +91,10 @@ export async function ttsHandler(req, res) {
   console.warn(`[tts] ${VOICE_CONFIG.ttsModel} no ha podido (${fallo?.message}); uso ${VOICE_CONFIG.ttsFallback}`);
   try {
     const audio = await getClient().audio.speech.create(
-      { model: VOICE_CONFIG.ttsFallback, voice, input: texto, instructions: estilo, response_format: 'mp3' },
+      { model: VOICE_CONFIG.ttsFallback, voice, input: texto, instructions: TTS_INSTRUCTIONS, response_format: 'mp3' },
       { signal },
     );
-    if (req.markSession) recordTts(req.markSession, texto.length);
+    recordTts(req.persona, texto.length);
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Cache-Control', 'no-store');
     // pipeline (no .pipe) para que un corte a mitad (el usuario interrumpe y el navegador cierra) no
@@ -144,7 +136,7 @@ export async function sttHandler(req, res) {
     const result = await getClient().audio.transcriptions.create(params);
     // segundos de audio: los da la API si puede; si no, una estimación por tamaño (~16 kB/s)
     const secs = result.usage?.type === 'duration' ? Number(result.usage.seconds) || 0 : Math.max(1, body.length / 16000);
-    if (req.markSession) recordStt(req.markSession, secs);
+    if (req.persona) recordStt(req.persona, secs);
     res.json({ texto: String(result.text ?? '').trim() });
   } catch (err) {
     openaiError(res, err, 'stt');

@@ -1,7 +1,7 @@
-// Turno de conversación del ente: mismo cerebro y misma voz que Mark, pero las herramientas
+// Turno de conversación del ente: las herramientas
 // transforman el cuerpo de código (forma, lista, reloj, búsqueda…).
 import ente from '../../shared/ente.json';
-import type { Speaker } from '../chat/conversation';
+import type { Speaker } from '../chat/voice';
 import { streamChat } from '../chat/sse';
 import { SentenceSplitter, Timeline } from '../chat/timeline';
 import type { Entity, EnteExpression, EnteMode } from './entity';
@@ -65,6 +65,8 @@ export class EnteTalk {
   corro: Corro | null = null;
   extras: TalkExtras | null = null;
   gallery: Gallery | null = null;
+  /** Enseña lo que recuerda de la persona. */
+  verRecuerdos: () => Promise<void> = async () => {};
   becario: { sheet: Sheet; favs: Favorites; watch: PriceWatch; stage: HTMLElement; avisos: Avisos } | null = null;
   lastCancelMin = 0;
   /** latencias del último mensaje (ms): primer evento, primer texto, primera voz */
@@ -226,6 +228,8 @@ export class EnteTalk {
           this.gallery?.refresh();
           this.extras?.sfx.chime();
         };
+      case 'ver_recuerdos':
+        return () => this.verRecuerdos();
       case 'ver_favoritos':
         return async () => {
           this.panel.clear();
@@ -375,7 +379,7 @@ export class EnteTalk {
       } catch {
         /* sin contexto */
       }
-      for await (const ev of streamChat(mensaje, this.abort.signal, 'ente', { imagen, contexto, mudo: (this.speaker as { muted?: boolean }).muted })) {
+      for await (const ev of streamChat(mensaje, this.abort.signal, { imagen, contexto, mudo: (this.speaker as { muted?: boolean }).muted })) {
         if (this.interrupted) break;
         if (reply.ms === undefined && ev.type !== 'done') reply.ms = this.lat!.evento = Math.round(performance.now() - t0);
         if (ev.type === 'text' && this.lat && this.lat.texto === undefined) this.lat.texto = Math.round(performance.now() - t0);

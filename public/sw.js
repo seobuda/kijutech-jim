@@ -2,10 +2,10 @@
 // - Páginas: primero la red (siempre la versión nueva) y, sin conexión, la guardada.
 // - /assets (con hash), /models y /mediapipe: de la caché en cuanto se han descargado una vez.
 // - /api: nunca se guarda nada (conversación, voz, fotos).
-const VERSION = 'ente-v3';
+const VERSION = 'ente-v4';
 const SHELL = ['/', '/ente.webmanifest', '/ente-icon.svg', '/ente-192.png'];
 
-const esEnte = (c) => /^\/(debug\/?)?$/.test(new URL(c.url).pathname); // no Mark ni la página de privacidad
+const esEnte = (c) => /^\/(debug\/?)?$/.test(new URL(c.url).pathname); // no la página de privacidad
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

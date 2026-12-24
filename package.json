@@ -1,7 +1,7 @@
 {
-  "name": "mark",
+  "name": "ente",
   "version": "1.0.0",
-  "description": "Mark: personaje animado con cerebro de IA",
+  "description": "El ente: un compañero hecho de código, con cerebro de IA",
   "scripts": {
     "build": "vite build",
     "start": "node server/index.js",
@@ -10,7 +10,8 @@
     "movil": "node scripts/movil.mjs",
     "bd": "node scripts/bd.mjs",
     "docker": "node scripts/docker.mjs",
-    "uso": "node scripts/uso.mjs"
+    "uso": "node scripts/uso.mjs",
+    "clave": "node scripts/clave.mjs"
   },
   "repository": {
     "type": "git",

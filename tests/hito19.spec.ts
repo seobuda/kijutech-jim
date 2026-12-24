@@ -1,17 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TEST_PIN } from '../playwright.config';
 import { desplegar, partirResultado, validarAyudantes } from '../server/ayudantes.js';
 import { ENTE_TOOLS } from '../server/ente.js';
-import { abreBandeja, watchErrors, SHOTS } from './helpers';
+import { abreBandeja, entraEnte, watchErrors, SHOTS } from './helpers';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 async function loginEnte(page: Page, path = '/') {
-  await page.goto(path);
-  await page.locator('#pin-input').fill(TEST_PIN);
-  await page.locator('#pin-btn').click();
-  await expect.poll(() => page.evaluate(() => window.__ente?.authenticated)).toBe(true);
+  await entraEnte(page, path);
   await page.evaluate(() => {
-    (document.querySelector('.ente-bienvenida .cerrar') as HTMLElement | null)?.click();
     const s = document.getElementById('silencio')!;
     if (s.getAttribute('aria-pressed') === 'false') s.click();
   });

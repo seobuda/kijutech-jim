@@ -1,4 +1,4 @@
-// Cola ordenada de lo que hace Mark al responder: frases que dice y acciones de las
+// Cola ordenada de lo que hace el ente al responder: frases que dice y acciones de las
 // herramientas, en el mismo orden en que llegan del stream.
 export type TimelineItem =
   | { kind: 'say'; text: string }

@@ -1,34 +1,21 @@
-// El becario, en el móvil: favoritos y precios vigilados (guardados aquí, sin base de datos), la hoja
+// El becario, en el móvil: favoritos y precios vigilados (van con la cuenta), la hoja
 // para comparativas y documentos (emails, resúmenes) y el aviso cuando cambia un precio.
 import { apiFetch } from '../chat/session';
+import { guarda, lee } from './cosas';
 import type { Producto } from './gallery';
-
-function load<T>(key: string, fallback: T): T {
-  try {
-    const v = JSON.parse(localStorage.getItem(key) ?? 'null');
-    return (v ?? fallback) as T;
-  } catch {
-    return fallback;
-  }
-}
-function save(key: string, v: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(v));
-  } catch {
-    /* sin almacenamiento: dura lo que la pestaña */
-  }
-}
 
 // ---------------------------------------------------------------------------------------------
 // Favoritos
 // ---------------------------------------------------------------------------------------------
-const FAV_KEY = 'ente-favoritos';
 const MAX_FAVS = 30;
 
 export class Favorites {
-  list: Producto[] = load<Producto[]>(FAV_KEY, []).filter((p) => p && p.url && p.nombre);
+  list: Producto[] = [];
   onChange: () => void = () => {};
 
+  carga() {
+    this.list = (lee<Producto[]>('favoritos') ?? []).filter((p) => p && p.url && p.nombre);
+  }
   has(url: string) {
     return this.list.some((p) => p.url === url);
   }
@@ -55,7 +42,7 @@ export class Favorites {
     return `favoritos guardados: ${this.list.slice(0, 8).map((p, i) => `${i + 1}. ${p.nombre.slice(0, 36)}${p.precio ? ` (${p.precio})` : ''}`).join(', ')}${this.list.length > 8 ? ` y ${this.list.length - 8} más` : ''}`;
   }
   private persist() {
-    save(FAV_KEY, this.list);
+    guarda('favoritos', this.list);
     this.onChange();
   }
 }
@@ -78,7 +65,6 @@ export interface Vigilado {
   avisado?: boolean;
 }
 
-const WATCH_KEY = 'ente-vigilados';
 const CHECK_EVERY_MS = 30 * 60_000;
 
 const fmt = (n: number, moneda: string) => {
@@ -90,12 +76,15 @@ const fmt = (n: number, moneda: string) => {
 };
 
 export class PriceWatch {
-  list: Vigilado[] = load<Vigilado[]>(WATCH_KEY, []).filter((v) => v && v.url);
+  list: Vigilado[] = [];
   stats = { comprobaciones: 0, avisos: 0 };
   /** se llama con el texto del aviso automático para Claude */
   onAlert: (msg: string, v: Vigilado) => void = () => {};
   private timer = 0;
 
+  carga() {
+    this.list = (lee<Vigilado[]>('vigilados') ?? []).filter((v) => v && v.url);
+  }
   add(p: Producto & { precioNum?: number | null; moneda?: string }, objetivo = 0) {
     this.list = this.list.filter((v) => v.url !== p.url);
     this.list.push({
@@ -110,12 +99,12 @@ export class PriceWatch {
       comprobado: Date.now(),
     });
     this.list = this.list.slice(-12);
-    save(WATCH_KEY, this.list);
+    guarda('vigilados', this.list);
     this.onChange();
   }
   removeAt(i: number) {
     this.list.splice(i, 1);
-    save(WATCH_KEY, this.list);
+    guarda('vigilados', this.list);
     this.onChange();
   }
   has(url: string) {
@@ -133,7 +122,7 @@ export class PriceWatch {
         changed = true;
       }
     }
-    if (changed) save(WATCH_KEY, this.list);
+    if (changed) guarda('vigilados', this.list);
   }
   describe() {
     if (!this.list.length) return '';
@@ -196,7 +185,7 @@ export class PriceWatch {
         void systemNotify(`${v.nombre.slice(0, 60)}`, motivo.charAt(0).toUpperCase() + motivo.slice(1));
       }
     }
-    save(WATCH_KEY, this.list);
+    guarda('vigilados', this.list);
     this.onChange();
     return avisos;
   }

@@ -1,7 +1,12 @@
 // Base de datos (PostgreSQL): lo que tiene que sobrevivir a un reinicio.
 //
-// Con DATABASE_URL se guarda todo. Sin ella el servidor funciona igual, pero solo en memoria
-// (pruebas sueltas). Las conversaciones NO se guardan aquí salvo en el cuaderno, y con permiso.
+// Es obligatoria: sin ella no hay cuentas ni recuerdos.
+//
+// Dos formas de entrar:
+// - El usuario de DATABASE_URL (superusuario) solo pone el esquema al día al arrancar y hace las copias.
+// - Todo lo demás va con el rol `ente_app`, sin privilegios: no puede cambiar tablas y, en las personales,
+//   PostgreSQL solo le deja ver las filas de la persona puesta en `app.persona` (ver conPersona). Un olvido
+//   en una consulta no enseña lo de otro: no devuelve nada.
 import pg from 'pg';
 
 const URL_BD = process.env.DATABASE_URL || '';
@@ -21,29 +26,172 @@ const PASOS = [
    );
    create index sucesos_t on sucesos (t);
    create index sucesos_persona on sucesos (persona) where persona is not null;`,
+
+  // 2: cuentas y memoria por persona (docs/investigacion/14-memoria-por-persona.md)
+  `create extension if not exists vector;
+   create table personas (
+     id uuid primary key default gen_random_uuid(),
+     nombre text not null,
+     usuario text not null unique,
+     clave text not null,
+     rol text not null default 'persona' check (rol in ('dueno', 'persona')),
+     activa boolean not null default true,
+     ajustes jsonb not null default '{}',
+     uso jsonb,
+     creada timestamptz not null default now(),
+     vista timestamptz
+   );
+   create unique index un_solo_dueno on personas (rol) where rol = 'dueno';
+   create table invitaciones (
+     codigo_hash text primary key,
+     nombre text not null,
+     persona_id uuid references personas on delete cascade,
+     caduca timestamptz not null
+   );
+   delete from sesiones;
+   alter table sesiones add persona_id uuid not null references personas on delete cascade;
+   alter table sucesos add persona_id uuid references personas on delete cascade;
+   create index sucesos_persona_id on sucesos (persona_id) where persona_id is not null;
+
+   create table retratos (
+     persona_id uuid primary key references personas on delete cascade,
+     texto text not null default '',
+     version int not null default 0,
+     resumida int not null default 0
+   );
+   create table conversaciones (
+     persona_id uuid not null references personas on delete cascade,
+     id uuid not null default gen_random_uuid(),
+     empezada timestamptz not null default now(),
+     ultima timestamptz not null default now(),
+     resumen text not null default '',
+     procesada_hasta bigint not null default 0,
+     primary key (persona_id, id)
+   );
+   create index conversaciones_ultima on conversaciones (persona_id, ultima);
+   create table mensajes (
+     persona_id uuid not null,
+     id bigint generated always as identity,
+     conversacion_id uuid not null,
+     t timestamptz not null default now(),
+     de text not null check (de in ('persona', 'ente')),
+     texto text not null,
+     busca tsvector generated always as (to_tsvector('spanish'::regconfig, texto)) stored,
+     primary key (persona_id, id),
+     foreign key (persona_id, conversacion_id) references conversaciones on delete cascade
+   );
+   create index mensajes_conversacion on mensajes (persona_id, conversacion_id, id);
+   create table temas (
+     persona_id uuid not null references personas on delete cascade,
+     id uuid not null default gen_random_uuid(),
+     nombre text not null,
+     linea text not null default '',
+     resumen text not null default '',
+     version int not null default 1,
+     resumida int not null default 0,
+     usado timestamptz not null default now(),
+     primary key (persona_id, id)
+   );
+   create unique index temas_nombre on temas (persona_id, lower(nombre));
+   create table recuerdos (
+     persona_id uuid not null references personas on delete cascade,
+     id uuid not null default gen_random_uuid(),
+     texto text not null,
+     tipo text not null default 'dato',
+     importancia smallint not null default 2 check (importancia between 1 and 3),
+     desde timestamptz not null default now(),
+     hasta timestamptz,
+     sustituido_por uuid,
+     mensaje_id bigint,
+     usado timestamptz,
+     veces int not null default 0,
+     busca tsvector generated always as (to_tsvector('spanish'::regconfig, texto)) stored,
+     vector vector(1536),
+     primary key (persona_id, id),
+     foreign key (persona_id, sustituido_por) references recuerdos on delete set null (sustituido_por),
+     foreign key (persona_id, mensaje_id) references mensajes on delete set null (mensaje_id)
+   );
+   create index recuerdos_mensaje on recuerdos (persona_id, mensaje_id);
+   create table recuerdo_tema (
+     persona_id uuid not null,
+     recuerdo_id uuid not null,
+     tema_id uuid not null,
+     primary key (persona_id, recuerdo_id, tema_id),
+     foreign key (persona_id, recuerdo_id) references recuerdos on delete cascade,
+     foreign key (persona_id, tema_id) references temas on delete cascade
+   );
+   create index recuerdo_tema_tema on recuerdo_tema (persona_id, tema_id);
+   create table cosas (
+     persona_id uuid not null references personas on delete cascade,
+     tipo text not null,
+     datos jsonb not null,
+     cambiado timestamptz not null default now(),
+     primary key (persona_id, tipo)
+   );
+   ${['retratos', 'conversaciones', 'mensajes', 'temas', 'recuerdos', 'recuerdo_tema', 'cosas']
+     .map((t) => `alter table ${t} enable row level security; alter table ${t} force row level security;
+   create policy solo_lo_suyo on ${t} using (persona_id = nullif(current_setting('app.persona', true), '')::uuid);`)
+     .join('\n   ')}`,
 ];
+
+// El rol es de todo el servidor de PostgreSQL y no va en las copias: se asegura en cada arranque.
+// (Dos bases a la vez pueden crearlo a la vez: la segunda se encuentra con que ya está.)
+const ROL = `do $$ begin
+   if not exists (select 1 from pg_roles where rolname = 'ente_app') then
+     create role ente_app nologin nosuperuser nobypassrls nocreatedb nocreaterole;
+   end if;
+ exception when duplicate_object or unique_violation then null;
+ end $$`;
+const PERMISOS = `grant usage on schema public to ente_app;
+ grant select, insert, update, delete on all tables in schema public to ente_app;
+ revoke all on esquema from ente_app;`;
 
 export async function consulta(sql, valores) {
   return (await pool.query(sql, valores)).rows;
 }
 
+/** Hace `fn(q)` en una transacción: o todo o nada. `q(sql, valores)` devuelve filas. */
+export async function transaccion(fn) {
+  const c = await pool.connect();
+  let roto;
+  try {
+    await c.query('begin');
+    const r = await fn(async (sql, valores) => (await c.query(sql, valores)).rows);
+    await c.query('commit');
+    return r;
+  } catch (err) {
+    await c.query('rollback').catch((e) => (roto = e));
+    throw err;
+  } finally {
+    c.release(roto);
+  }
+}
+
+/** Lo mismo, viendo solo lo de esa persona. Es la única puerta a las tablas personales. */
+export async function conPersona(personaId, fn) {
+  if (!personaId) throw new Error('Falta la persona');
+  return transaccion(async (q) => {
+    await q("select set_config('app.persona', $1, true)", [personaId]);
+    return fn(q);
+  });
+}
+
 /** Conecta (espera a que la base arranque) y pone el esquema al día. */
 export async function abreBD({ esperaMs = 60_000 } = {}) {
   if (!hayBD || pool) return hayBD;
-  const p = new pg.Pool({ connectionString: URL_BD, max: 8, connectionTimeoutMillis: 5000, options: '-c TimeZone=UTC' });
-  // una conexión parada que se corta no puede tirar el servidor
-  p.on('error', (err) => console.error('[bd] conexión perdida:', err.message));
   const limite = Date.now() + esperaMs;
-  for (;;) {
+  let c;
+  while (!c) {
+    const intento = new pg.Client({ connectionString: URL_BD, connectionTimeoutMillis: 5000 });
+    intento.on('error', () => undefined);
     try {
-      await p.query('select 1');
-      break;
+      await intento.connect();
+      c = intento;
     } catch (err) {
       if (Date.now() > limite) throw new Error(`No se puede abrir la base de datos: ${err.message || err.code}`);
       await new Promise((r) => setTimeout(r, 1000));
     }
   }
-  const c = await p.connect();
   try {
     await c.query('begin');
     await c.query('select pg_advisory_xact_lock(7421)'); // dos servidores a la vez: uno espera al otro
@@ -54,14 +202,19 @@ export async function abreBD({ esperaMs = 60_000 } = {}) {
       await c.query(PASOS[i]);
       await c.query('insert into esquema (paso) values ($1)', [i + 1]);
     }
+    await c.query(ROL);
+    await c.query(PERMISOS);
     await c.query('commit');
   } catch (err) {
     await c.query('rollback').catch(() => undefined);
     throw err;
   } finally {
-    c.release();
+    await c.end().catch(() => undefined);
   }
-  pool = p;
+  // el rol va en la propia conexión: ni siquiera `reset role` lo quita
+  pool = new pg.Pool({ connectionString: URL_BD, max: 10, connectionTimeoutMillis: 5000, options: '-c TimeZone=UTC -c role=ente_app' });
+  // una conexión parada que se corta no puede tirar el servidor
+  pool.on('error', (err) => console.error('[bd] conexión perdida:', err.message));
   return true;
 }
 

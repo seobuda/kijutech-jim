@@ -13,7 +13,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY server ./server
 COPY shared ./shared
-COPY scripts/uso.mjs ./scripts/uso.mjs
+COPY scripts/uso.mjs scripts/clave.mjs ./scripts/
 COPY --from=web /app/dist ./dist
 USER node
 EXPOSE 3000

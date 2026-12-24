@@ -1,15 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TEST_PIN } from '../playwright.config';
-import { abreBandeja, watchErrors, SHOTS } from './helpers';
+import { abreBandeja, entraEnte, watchErrors, SHOTS } from './helpers';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
-async function loginEnte(page: Page, path = '/') {
-  await page.goto(path);
-  await page.locator('#pin-input').fill(TEST_PIN);
-  await page.locator('#pin-btn').click();
-  await expect.poll(() => page.evaluate(() => window.__ente?.authenticated)).toBe(true);
-  await page.evaluate(() => (document.querySelector('.ente-bienvenida .cerrar') as HTMLElement | null)?.click());
-}
+const loginEnte = entraEnte;
 
 test.describe('Hito 18: cuerpo 3D, estado honesto e interfaz nueva', () => {
   test('en reposo no dice que escucha: el micrófono está cerrado y lo cuenta', async ({ page }) => {

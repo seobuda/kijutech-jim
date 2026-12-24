@@ -1,22 +1,21 @@
 import { test, expect, type Page } from '@playwright/test';
-import { login, watchErrors, SHOTS } from './helpers';
+import { abreBandeja, entraEnte, watchErrors, SHOTS } from './helpers';
 
-const mark = <T>(page: Page, fn: (m: Window['__mark']) => T) =>
-  page.evaluate(`(${fn.toString()})(window.__mark)`) as Promise<T>;
+const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-test.describe('Hito 4: voz de salida con sincronización de boca', () => {
-  test('/api/tts exige PIN', async ({ request }) => {
+test.describe('Hito 4: voz de salida', () => {
+  test('/api/tts exige haber entrado', async ({ request }) => {
     const r = await request.post('/api/tts', { data: { texto: 'hola' } });
     expect(r.status()).toBe(401);
   });
 
   test('/api/tts devuelve audio real (OpenAI)', async ({ page }) => {
-    await login(page);
+    await entraEnte(page);
     const res = await page.evaluate(async () => {
       const r = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texto: 'Hola, soy Mark.' }),
+        body: JSON.stringify({ texto: 'Hola, soy el Ente.' }),
       });
       const buf = await r.arrayBuffer();
       const ctx = new AudioContext();
@@ -30,10 +29,11 @@ test.describe('Hito 4: voz de salida con sincronización de boca', () => {
     expect(res.seconds).toBeGreaterThan(0.5);
   });
 
-  test('Mark habla y mueve la boca con el volumen; el silencio funciona', async ({ page }) => {
+  test('el ente habla y su cuerpo late con el volumen; el silencio funciona', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = watchErrors(page);
-    await login(page);
+    await entraEnte(page);
+    await abreBandeja(page);
     await page.locator('#texto').fill('Preséntate en dos frases cortas, por favor.');
     await page.locator('#enviar').click();
 
@@ -42,7 +42,7 @@ test.describe('Hito 4: voz de salida con sincronización de boca', () => {
     let shot = false;
     const start = Date.now();
     while (Date.now() - start < 60_000) {
-      const s = await mark(page, (m) => ({ open: m.pose.mouthOpen, state: m.state, busy: m.busy, played: m.speaker.stats.played }));
+      const s = await ente(page, (m) => ({ open: m.entity.mouthLevel, state: m.mode, busy: m.busy, played: m.speaker.stats.played }));
       if (s.state === 'hablando' && s.played > 0) {
         mouth.push(s.open);
         if (!shot && s.open > 0.35) {
@@ -53,7 +53,7 @@ test.describe('Hito 4: voz de salida con sincronización de boca', () => {
       if (!s.busy && s.played > 0) break;
       await page.waitForTimeout(40);
     }
-    const stats = await mark(page, (m) => m.speaker.stats);
+    const stats = await ente(page, (m) => m.speaker.stats);
     console.log('Voz:', stats, 'muestras:', mouth.length, 'boca máx:', Math.max(...mouth).toFixed(2), 'mín:', Math.min(...mouth).toFixed(2));
     expect(stats.played).toBeGreaterThanOrEqual(1);
     expect(stats.failed).toBe(0);
@@ -63,20 +63,22 @@ test.describe('Hito 4: voz de salida con sincronización de boca', () => {
     expect(Math.max(...mouth) - Math.min(...mouth)).toBeGreaterThan(0.3);
     const closedish = mouth.filter((v) => v < Math.min(...mouth) + 0.15).length / mouth.length;
     expect(closedish).toBeGreaterThan(0.1);
-    await expect.poll(() => mark(page, (m) => m.busy), { timeout: 30_000 }).toBe(false);
-    expect(await mark(page, (m) => m.pose.mouthOpen)).toBeLessThan(0.35);
+    await expect.poll(() => ente(page, (m) => m.busy), { timeout: 30_000 }).toBe(false);
+    expect(await ente(page, (m) => m.entity.mouthLevel)).toBeLessThan(0.35);
 
     // silencio: responde por texto sin reproducir audio
+    await abreBandeja(page);
     await page.locator('#silencio').click();
-    await expect(page.locator('#silencio')).toHaveText('🔇');
+    await expect(page.locator('#silencio')).toHaveText('Sin voz');
     const played = stats.played;
+    await abreBandeja(page);
     await page.locator('#texto').fill('Dime solo: vale.');
     await page.locator('#enviar').click();
-    await expect.poll(() => mark(page, (m) => m.replies.length), { timeout: 60_000 }).toBe(2);
-    expect(await mark(page, (m) => m.speaker.stats.played)).toBe(played);
+    await expect.poll(() => ente(page, (m) => m.replies.length), { timeout: 60_000 }).toBe(2);
+    expect(await ente(page, (m) => m.speaker.stats.played)).toBe(played);
     // el silencio se recuerda al recargar
     await page.reload();
-    await expect(page.locator('#silencio')).toHaveText('🔇');
+    await expect(page.locator('#silencio')).toHaveText('Sin voz');
     expect(errors).toEqual([]);
   });
 });

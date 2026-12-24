@@ -1,5 +1,5 @@
 // npm run movil: compila, arranca el servidor y abre un túnel HTTPS con cloudflared.
-// Imprime la URL (y un código QR) para abrir Mark en el móvil. Ctrl+C lo para todo.
+// Imprime la URL (y un código QR) para abrir el ente en el móvil. Ctrl+C lo para todo.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -144,9 +144,8 @@ async function main() {
   log(`Túnel creado: ${url} — esperando a que responda…`);
   await waitFor(`${url}/api/session`, 90_000, 'El túnel');
 
-  console.log('\n\x1b[1m\x1b[32m  ✅ Mark está listo. Ábrelo en el móvil:\x1b[0m\n');
-  console.log(`     Mark:  \x1b[1m${url}/mark\x1b[0m`);
-  console.log(`     Ente:  \x1b[1m${url}\x1b[0m   (el QR abre el ente)\n`);
+  console.log('\n\x1b[1m\x1b[32m  ✅ El ente está listo. Ábrelo en el móvil:\x1b[0m\n');
+  console.log(`     \x1b[1m${url}\x1b[0m\n`);
   qrcode.generate(url, { small: true }, (qr) => console.log(qr.replace(/^/gm, '     ')));
   console.log('  El PIN es el de APP_PIN en tu .env. Pulsa Ctrl+C para parar.\n');
   fs.writeFileSync('.movil-url', url + '\n');

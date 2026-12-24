@@ -1,15 +1,17 @@
 // Avisos con la app cerrada (Web Push): recordatorios y precios vigilados.
 //
-// El móvil es quien manda (guarda sus listas en localStorage) y se las pasa al servidor al cambiar
-// algo y al abrir la app. El servidor solo las guarda para poder avisar cuando la app está cerrada:
+// El móvil es quien manda y le pasa sus listas al servidor al cambiar
+// algo y al abrir la app. Aquí solo se guardan para poder avisar cuando la app está cerrada:
 // cada 30 s mira si toca un recordatorio y cada hora (configurable) comprueba los precios. Lo que avisa
 // con la app cerrada queda "pendiente" y el ente lo cuenta al volver a abrirla.
 //
 // Persistencia: un solo valor («avisos») en la base de datos.
-// Cada móvil se identifica con un id aleatorio que genera él mismo; todo exige además el PIN.
+// Cada móvil se identifica con un id aleatorio que genera él mismo, y es de la persona que lo usa: si en
+// ese móvil entra otra, empieza de cero y no recibe nada de la anterior.
 import crypto from 'node:crypto';
 import https from 'node:https';
 import webpush from 'web-push';
+import { personas } from './auth.js';
 import { guardaEstado, leeEstado } from './db.js';
 import { getFicha, formatPrecio, assertPublicUrl, FichaError } from './fichas.js';
 
@@ -26,6 +28,8 @@ const persist = () => guardaEstado('avisos', () => db, 300);
 /** Lee lo guardado y prepara las claves VAPID: de .env si están; si no, se generan una vez y se guardan. */
 export async function cargaAvisos() {
   db = { ...db, ...(await leeEstado('avisos')) };
+  // los de antes de las cuentas no son de nadie: cada móvil se vuelve a apuntar al entrar
+  for (const [id, d] of Object.entries(db.dispositivos)) if (!d.persona) delete db.dispositivos[id];
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
     db.vapid = { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
   } else if (!db.vapid) {
@@ -35,23 +39,35 @@ export async function cargaAvisos() {
   webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:avisos@example.com', db.vapid.publicKey, db.vapid.privateKey);
 }
 
+/** Al salir de la cuenta en un móvil, o al borrarla: ya no se le avisa de nada. */
+export function olvidaMovil(req, res) {
+  if (device(req.body?.deviceId, req.persona.id)) delete db.dispositivos[req.body.deviceId];
+  persist();
+  res.json({ ok: true });
+}
+export function olvidaMovilesDe(personaId) {
+  for (const [id, d] of Object.entries(db.dispositivos)) if (d.persona === personaId) delete db.dispositivos[id];
+  persist();
+}
+
 const LOCAL_OK = process.env.FICHAS_LOCAL_OK === '1';
 let _agent = null;
 const localAgent = () => (_agent ??= new https.Agent({ rejectUnauthorized: false }));
 const validId = (id) => typeof id === 'string' && /^[A-Za-z0-9-]{16,64}$/.test(id);
 const short = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
-function device(id, create = false) {
+function device(id, persona, create = false) {
   if (!validId(id)) return null;
   let d = db.dispositivos[id];
+  if (d && d.persona !== persona) d = undefined;
   if (!d && create) {
     const ids = Object.keys(db.dispositivos);
-    if (ids.length >= MAX_DEVICES) {
+    if (ids.length >= MAX_DEVICES && !db.dispositivos[id]) {
       // fuera el que lleva más tiempo sin dar señales
       const oldest = ids.sort((a, b) => (db.dispositivos[a].visto ?? 0) - (db.dispositivos[b].visto ?? 0))[0];
       delete db.dispositivos[oldest];
     }
-    d = db.dispositivos[id] = { sub: null, recordatorios: [], vigilados: [], pendientes: [], visto: Date.now(), precios: 0 };
+    d = db.dispositivos[id] = { persona, sub: null, recordatorios: [], vigilados: [], pendientes: [], visto: Date.now(), precios: 0 };
   }
   if (d) d.visto = Date.now();
   return d;
@@ -66,7 +82,7 @@ export function clave(req, res) {
 
 export async function suscribir(req, res) {
   const { deviceId, subscription: sub } = req.body ?? {};
-  const d = device(deviceId, true);
+  const d = device(deviceId, req.persona.id, true);
   if (!d) return res.status(400).json({ error: 'Dispositivo no válido' });
   if (sub === null) {
     d.sub = null;
@@ -94,7 +110,7 @@ export async function suscribir(req, res) {
  *  más tarde) y los avisos que se dieron con la app cerrada. */
 export function sincronizar(req, res) {
   const b = req.body ?? {};
-  const d = device(b.deviceId, true);
+  const d = device(b.deviceId, req.persona.id, true);
   if (!d) return res.status(400).json({ error: 'Dispositivo no válido' });
   const now = Date.now();
   if (Array.isArray(b.recordatorios)) {
@@ -131,7 +147,7 @@ export function sincronizar(req, res) {
 const pick = (v) => ({ precioNum: v.precioNum, precio: v.precio, disponibilidad: v.disponibilidad, comprobado: v.comprobado, avisado: v.avisado });
 
 export async function probar(req, res) {
-  const d = device(req.body?.deviceId);
+  const d = device(req.body?.deviceId, req.persona.id);
   if (!d?.sub) return res.status(400).json({ error: 'Este móvil no tiene los avisos activados' });
   const ok = await push(req.body.deviceId, d, { tipo: 'prueba', titulo: 'Ente', cuerpo: 'Así te llegarán los avisos.', id: `prueba-${Date.now()}` }, false);
   res.json({ ok });
@@ -175,6 +191,7 @@ const horaDe = (at) => new Date(at).toLocaleTimeString('es-ES', { hour: '2-digit
 async function tick() {
   const now = Date.now();
   for (const [id, d] of Object.entries(db.dispositivos)) {
+    if (!personas.get(d.persona)?.activa) continue;
     for (const r of d.recordatorios) {
       if (r.enviado || r.at > now) continue;
       r.enviado = true;
@@ -245,7 +262,7 @@ export function startAvisos() {
 /** Solo en las pruebas (FICHAS_LOCAL_OK=1): fuerza una vuelta ya, con comprobación de precios. */
 export async function tickHandler(req, res) {
   if (!LOCAL_OK) return res.status(404).json({ error: 'No encontrado' });
-  const d = db.dispositivos[req.body?.deviceId];
+  const d = device(req.body?.deviceId, req.persona.id);
   if (d && req.body?.precios) d.precios = 0;
   await tick();
   res.json({ ok: true, stats });

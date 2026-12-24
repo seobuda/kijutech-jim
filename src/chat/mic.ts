@@ -181,7 +181,7 @@ export class PushToTalk {
     const type = (this.recorder?.mimeType || this.chunks[0]?.type || 'audio/webm').split(';')[0];
     const blob = new Blob(this.chunks, { type });
     this.recorder = null;
-    // se suelta el micrófono al terminar: con él abierto iOS baja el volumen de la voz de Mark
+    // se suelta el micrófono al terminar: con él abierto iOS baja el volumen de la voz del ente
     this.releaseStream();
     if (this.cancelled) return this.setState('idle');
     if (blob.size < MIN_BYTES) {

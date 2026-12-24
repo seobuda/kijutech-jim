@@ -1,13 +1,20 @@
-// Voz de Mark: pide cada frase a /api/tts en cuanto llega (en paralelo, para reducir la espera),
+// Voz del ente: pide cada frase a /api/tts en cuanto llega (en paralelo, para reducir la espera),
 // las reproduce en orden con Web Audio y mueve la boca según el volumen del audio.
 import { ensureAudioRunning, getAudioContext, reportAudioBlocked } from '../audio';
 import { diag } from '../diag';
-import type { Speaker } from './conversation';
 import { apiFetch } from './session';
 
-const MUTE_KEY = 'mark-silencio';
+const MUTE_KEY = 'ente-silencio';
 
-/** Lo que se mueve con el volumen de la voz (la boca de Mark, el pulso del ente). */
+/** Quien dice las frases. */
+export interface Speaker {
+  /** Prepara la frase con antelación (pide el audio) para reducir la espera. */
+  prepare?(text: string): void;
+  say(text: string): Promise<void>;
+  stop(): void;
+}
+
+/** Lo que se mueve con el volumen de la voz (el pulso del ente, un ayudante). */
 export interface MouthTarget {
   mouthLevel: number;
 }
@@ -24,14 +31,12 @@ export class VoiceSpeaker implements Speaker {
   private generation = 0;
   /** Cancela las frases pedidas a /api/tts que aún no han llegado (al interrumpir no se pagan). */
   private aborter = new AbortController();
-  /** Qué cuerpo habla: el servidor elige el tono de voz ('ente' = adulto y sereno). */
-  cuerpo = '';
   /** Quien mueve la boca ahora, si no es el cuerpo principal (un actor de una representación). */
   boca: MouthTarget | null = null;
 
   constructor(private animator: MouthTarget) {
     try {
-      this.muted = localStorage.getItem(MUTE_KEY) === '1';
+      this.muted = (localStorage.getItem(MUTE_KEY) ?? localStorage.getItem('mark-silencio')) === '1'; // la clave de antes
     } catch {
       /* sin almacenamiento: no pasa nada */
     }
@@ -58,7 +63,7 @@ export class VoiceSpeaker implements Speaker {
       const r = await apiFetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texto: text, ...(this.cuerpo && { cuerpo: this.cuerpo }), ...(voz && { voz }) }),
+        body: JSON.stringify({ texto: text, ...(voz && { voz }) }),
         signal: this.aborter.signal,
       });
       if (!r.ok) throw new Error(`tts ${r.status}`);
