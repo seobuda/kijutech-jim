@@ -23,12 +23,15 @@
   del PC (`npm run docker`; túnel «ente» de Cloudflare). Siguiente: memoria y perfiles, y pasarlo al NAS QNAP
   (falta Container Station): mismo túnel, se apaga aquí y se enciende allí.
   La wiki Outline de la agencia NO es de este proyecto: la monta el usuario y luego se conecta.
+- Hito 24 (`v0.24`, 24-dic-2026): Mark borrado; cuentas por persona, memoria por niveles y pantalla para
+  verla (`server/memoria.js`, `src/ente/recuerdos.ts`). **Sin desplegar hasta que el usuario lo autorice.** Al
+  desplegar: copia de la base antes, `npm run docker`, y crear la primera cuenta con el PIN enseguida.
 - No lanzar a la vez en tandas distintas hito14, 15 y 16: comparten el puerto 3198.
 - Por tandas en paralelo, cada una con su servidor: `TEST_PORT=3111 npx playwright test hito18`.
 - Siguiente: más encargos del becario (`docs/becario/encargos.md`): horarios (trenes), sitios para
-  comer, PDFs. Y despliegue fijo (la URL del túnel cambia en cada arranque y rompe la app instalada).
+  comer, PDFs. Y pasar al NAS.
 - `npm test` entero puede tardar >10 min: se puede lanzar por tandas
-  (`npx playwright test tests/hito1.spec.ts …`).
+  (`npx playwright test tests/hito9.spec.ts …`).
 - Para el móvil: `npm run movil` en una terminal normal (la URL de cloudflared cambia en cada
   arranque; abrir la raíz). El puerto 3000 lo usa otra app del PC; `movil` usa el 3001.
 - Hablado con el usuario (sin decidir): app iOS sin App Store. Recomendado: seguir con la PWA;
