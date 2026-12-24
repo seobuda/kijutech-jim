@@ -47,13 +47,13 @@ test.describe('Hito 5: voz de entrada con pulsar para hablar', () => {
     expect(status).toBe(415);
   });
 
-  test('TTS → STT con llamadas reales (mp3 de /api/tts como entrada)', async ({ page }) => {
+  test('TTS → STT con llamadas reales (audio de /api/tts como entrada)', async ({ page }) => {
     await login(page);
     const frase = 'Hola Mark, ¿cuántas estrellas hay en el cielo?';
     const out = await page.evaluate(async (t) => {
       const a = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: t }) });
       const audio = await a.blob();
-      const s = await fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': 'audio/mpeg' }, body: audio });
+      const s = await fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': audio.type }, body: audio });
       return { status: s.status, body: await s.json() };
     }, frase);
     console.log('STT:', out);

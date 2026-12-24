@@ -4,6 +4,7 @@ import { TOOL_DEFINITIONS, CLIENT_TOOL_NAMES, newSceneState, runTool, ToolInputE
 import { recordClaude, recordChat, recordFeature } from './usage.js';
 import { ENTE_TOOLS, ENTE_TOOL_NAMES, newEnteState, runEnteTool, entePrompt } from './ente.js';
 import { SEARCH_BLOCKED } from './fichas.js';
+import { prepararVoz } from './voice.js';
 
 export const CONFIG = {
   model: process.env.CLAUDE_MODEL || 'claude-haiku-5-5',
@@ -227,6 +228,7 @@ export async function chatHandler(req, res) {
   for (let i = 0; i < 20 && chat.busy; i++) await new Promise((r) => setTimeout(r, 100));
   if (chat.busy) return res.status(409).json({ error: 'Todavía estoy respondiendo' });
   chat.busy = true;
+  if (!req.body?.mudo) prepararVoz(profile.key === 'chatEnte');
 
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
