@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "movil": "node scripts/movil.mjs",
     "bd": "node scripts/bd.mjs",
+    "docker": "node scripts/docker.mjs",
     "uso": "node scripts/uso.mjs"
   },
   "repository": {
