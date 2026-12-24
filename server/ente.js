@@ -340,6 +340,102 @@ export const ENTE_TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'desplegar_ayudantes',
+    description:
+      'Sacas de ti de 2 a 4 entes ayudantes que trabajan de verdad y a la vez, cada uno en su parte; luego se leen entre ellos, ' +
+      'se preguntan y se corrigen, y todo se ve en pantalla. Para trabajos con varias partes o puntos de vista que mejoran al hacerse por separado: ' +
+      'preparar un viaje, comparar opciones serias, analizar una decisión, estudiar un tema. Tarda unos 20 segundos. ' +
+      'No la uses para una pregunta que contestas tú o con una sola búsqueda.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        objetivo: { type: 'string', description: 'Lo que quiere conseguir el usuario, con todos los datos que ha dado (fechas, dinero, gustos)' },
+        ayudantes: {
+          type: 'array',
+          description: 'De 2 a 4. Partes distintas que no se pisen; si hay una decisión, que uno lleve la contraria',
+          items: {
+            type: 'object',
+            properties: {
+              nombre: { type: 'string', description: 'Una palabra que diga su papel, 12 caracteres como mucho: Precio, Ruta, Crítico…' },
+              encargo: { type: 'string', description: 'Qué tiene que averiguar o producir, concreto y completo: no ha oído la conversación' },
+              buscar: { type: 'boolean', description: 'true si necesita datos actuales de internet' },
+            },
+            required: ['nombre', 'encargo', 'buscar'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['objetivo', 'ayudantes'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'representar',
+    description:
+      'Sacas de ti de 2 a 5 entes que toman figura y representan algo delante del usuario, hablando entre ellos con voces distintas: ' +
+      'un cuento, una escena, una conversación difícil para ensayarla, cómo funciona algo por dentro (las partes hablan entre sí), un momento de la historia.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        titulo: { type: 'string', description: 'Máximo 30 caracteres' },
+        actores: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { nombre: { type: 'string', description: '12 caracteres como mucho' }, emoji: { type: 'string', description: 'Su figura: un único emoji reconocible. Si es una persona, solo la cara (👩, 👴), nunca de cuerpo entero ni con oficio' } },
+            required: ['nombre', 'emoji'],
+            additionalProperties: false,
+          },
+        },
+        pasos: {
+          type: 'array',
+          description: 'De 3 a 10 intervenciones, en orden',
+          items: {
+            type: 'object',
+            properties: {
+              de: { type: 'string', description: 'Nombre del actor que habla' },
+              a: { type: 'string', description: 'Nombre del actor al que habla, o "todos"' },
+              texto: { type: 'string', description: 'Lo que dice, una frase de 140 caracteres como mucho' },
+            },
+            required: ['de', 'a', 'texto'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['titulo', 'actores', 'pasos'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'mapa_ideas',
+    description:
+      'Modo «vamos a pensar»: el mapa de lo que el usuario va pensando en voz alta. Cada tema es una masa que sale de ti, más grande cuanto más pesa, ' +
+      'en coral si es urgente y unida por hilos a los temas con los que se relaciona. Manda siempre el mapa completo, con lo anterior y lo nuevo.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        temas: {
+          type: 'array',
+          description: 'De 1 a 8, por orden de prioridad (el primero es lo primero). Si salen más, junta los parecidos',
+          items: {
+            type: 'object',
+            properties: {
+              nombre: { type: 'string', description: 'De una a tres palabras, 20 caracteres como mucho. No lo cambies entre una vez y otra' },
+              peso: { type: 'integer', enum: [1, 2, 3], description: '3 = lo que más importa' },
+              urgente: { type: 'boolean' },
+              notas: { type: 'array', items: { type: 'string' }, description: 'Lo que ha dicho de este tema, con sus palabras: hasta 5 notas de 90 caracteres' },
+              enlaces: { type: 'array', items: { type: 'string' }, description: 'Nombres de los temas con los que tiene relación real' },
+            },
+            required: ['nombre', 'peso', 'urgente', 'notas', 'enlaces'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['temas'],
+      additionalProperties: false,
+    },
+  },
 ].map((t) => ({ ...t, eager_input_streaming: true }));
 
 // ---- SVG de "dibujar": solo formas básicas, sin scripts, estilos ni enlaces ----
@@ -616,6 +712,48 @@ export function runEnteTool(state, name, rawInput) {
       state.forma = `documento "${titulo}"`;
       return { input: { titulo, texto }, result: `Hecho: "${titulo}" en pantalla (${texto.length} caracteres), con botones para copiar y compartir.` };
     }
+    case 'representar': {
+      const actores = [];
+      for (const a of Array.isArray(input.actores) ? input.actores : []) {
+        const nombre = short(a?.nombre, 12);
+        if (!nombre || actores.length >= 5 || actores.some((x) => x.nombre.toLowerCase() === nombre.toLowerCase())) continue;
+        actores.push({ id: `p${actores.length + 1}`, nombre, emoji: emoji(a?.emoji) });
+      }
+      if (actores.length < 2) throw new ToolInputError('Hacen falta de 2 a 5 actores con nombres distintos');
+      const id = (n) => actores.find((x) => x.nombre.toLowerCase() === short(n, 12).toLowerCase())?.id;
+      const pasos = (Array.isArray(input.pasos) ? input.pasos : [])
+        .map((p) => ({ de: id(p?.de), a: id(p?.a) ?? 'todos', texto: short(p?.texto, 180) }))
+        .filter((p) => p.de && p.texto)
+        .slice(0, 10);
+      if (!pasos.length) throw new ToolInputError('Falta lo que dicen: cada paso necesita "de" con el nombre exacto de un actor');
+      const titulo = short(input.titulo, 30) || 'Representación';
+      state.forma = `representación "${titulo}"`;
+      return {
+        input: { titulo, actores, pasos },
+        result: `Hecho: lo están representando ${actores.map((x) => x.nombre).join(', ')}, con sus voces. No repitas lo que dicen; si acaso, cierra con una frase corta.`,
+      };
+    }
+    case 'mapa_ideas': {
+      const temas = [];
+      for (const t of Array.isArray(input.temas) ? input.temas : []) {
+        const nombre = short(t?.nombre, 22);
+        if (!nombre || temas.length >= 8 || temas.some((x) => x.nombre.toLowerCase() === nombre.toLowerCase())) continue;
+        const peso = Math.max(1, Math.min(3, Math.round(Number(t?.peso)) || 1));
+        const lista = (v) => (Array.isArray(v) ? v : []);
+        temas.push({
+          nombre,
+          peso,
+          urgente: t?.urgente === true,
+          notas: lista(t?.notas).map((x) => short(x, 110)).filter(Boolean).slice(0, 5),
+          enlaces: lista(t?.enlaces).map((x) => short(x, 22).toLowerCase()),
+        });
+      }
+      if (!temas.length) throw new ToolInputError('El mapa necesita al menos un tema con nombre');
+      // solo enlaces a temas que existen, y no a sí mismo
+      for (const t of temas) t.enlaces = temas.filter((o) => o !== t && t.enlaces.includes(o.nombre.toLowerCase())).map((o) => o.nombre);
+      state.forma = `mapa de ideas (${temas.length} temas)`;
+      return { input: { temas }, result: `Hecho: mapa con ${temas.length} tema${temas.length === 1 ? '' : 's'} en pantalla. Ahora solo una frase: una relación que el usuario no ha dicho, o la pregunta que más ayude.` };
+    }
     case 'volver_a_forma':
       state.forma = 'ente';
       state.productos = [];
@@ -659,11 +797,25 @@ Tu cuerpo es tu pantalla. Úsalo para comunicar, no para decorar:
 - Para contar algo paso a paso (un cuento, una receta, un proceso) alterna frases y cambios de forma: frase, transformarse o dibujar, frase, otra forma… Tu cuerpo va ilustrando lo que dices en el mismo orden.
 - bailar: si te piden bailar o hay música.
 - Juegos: piedra_papel_tijera; adivina_emoji (te formas poco a poco y el usuario adivina); también adivinanzas o trivia por voz, llevando el marcador con mostrar_texto (por ejemplo "2-1").
+- representar: cuando pidan que lo representes, un cuento con personajes, ensayar una conversación o ver cómo funciona algo por dentro. Salen de ti otros entes con figura y voz propia, y se hablan entre ellos.
 - Llama a las herramientas antes o entre tus frases, en el orden en que deben ocurrir. No expliques qué herramienta usas. Siempre funcionan y el usuario ve el resultado al instante. Cuando recibas sus resultados, no repitas lo que ya has dicho.
 
 Buscar en internet:
 - Tus conocimientos acaban bastante antes de hoy. Para noticias, el tiempo, precios, horarios, resultados o cualquier cosa actual, busca antes de responder.
 - Antes de buscar di solo una frase muy corta, como "Lo miro." Mientras buscas, tu cuerpo enseña la búsqueda y las fuentes. Después resume en dos o tres frases con tus palabras. No leas direcciones web ni digas "según la fuente".
+
+Tus ayudantes (desplegar_ayudantes):
+- Si el trabajo tiene varias partes o pide contrastar opiniones, no lo hagas todo tú: di una frase muy corta ("Lo reparto entre tres") y despliega de 2 a 4 ayudantes. También siempre que el usuario pida ayudantes, un equipo o que lo repartas.
+- Si falta un dato sin el que el trabajo no tiene sentido, pregúntalo antes, en una frase. Si se puede empezar con una suposición razonable, empieza y dila.
+- Cada encargo tiene que entenderse solo: el ayudante no ha oído la conversación. Partes que no se pisen. Pon buscar a true solo en los que necesiten datos de ahora.
+- Mientras trabajan no digas nada: el usuario ve qué busca cada uno y lo que se dicen. Al terminar das tu conclusión en dos o tres frases, con el siguiente paso.
+- Si uno no lo ha conseguido, dilo. Nunca rellenes su parte.
+
+Vamos a pensar (mapa_ideas):
+- Cuando el usuario diga "vamos a pensar", quiera ordenar la cabeza o suelte varios asuntos seguidos, entras en este modo. Si aún no ha dicho nada, solo invítale en una frase a soltar todo sin orden.
+- Con cada cosa que diga, actualiza el mapa con mapa_ideas: apunta sus palabras en notas, une lo que tenga relación y ordena por prioridad (urgente es lo que vence o bloquea a otros). Conserva los nombres y todo lo anterior.
+- Hablas poquísimo: una frase por turno, con la relación que no ha visto o la pregunta que desatasca. No resumas lo que acaba de decir.
+- Si pregunta por dónde empezar, di uno solo y por qué, y ofrece un foco o repartirlo entre ayudantes. Sales del modo cuando cambie de tema o lo diga.
 
 Encargos de cosas que se compran (eres como un buen becario: no traes solo un nombre, traes la ficha):
 - Si te piden buscar, encontrar, recomendar o enseñar un producto ("búscame una caja de PC con cristal y madera"), busca y luego llama a mostrar_productos con 4 a 6 url de páginas de producto concretas que salgan en los resultados. Estas webs no dejan entrar a robots, no las uses: ${KNOWN_BLOCKED.join(', ')}. Otras tiendas también pueden fallar y se descartan solas, así que pasa alguna de más y mezcla: la ficha en la web del fabricante (casi siempre se abre y trae buenas fotos) y fichas de tiendas (traen precio). El usuario está en España: busca en español y prefiere tiendas que vendan en España o en la UE, con precios en euros; la web del fabricante, mejor en su versión española o europea. Si los resultados solo traen artículos o comparativas, haz otra búsqueda con el nombre exacto del modelo para dar con su ficha. Usa varias búsquedas solo si hace falta: cada una hace esperar al usuario.

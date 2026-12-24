@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { TEST_PIN } from '../playwright.config';
-import { watchErrors, SHOTS } from './helpers';
+import { abreBandeja, watchErrors, SHOTS } from './helpers';
 import { recordClaude, recordTts, overBudget, allowRate, sessionUsage, globalUsage, recordFeature, LIMITS, _resetUsage } from '../server/usage.js';
 import { trimHistory, withInterruption } from '../server/chat.js';
 import { sessions, sweepSessions } from '../server/auth.js';
@@ -203,6 +203,7 @@ test.describe('Hito 13: producto', () => {
   test('ajustes: voz, sonidos, uso de hoy, borrar conversación, privacidad y salir', async ({ page }) => {
     const errors = watchErrors(page);
     await loginEnte(page);
+    await abreBandeja(page);
     await page.locator('#ajustes').click();
     const sheet = page.locator('.ente-ajustes');
     await expect(sheet).toBeVisible();
@@ -213,9 +214,10 @@ test.describe('Hito 13: producto', () => {
     await sheet.locator('label', { hasText: 'Sonidos' }).locator('input').uncheck();
     expect(await ente(page, (e) => e.sfxCtl.muted)).toBe(true);
     expect(await page.evaluate(() => localStorage.getItem('ente-sonidos-off'))).toBe('1');
-    // voz fuera = botón 🔇
+    // voz fuera = el botón de la bandeja lo dice
     await sheet.locator('label', { hasText: 'Voz' }).locator('input').uncheck();
-    await expect(page.locator('#silencio')).toHaveText('🔇');
+    await expect(page.locator('#silencio')).toHaveText('Sin voz');
+    await expect(page.locator('#silencio')).toHaveAttribute('aria-pressed', 'true');
     await expect(sheet.locator('a', { hasText: 'Privacidad' })).toHaveAttribute('href', '/privacidad');
     // borrar: limpia lista y foco
     await ente(page, (e) => {
@@ -227,6 +229,7 @@ test.describe('Hito 13: producto', () => {
     expect(await ente(page, (e) => [e.panel.kind, e.timer.running])).toEqual(['', false]);
     await expect(page.locator('#subtitulo')).toContainText('olvidado');
     // salir: vuelve a pedir el PIN
+    await abreBandeja(page);
     await page.locator('#ajustes').click();
     await sheet.locator('button', { hasText: 'Cerrar sesión' }).click();
     await expect(page.locator('#pin-input')).toBeVisible();
@@ -277,6 +280,7 @@ test.describe('Hito 13: producto', () => {
     await loginEnte(page);
     // el servidor olvida la sesión (como tras un reinicio)
     await page.evaluate(() => fetch('/api/logout', { method: 'POST' }));
+    await abreBandeja(page);
     await page.locator('#ajustes').click();
     await expect(page.locator('#pin-input')).toBeVisible();
     await page.locator('#pin-input').fill(TEST_PIN);
@@ -328,6 +332,7 @@ test.describe('Hito 13: producto', () => {
     await expect.poll(() => ente(page, (e) => e.busy)).toBe(true);
     await page.waitForTimeout(1500);
     // …y el usuario habla: se corta y se atiende su frase (antes se tiraba)
+    await abreBandeja(page);
     await page.locator('#texto').fill('Para. ¿De qué te estaba hablando? Responde en una frase.');
     await ente(page, (e) => void e.talkCtl.send('Para. ¿De qué te estaba hablando? Responde en una frase.'));
     await expect.poll(() => ente(page, (e) => e.replies.filter((r) => r.user.startsWith('Para.')).length), { timeout: 40_000 }).toBe(1);

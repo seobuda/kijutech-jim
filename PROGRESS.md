@@ -1,6 +1,6 @@
 # Progreso
 
-## Cómo retomar (estado al 29-nov-2026)
+## Cómo retomar (estado al 24-dic-2026)
 - Hito 13 cerrado (`v0.13`). El "corte por memoria" era en realidad el servidor cayéndose: al
   interrumpir a Mark, el audio de `/api/tts` abortado lanzaba un error sin capturar
   (arreglado con `pipeline` en `server/voice.js`). Suite completa: 52 pasan, 1 opcional saltado.
@@ -13,6 +13,10 @@
 - Hito 16 cerrado (`v0.16`): recordatorios ("mañana a las nueve", "dentro de 20 minutos") y avisos
   con la app cerrada por Web Push (`server/avisos.js`, `src/ente/avisos.ts`, `public/sw.js`). Suite:
   67 pasan, 1 opcional saltado. Pendiente de probar en un iPhone con la app instalada.
+- Hitos 17, 18 y 19 cerrados juntos (`v0.19`, 24-dic-2026): voz nueva (la anterior se apaga el
+  6-ene-2027), cuerpo 3D con interfaz nueva y estado honesto, y ayudantes que trabajan y se hablan en
+  pantalla, representaciones y mapa de «vamos a pensar». Pendiente de probar en un iPhone.
+- Por tandas en paralelo, cada una con su servidor: `TEST_PORT=3111 npx playwright test hito18`.
 - Siguiente: más encargos del becario (`docs/becario/encargos.md`): horarios (trenes), sitios para
   comer, PDFs. Y despliegue fijo (la URL del túnel cambia en cada arranque y rompe la app instalada).
 - `npm test` entero puede tardar >10 min: se puede lanzar por tandas
@@ -25,6 +29,11 @@
   de saber si el usuario tiene Mac.
 
 ## Hito actual
+**Hitos 17–19 completados** (v0.19). `server/voz-realtime.js` (voz), `src/ente/cuerpo.ts` y `formas3d.ts`
+(cuerpo 3D), `src/ente/satelites.ts` y `corro.ts` (los otros cuerpos y lo que se dicen),
+`server/ayudantes.js` (el trabajo en paralelo). Panel de pruebas sin gastar API: `/ente/debug` →
+«ayudantes», «mapa», «actores».
+
 **Hito 16 completado** (v0.16): recordatorios y avisos con la app cerrada. "Recuérdame…" suena a su
 hora con la app abierta (el ente lo dice) y, con los avisos activados, llega una notificación con la
 app cerrada (recordatorios y bajadas de precio); al abrirla, el ente cuenta lo avisado. Cada aviso se

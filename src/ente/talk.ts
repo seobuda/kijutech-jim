@@ -12,6 +12,7 @@ import type { Avisos } from './avisos';
 import { loadSvg } from './shapes';
 import type { Sfx } from './sfx';
 import type { FocusTimer } from './timer';
+import type { Corro, Representacion, Tema } from './corro';
 
 export interface EnteReply {
   user: string;
@@ -36,12 +37,13 @@ export interface TalkExtras {
 }
 
 const COLORES = ente.colores as Record<string, string>;
+/** Lo que pasa de verdad, dicho sin adornos: si el micrófono está cerrado, se dice. */
 const ESTADOS: Record<EnteMode, string> = {
-  reposo: '',
-  escuchando: 'escuchando',
-  pensando: 'pensando',
-  hablando: 'hablando',
-  trabajando: 'trabajando',
+  reposo: 'Micrófono cerrado',
+  escuchando: 'Toca otra vez al terminar',
+  pensando: 'Pensando',
+  hablando: 'Toca el micro para interrumpir',
+  trabajando: 'Trabajando en ello',
 };
 
 export class EnteTalk {
@@ -58,6 +60,9 @@ export class EnteTalk {
   private subtitle = document.getElementById('subtitulo')!;
   private estado = document.getElementById('estado')!;
   private notices: { msg: string; clave: string }[] = [];
+  /** ¿el micrófono está abierto todo el rato (modo conversación)? */
+  manosLibres: () => boolean = () => false;
+  corro: Corro | null = null;
   extras: TalkExtras | null = null;
   gallery: Gallery | null = null;
   becario: { sheet: Sheet; favs: Favorites; watch: PriceWatch; stage: HTMLElement; avisos: Avisos } | null = null;
@@ -92,7 +97,19 @@ export class EnteTalk {
 
   setMode(m: EnteMode) {
     this.entity.mode = m;
-    this.estado.textContent = ESTADOS[m];
+    this.estado.textContent = m === 'escuchando' && this.manosLibres() ? 'Micrófono abierto: habla cuando quieras' : ESTADOS[m];
+    document.body.dataset.modo = m;
+    if (m === 'reposo' && !this.subtitle.textContent) this.subtitle.textContent = 'Estoy aquí';
+  }
+
+  /** Cómo se queda cuando no hace nada: escuchando solo si de verdad escucha. */
+  enCalma() {
+    this.setMode(this.manosLibres() ? 'escuchando' : 'reposo');
+  }
+
+  /** Una nota concreta en lugar de la del estado. */
+  nota(texto: string) {
+    this.estado.textContent = texto;
   }
 
   setColor(name: string) {
@@ -116,15 +133,15 @@ export class EnteTalk {
 
   /** Coloca el reloj: grande dentro del anillo si el ente es el reloj, si no en pequeño arriba. */
   placeTimer() {
-    const c = this.entity.center;
-    this.timer.place(this.entity.shapeKind === 'reloj', c.y + c.radius * 0.28);
+    this.timer.place(this.entity.shapeKind === 'reloj', this.entity.relojY);
   }
 
   /** Cambia de forma; lo que había en el panel solo sigue si la forma nueva es la lista. */
   async shape(spec: Parameters<Entity['transform']>[0]) {
     if (spec.kind !== 'lista' && spec.kind !== 'buscando' && this.panel.kind) this.panel.clear();
     // la galería y la hoja conviven con el ente pequeño (forma "lista"); cualquier otra forma las recoge
-    if (spec.kind !== 'lista' && spec.kind !== 'buscando') {
+    if (spec.kind !== 'corro' && spec.kind !== 'mapa' && this.corro?.visible) this.corro.recoger(false);
+    if (spec.kind !== 'lista' && spec.kind !== 'buscando' && spec.kind !== 'marco') {
       this.gallery?.hide();
       this.becario?.sheet.hide();
     }
@@ -133,6 +150,16 @@ export class EnteTalk {
     this.onShape(spec);
     this.placeTimer();
     await p;
+  }
+
+  /** Se vuelve el marco de la foto que se ve en la galería (si cabe; si no, se queda pequeño arriba). */
+  async enmarca() {
+    const h = this.gallery?.hueco;
+    const s = this.entity.shape.spec;
+    if (h && h.h > 80) {
+      if (s.kind === 'marco' && Math.abs(s.w - h.w) + Math.abs(s.h - h.h) + Math.abs(s.y - h.y) < 2) return;
+      await this.shape({ kind: 'marco', ...h });
+    } else if (s.kind !== 'lista') await this.shape({ kind: 'lista' });
   }
 
   private action(name: string, input: Record<string, unknown>): () => Promise<unknown> | unknown {
@@ -174,16 +201,15 @@ export class EnteTalk {
           this.panel.clear();
           this.becario?.sheet.hide();
           this.gallery?.show(input.productos as Producto[], input.titulo ? String(input.titulo) : '');
-          this.extras?.sfx.whoosh();
-          await this.shape({ kind: 'lista' });
+          await this.enmarca();
         };
       case 'ver_producto':
         return async () => {
           const n = Number(input.numero) || 0;
           // si otra forma la había recogido, vuelve a aparecer (el ente se hace pequeño otra vez)
-          if (n && !this.gallery?.visible) await this.shape({ kind: 'lista' });
           this.becario?.sheet.hide();
           this.gallery?.open(n);
+          await this.enmarca();
         };
       case 'comparar_productos':
         return async () => {
@@ -205,7 +231,7 @@ export class EnteTalk {
           this.panel.clear();
           this.becario?.sheet.hide();
           this.gallery?.show(this.becario?.favs.list ?? [], 'Favoritos', 'favoritos');
-          await this.shape({ kind: 'lista' });
+          await this.enmarca();
         };
       case 'quitar_favorito':
         return () => {
@@ -226,7 +252,7 @@ export class EnteTalk {
           if (!this.becario) return;
           const r = this.becario.avisos.add(String(input.texto), String(input.cuando ?? ''), Number(input.minutos) || 0);
           const when = new Date(r.at).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-          this.panel.showWorking('recordatorio', [`⏰ ${when} · ${r.texto}`]);
+          this.panel.showWorking('Recordatorio', [`${when}: ${r.texto}`]);
           this.extras?.sfx.chime();
           offerNotifications(this.becario.stage, this.becario.avisos);
         };
@@ -239,7 +265,7 @@ export class EnteTalk {
         };
       case 'leer_pagina':
         return () => {
-          this.panel.showWorking('leído', [`${String(input.titulo ?? '').slice(0, 70)} · ${String(input.sitio ?? '')}`]);
+          this.panel.showWorking('Leído', [`${String(input.titulo ?? '').slice(0, 70)} · ${String(input.sitio ?? '')}`]);
           this.panel.dim(true);
         };
       case 'mostrar_documento':
@@ -264,8 +290,20 @@ export class EnteTalk {
           this.extras?.sfx.whoosh();
           void this.entity.reveal({ kind: 'emoji', emoji: String(input.emoji) }, 20);
         };
+      case 'desplegar_ayudantes':
+        // ya se ha ido viendo (eventos "corro"): antes de concluir, se termina de ver lo que se dicen
+        return () => this.corro?.vacio();
+      case 'representar':
+        return async () => {
+          this.setMode('trabajando');
+          this.nota('Toca un personaje para leerlo todo');
+          await this.corro?.representar(input as unknown as Representacion);
+        };
+      case 'mapa_ideas':
+        return () => void this.corro?.mapa(input.temas as Tema[]);
       case 'volver_a_forma':
         return () => {
+          this.corro?.recoger();
           this.panel.clear();
           return this.shape({ kind: 'orbe' });
         };
@@ -284,6 +322,7 @@ export class EnteTalk {
     this.abort?.abort();
     this.timeline.clear();
     this.speaker.stop();
+    this.corro?.interrumpir();
   }
 
   /** Aviso automático para Claude: se envía en cuanto termine la respuesta en curso. */
@@ -317,10 +356,11 @@ export class EnteTalk {
     this.timeline.clear();
     this.spoken = '';
     this.showSubtitle('');
-    if (!hidden) document.getElementById('tu')!.textContent = `tú: ${imagen ? '📷 ' : ''}${mensaje}`;
+    if (!hidden) document.getElementById('tu')!.textContent = `${mensaje}${imagen ? ' (con foto)' : ''}`;
     // las fuentes de la búsqueda anterior se retiran al hablar de otra cosa
     if (this.panel.kind === 'fuentes') this.panel.clear();
     this.setMode('pensando');
+    this.showSubtitle('Déjame ver');
     const splitter = new SentenceSplitter();
     const say = (sentences: string[]) => {
       for (const s of sentences) {
@@ -335,7 +375,7 @@ export class EnteTalk {
       } catch {
         /* sin contexto */
       }
-      for await (const ev of streamChat(mensaje, this.abort.signal, 'ente', { imagen, contexto })) {
+      for await (const ev of streamChat(mensaje, this.abort.signal, 'ente', { imagen, contexto, mudo: (this.speaker as { muted?: boolean }).muted })) {
         if (this.interrupted) break;
         if (reply.ms === undefined && ev.type !== 'done') reply.ms = this.lat!.evento = Math.round(performance.now() - t0);
         if (ev.type === 'text' && this.lat && this.lat.texto === undefined) this.lat.texto = Math.round(performance.now() - t0);
@@ -354,10 +394,24 @@ export class EnteTalk {
             label: 'buscar',
             run: () => {
               this.setMode('trabajando');
+              if (this.corro?.visible) return this.nota(`Busco «${ev.query}»`);
               this.panel.showSearch(ev.query);
               if (this.entity.shapeKind !== 'buscando') void this.shape({ kind: 'buscando' });
             },
           });
+        } else if (ev.type === 'corro') {
+          if (ev.fase === 'sale') {
+            say(splitter.flush());
+            this.timeline.push({
+              kind: 'action',
+              label: 'ayudantes',
+              run: () => {
+                this.setMode('trabajando');
+                this.nota('Tus ayudantes están en ello');
+              },
+            });
+          }
+          this.corro?.evento(ev);
         } else if (ev.type === 'working') {
           // el servidor abre las páginas de los productos: se ve a qué tiendas está entrando
           say(splitter.flush());
@@ -366,8 +420,9 @@ export class EnteTalk {
             label: 'abriendo',
             run: () => {
               this.setMode('trabajando');
+              if (this.corro?.visible) return this.nota('Abriendo páginas');
               this.gallery?.hide();
-              this.panel.showWorking('abriendo fichas', ev.detalle ?? []);
+              this.panel.showWorking('Abriendo páginas', ev.detalle ?? []);
               if (this.entity.shapeKind !== 'buscando') void this.shape({ kind: 'buscando' });
             },
           });
@@ -400,7 +455,7 @@ export class EnteTalk {
         label: 'error',
         run: () => {
           this.entity.setExpression('triste');
-          this.showSubtitle(`⚠ ${reply.error}`);
+          this.showSubtitle(String(reply.error));
         },
       });
     }
@@ -412,7 +467,7 @@ export class EnteTalk {
       void this.entity.transform(this.timer.running ? { kind: 'reloj' } : { kind: 'orbe' }).then(() => this.placeTimer());
       this.panel.dim(true);
     }
-    this.setMode('escuchando');
+    this.enCalma();
     this.lastIdleAt = performance.now();
     this.busy = false;
     this.onBusy(false);

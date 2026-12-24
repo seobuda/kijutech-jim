@@ -14,6 +14,10 @@ export const PRICES = {
   // la caché: escribir cuesta 1,25× la entrada y leer 0,1×
   // voz: dólares por millón de caracteres enviados a TTS y por minuto de audio transcrito
   ttsPerMChars: num(process.env.PRICE_TTS_MCHARS, 15),
+  // voz con la Realtime API (gpt-realtime-2.1-mini): dólares por millón de tokens
+  vozTextIn: num(process.env.PRICE_VOZ_TEXT_IN, 0.6),
+  vozTextOut: num(process.env.PRICE_VOZ_TEXT_OUT, 2.4),
+  vozAudioOut: num(process.env.PRICE_VOZ_AUDIO_OUT, 20),
   sttPerMin: num(process.env.PRICE_STT_MIN, 0.006),
   // búsqueda web: dólares por búsqueda
   search: num(process.env.PRICE_SEARCH, 0.01),
@@ -77,8 +81,13 @@ export function recordClaude(session, usage = {}) {
   add(session, { claudeIn: inp, claudeOut: out, cacheRead: cr, cacheWrite: cw, searches, usd });
 }
 
-export function recordTts(session, chars) {
-  add(session, { ttsChars: chars, tts: 1, usd: (chars * PRICES.ttsPerMChars) / 1e6 });
+/** Voz: con `usage` (Realtime API) se cuenta por tokens reales; si no, por caracteres. */
+export function recordTts(session, chars, usage) {
+  const out = usage?.output_token_details;
+  const usd = out
+    ? ((usage.input_tokens ?? 0) * PRICES.vozTextIn + (out.text_tokens ?? 0) * PRICES.vozTextOut + (out.audio_tokens ?? 0) * PRICES.vozAudioOut) / 1e6
+    : (chars * PRICES.ttsPerMChars) / 1e6;
+  add(session, { ttsChars: chars, tts: 1, usd });
 }
 
 export function recordStt(session, seconds) {

@@ -26,6 +26,8 @@ export class VoiceSpeaker implements Speaker {
   private aborter = new AbortController();
   /** Qué cuerpo habla: el servidor elige el tono de voz ('ente' = adulto y sereno). */
   cuerpo = '';
+  /** Quien mueve la boca ahora, si no es el cuerpo principal (un actor de una representación). */
+  boca: MouthTarget | null = null;
 
   constructor(private animator: MouthTarget) {
     try {
@@ -45,17 +47,18 @@ export class VoiceSpeaker implements Speaker {
     if (m) this.stop();
   }
 
-  prepare(text: string) {
-    if (this.muted || this.prepared.has(text)) return;
-    this.prepared.set(text, this.fetchAudio(text));
+  prepare(text: string, voz = '') {
+    const k = voz + '|' + text;
+    if (this.muted || this.prepared.has(k)) return;
+    this.prepared.set(k, this.fetchAudio(text, voz));
   }
 
-  private async fetchAudio(text: string): Promise<AudioBuffer | null> {
+  private async fetchAudio(text: string, voz: string): Promise<AudioBuffer | null> {
     try {
       const r = await apiFetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.cuerpo ? { texto: text, cuerpo: this.cuerpo } : { texto: text }),
+        body: JSON.stringify({ texto: text, ...(this.cuerpo && { cuerpo: this.cuerpo }), ...(voz && { voz }) }),
         signal: this.aborter.signal,
       });
       if (!r.ok) throw new Error(`tts ${r.status}`);
@@ -70,15 +73,16 @@ export class VoiceSpeaker implements Speaker {
     }
   }
 
-  async say(text: string): Promise<void> {
+  async say(text: string, voz = ''): Promise<void> {
+    const k = voz + '|' + text;
     const gen = this.generation;
     if (this.muted) return readingPause(text);
-    let p = this.prepared.get(text);
+    let p = this.prepared.get(k);
     if (!p) {
-      p = this.fetchAudio(text);
+      p = this.fetchAudio(text, voz);
     }
     const buffer = await p;
-    this.prepared.delete(text);
+    this.prepared.delete(k);
     if (gen !== this.generation) return; // se paró mientras esperábamos
     if (!buffer || this.muted) return readingPause(text);
     // el audio puede estar parado (iOS tras usar el micrófono, al volver de otra app…)
@@ -116,6 +120,7 @@ export class VoiceSpeaker implements Speaker {
         cancelAnimationFrame(this.raf);
         this.level = 0;
         this.animator.mouthLevel = 0;
+        if (this.boca) this.boca.mouthLevel = 0;
         resolve();
       };
       this.finish = done;
@@ -136,7 +141,7 @@ export class VoiceSpeaker implements Speaker {
       const rms = Math.sqrt(sum / data.length);
       const target = Math.max(0, Math.min(1, (rms - 0.012) * 4.5));
       this.level += (target - this.level) * (target > this.level ? 0.6 : 0.3);
-      this.animator.mouthLevel = this.level * 0.85;
+      (this.boca ?? this.animator).mouthLevel = this.level * 0.85;
       if (this.level > this.stats.maxLevel) this.stats.maxLevel = this.level;
       this.raf = requestAnimationFrame(step);
     };

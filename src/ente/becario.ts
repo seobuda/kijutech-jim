@@ -293,7 +293,7 @@ export class Sheet {
     this.root.append(this.header('Comparativa'), wrap);
   }
 
-  showDocument(titulo: string, texto: string) {
+  showDocument(titulo: string, texto: string, fuentes: { titulo: string; url: string }[] = []) {
     this.root.replaceChildren();
     this.root.hidden = false;
     this.kind = 'documento';
@@ -302,6 +302,19 @@ export class Sheet {
     const body = el('div', 'hoja-texto');
     body.textContent = texto;
     body.tabIndex = 0;
+    if (fuentes.length) {
+      const lista = el('div', 'hoja-fuentes');
+      lista.append(el('span', '', 'De dónde sale'));
+      for (const f of fuentes) {
+        if (!/^https?:\/\//i.test(f.url)) continue;
+        const a = el('a', '', f.titulo) as HTMLAnchorElement;
+        a.href = f.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        lista.append(a);
+      }
+      body.append(lista);
+    }
     const actions = el('div', 'hoja-acciones');
     const copy = el('button', 'hoja-boton', 'Copiar') as HTMLButtonElement;
     copy.type = 'button';
@@ -334,13 +347,13 @@ export class Sheet {
 /** Botón de un toque para activar los avisos con la app cerrada (iOS exige un toque del usuario). */
 export function offerNotifications(parent: HTMLElement, avisos: { supported: boolean; pushActive: boolean; enablePush: () => Promise<string> }) {
   if (!avisos.supported || avisos.pushActive || Notification.permission === 'denied' || parent.querySelector('#ente-avisos')) return;
-  const b = el('button', '', '🔔 Avisarme aunque cierre la app') as HTMLButtonElement;
+  const b = el('button', '', 'Avisarme aunque cierre la app') as HTMLButtonElement;
   b.id = 'ente-avisos';
   b.type = 'button';
   b.addEventListener('click', async () => {
     b.disabled = true;
     const r = await avisos.enablePush();
-    b.textContent = r === 'activo' ? '🔔 Avisos activados' : r === 'denegado' ? 'Sin permiso para avisar' : 'No se pudieron activar';
+    b.textContent = r === 'activo' ? 'Avisos activados' : r === 'denegado' ? 'Sin permiso para avisar' : 'No se pudieron activar';
     setTimeout(() => b.remove(), 1800);
   });
   parent.append(b);

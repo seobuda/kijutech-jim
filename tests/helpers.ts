@@ -13,6 +13,12 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
+/** En el ente, el teclado, la cámara, la voz y los ajustes salen del botón «Escribir». */
+export async function abreBandeja(page: Page) {
+  if (!(await page.locator('#bandeja').isVisible())) await page.locator('#escribir').click();
+  await expect(page.locator('#bandeja')).toBeVisible();
+}
+
 export async function login(page: Page, path = '/') {
   await page.goto(path);
   await page.locator('#pin-input').fill(TEST_PIN);

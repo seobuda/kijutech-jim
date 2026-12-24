@@ -3,12 +3,20 @@ import OpenAI, { toFile } from 'openai';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { recordTts, recordStt } from './usage.js';
+import { calentarVoz, esLiteral, leer } from './voz-realtime.js';
+
+// Modelos de /v1/audio/speech: OpenAI los apaga el 6-ene-2027
+const RETIRADOS = /^(tts-1|gpt-4o-mini-tts)/;
+const APAGADO = Date.UTC(2027, 0, 6);
+const MODELO_VOZ = 'gpt-realtime-2.1-mini';
+const configurado = process.env.OPENAI_TTS_MODEL || MODELO_VOZ;
 
 export const VOICE_CONFIG = {
-  ttsModel: process.env.OPENAI_TTS_MODEL || 'gpt-4o-mini-tts',
+  // un .env antiguo puede pedir todavía un modelo que se apaga: se usa ya el sustituto
+  ttsModel: RETIRADOS.test(configurado) ? MODELO_VOZ : configurado,
   ttsVoice: process.env.OPENAI_TTS_VOICE || 'ash',
-  // mp3: lo decodifica bien Safari (iOS) y pesa ~5 veces menos que wav por datos móviles
-  ttsFormat: 'mp3',
+  // respaldo mientras exista (si la voz nueva falla o no dice lo que tiene que decir)
+  ttsFallback: 'gpt-4o-mini-tts',
   sttModel: process.env.OPENAI_STT_MODEL || 'gpt-transcribe',
 };
 
@@ -22,6 +30,19 @@ const TTS_INSTRUCTIONS_ENTE =
   'Eres un compañero digital sereno y cercano. Habla en español de España, con voz adulta, cálida y tranquila, ' +
   'ritmo natural y ágil, sin exagerar la entonación ni sonar infantil. Pronuncia con claridad.';
 const ENTE_VOICE = process.env.OPENAI_TTS_VOICE_ENTE || '';
+// voces que admite la Realtime API (los personajes de una representación hablan cada uno con la suya)
+const VOCES = new Set(['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse', 'marin', 'cedar']);
+const VOZ_POR_DEFECTO = 'cedar';
+
+function vozPara(ente, pedida) {
+  const v = VOCES.has(pedida) ? pedida : (ente && ENTE_VOICE) || VOICE_CONFIG.ttsVoice;
+  return VOCES.has(v) ? v : VOZ_POR_DEFECTO;
+}
+
+/** Deja lista una conexión de voz mientras Claude piensa. */
+export function prepararVoz(ente) {
+  if (process.env.OPENAI_API_KEY) calentarVoz(getClient(), VOICE_CONFIG.ttsModel, vozPara(ente));
+}
 
 const MAX_TTS_CHARS = 600;
 const MAX_STT_BYTES = 6 * 1024 * 1024; // 30 s de audio como mucho (el cliente corta ahí)
@@ -52,28 +73,45 @@ export async function ttsHandler(req, res) {
   res.on('close', () => {
     if (!res.writableFinished) abort.abort();
   });
+  const voice = vozPara(ente, req.body?.voz);
+  const estilo = ente ? TTS_INSTRUCTIONS_ENTE : TTS_INSTRUCTIONS;
+  const { signal } = abort;
+  let fallo;
+  // dos intentos: si no ha leído el texto tal cual, se repite antes de dar por buena una frase inventada
+  for (let i = 0; i < 2 && !signal.aborted; i++) {
+    try {
+      const r = await leer(getClient(), { model: VOICE_CONFIG.ttsModel, voice, estilo, texto, signal });
+      if (req.markSession) recordTts(req.markSession, texto.length, r.usage);
+      if (!esLiteral(texto, r.dicho)) {
+        fallo = new Error('la voz no ha leído el texto literal');
+        console.warn('[tts] lectura no literal; repito');
+        continue;
+      }
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.end(r.audio);
+    } catch (err) {
+      fallo = err;
+    }
+  }
+  if (signal.aborted) return res.end();
+  if (Date.now() >= APAGADO) return openaiError(res, fallo, 'tts');
+  console.warn(`[tts] ${VOICE_CONFIG.ttsModel} no ha podido (${fallo?.message}); uso ${VOICE_CONFIG.ttsFallback}`);
   try {
     const audio = await getClient().audio.speech.create(
-      {
-        model: VOICE_CONFIG.ttsModel,
-        voice: (ente && ENTE_VOICE) || VOICE_CONFIG.ttsVoice,
-        input: texto,
-        instructions: VOICE_CONFIG.ttsModel.startsWith('tts-1') ? undefined : ente ? TTS_INSTRUCTIONS_ENTE : TTS_INSTRUCTIONS,
-        response_format: VOICE_CONFIG.ttsFormat,
-      },
-      { signal: abort.signal },
+      { model: VOICE_CONFIG.ttsFallback, voice, input: texto, instructions: estilo, response_format: 'mp3' },
+      { signal },
     );
     if (req.markSession) recordTts(req.markSession, texto.length);
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Cache-Control', 'no-store');
-    // el audio llega por partes (chunked): lo reenviamos según llega. pipeline (no .pipe) para que
-    // un corte a mitad (el usuario interrumpe y el navegador cierra) no deje un 'error' sin capturar
-    // que tumbaría el servidor
+    // pipeline (no .pipe) para que un corte a mitad (el usuario interrumpe y el navegador cierra) no
+    // deje un 'error' sin capturar que tumbaría el servidor
     await pipeline(Readable.fromWeb(audio.body), res).catch(() => {
       if (!res.writableEnded) res.destroy();
     });
   } catch (err) {
-    if (abort.signal.aborted) return res.end();
+    if (signal.aborted) return res.end();
     openaiError(res, err, 'tts');
   }
 }

@@ -1,11 +1,32 @@
 // Cliente de /api/chat: envía un mensaje y va entregando los eventos del stream SSE.
 import { apiFetch } from './session';
+/** Lo que un ayudante trae de vuelta. */
+export interface ParteAyudante {
+  id: string;
+  nombre: string;
+  encargo: string;
+  ok: boolean;
+  titular?: string;
+  texto?: string;
+  conclusion?: string;
+  motivo?: string;
+  fuentes?: { titulo: string; url: string }[];
+}
+/** Los ayudantes del ente, contados en directo: salen, buscan, terminan (o fallan) y se hablan. */
+export type EventoCorro = { type: 'corro' } & (
+  | { fase: 'sale'; objetivo: string; ayudantes: { id: string; nombre: string; encargo: string }[] }
+  | { fase: 'busca' | 'fallo'; id: string; texto: string }
+  | { fase: 'hecho'; id: string; texto: string; detalle?: string; fuentes?: { titulo: string; url: string }[] }
+  | { fase: 'mensaje'; de: string; a: string; texto: string }
+  | { fase: 'fin'; ayudantes: ParteAyudante[] }
+);
 export type ChatEvent =
   | { type: 'text'; text: string }
   | { type: 'tool'; name: string; input: Record<string, unknown> }
   | { type: 'search'; query: string }
   | { type: 'search_done'; results: number; titles: string[]; error?: string }
   | { type: 'working'; name: string; detalle?: string[] }
+  | EventoCorro
   | { type: 'done' }
   | { type: 'error'; message: string };
 
@@ -13,7 +34,7 @@ export async function* streamChat(
   mensaje: string,
   signal?: AbortSignal,
   cuerpo?: string,
-  extra: { imagen?: string; contexto?: string } = {},
+  extra: { imagen?: string; contexto?: string; mudo?: boolean } = {},
 ): AsyncGenerator<ChatEvent> {
   const res = await apiFetch('/api/chat', {
     method: 'POST',

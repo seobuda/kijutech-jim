@@ -1,6 +1,6 @@
 import { test, expect, chromium, type Page } from '@playwright/test';
 import { TEST_PIN } from '../playwright.config';
-import { watchErrors, SHOTS } from './helpers';
+import { abreBandeja, watchErrors, SHOTS } from './helpers';
 import { sanitizeSvg } from '../server/ente.js';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
@@ -211,6 +211,7 @@ test.describe('Hito 12: interactividad e inteligencia', () => {
       const errors = watchErrors(p);
       await loginEnte(p, '/ente');
       await p.evaluate(() => window.__ente.speaker.setMuted(true));
+      await abreBandeja(p);
       await p.locator('#mirame').click();
       await expect(p.locator('#mirame')).toHaveClass(/activo/, { timeout: 60_000 });
       // el reconocedor de gestos se carga en segundo plano y analiza imágenes
@@ -221,6 +222,7 @@ test.describe('Hito 12: interactividad e inteligencia', () => {
       console.log('PPT:', aviso);
       expect(aviso).toMatch(/no he podido ver la mano/);
       // foto: 📷 → disparar → Claude la ve
+      await abreBandeja(p);
       await p.locator('#foto').click();
       await expect(p.locator('#ente-camara')).toBeVisible();
       await p.waitForTimeout(1500);

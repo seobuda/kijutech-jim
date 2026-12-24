@@ -1,4 +1,5 @@
 // Página /ente: el cuerpo de código con el mismo cerebro (Claude) y la misma voz que Mark.
+import '@fontsource-variable/geist/index.css';
 import '../style.css';
 import './ente.css';
 import ente from '../../shared/ente.json';
@@ -17,6 +18,7 @@ import { Favorites, PriceWatch, Sheet } from './becario';
 import { Avisos } from './avisos';
 import { FocusTimer } from './timer';
 import { EnteTalk } from './talk';
+import { Corro } from './corro';
 import { setupMotion } from './motion';
 import { setupMood } from './mood';
 import { FaceTracker, type HandGesture } from './face';
@@ -64,6 +66,8 @@ gallery.onFav = (p, on) => {
 };
 watch.onAlert = (msg) => talk.notify(msg, `precio:${msg}`);
 const subtitle = document.getElementById('subtitulo')!;
+// las frases largas, algo más pequeñas para que quepan
+new MutationObserver(() => subtitle.classList.toggle('larga', (subtitle.textContent ?? '').length > 62)).observe(subtitle, { childList: true, characterData: true, subtree: true });
 // giroscopio: el permiso de iOS se pide en el toque de "Entrar" (o en el primer toque si falló)
 const motion = setupMotion(entity);
 {
@@ -105,6 +109,17 @@ async function ensureCamera(): Promise<string | null> {
   return err;
 }
 
+// ayudantes, representaciones y mapa de ideas
+const corro = new Corro({ stage, entity, speaker, sfx, sheet, shape: (s) => talk.shape(s), onChange: () => renderFichas() });
+talk.corro = corro;
+gallery.onChange = gallery.onPase = () => void talk.enmarca();
+// si la foto cambia de tamaño (llega un texto, gira el móvil), el marco la sigue
+let marcoTimer = 0;
+new ResizeObserver(() => {
+  clearTimeout(marcoTimer);
+  marcoTimer = window.setTimeout(() => entity.shapeKind === 'marco' && void talk.enmarca(), 150);
+}).observe(document.getElementById('bottom')!);
+
 const games = new Games({
   entity,
   face,
@@ -125,7 +140,8 @@ function contextLine(): string {
     const left = Math.ceil(timer.remainingMs / 60000);
     parts.push(`temporizador${timer.info.etiqueta ? ` "${timer.info.etiqueta}"` : ''}: quedan ${left} de ${timer.info.minutos} min`);
   }
-  parts.push(`tu forma: ${entity.shapeKind}`);
+  const co = corro.describe();
+  parts.push(co || `tu forma: ${entity.shapeKind}`);
   if (panel.kind === 'lista' && panel.items.length) parts.push(`lista en pantalla con ${panel.done.size}/${panel.items.length} tachados`);
   const gal = gallery.describe();
   if (gal) parts.push(gal);
@@ -168,6 +184,7 @@ const anuncio = document.getElementById('ente-anuncio')!;
 talk.onShape = (spec) => {
   anuncio.textContent = describeShape(spec);
   markActivity();
+  renderFichas();
 };
 // A8: justo antes de hablar, te mira
 talk.onSpeakStart = () => entity.lookAtUser(0.8);
@@ -183,11 +200,11 @@ talk.extras = {
 const life = new Life({
   entity,
   sfx,
-  canAct: () => authenticated && !talk.busy && entity.mode === 'escuchando' && entity.userLevel === 0 && !ambient.on && !games.playing && !photo.open,
+  canAct: () => authenticated && !talk.busy && (entity.mode === 'reposo' || handsFree.enabled) && !corro.visible && entity.userLevel === 0 && !ambient.on && !games.playing && !photo.open,
   canTransform: () => entity.shapeKind === 'orbe' && !panel.kind && !timer.running,
   transform: (e) => talk.shape(e ? { kind: 'emoji', emoji: e } : { kind: 'orbe' }),
   onGreet: () => {
-    if (!talk.busy) subtitle.textContent = '¡ya estás aquí!';
+    if (!talk.busy) subtitle.textContent = 'Ya estás aquí';
   },
 });
 
@@ -204,7 +221,7 @@ entity.onTouch = (ev) => {
         sfx.pop();
         const n = spec.cantidad - 1;
         void entity.transform(n > 0 ? { kind: 'objetos', emoji: spec.emoji, cantidad: n } : { kind: 'orbe' });
-        subtitle.textContent = n > 0 ? `quedan ${n}` : 'ya no queda ninguno';
+        subtitle.textContent = n > 0 ? `Quedan ${n}` : 'Ya no queda ninguno';
       } else sfx.tap(y01);
       break;
     }
@@ -231,7 +248,7 @@ panel.onToggle = (_i, done, all) => {
     entity.jump(0.8);
     entity.flash(1);
     sfx.fanfare();
-    subtitle.textContent = '¡lista terminada!';
+    subtitle.textContent = 'Lista terminada';
   }
 };
 
@@ -271,7 +288,7 @@ face.onGesture = (g: HandGesture) => {
       if (talk.busy) {
         talk.interrupt();
         speaker.stop();
-        subtitle.textContent = '✋ vale, me callo';
+        subtitle.textContent = 'Vale, me callo';
       }
       break;
     case 'Victory':
@@ -281,7 +298,7 @@ face.onGesture = (g: HandGesture) => {
         entity.setTimerFraction(1);
         void talk.shape({ kind: 'reloj' });
         sfx.chime();
-        subtitle.textContent = '✌️ foco de 25 minutos';
+        subtitle.textContent = 'Foco de 25 minutos';
       }
       break;
     case 'Wave':
@@ -316,7 +333,7 @@ timer.onEnd = (info) => {
   setTimeout(() => entity.setExpression('neutral'), 2500);
   if (entity.shapeKind === 'reloj') void entity.transform({ kind: 'orbe' });
   const msg = `[Aviso automático] Ha terminado el temporizador de ${info.minutos} min${info.etiqueta ? ` ("${info.etiqueta}")` : ''}${info.plan ? `. Su plan si se atascaba era: "${info.plan}"` : ''}.`;
-  subtitle.textContent = '⏱ Tiempo';
+  subtitle.textContent = 'Tiempo';
   // si está hablando, el aviso espera su turno (antes se perdía)
   if (authenticated) talk.notify(msg, 'temporizador');
 };
@@ -444,6 +461,20 @@ const api = {
   get recordatorios() {
     return { list: avisos.list.map((r) => ({ ...r })), pushActive: avisos.pushActive, ...avisos.stats };
   },
+  corroCtl: corro,
+  get corro() {
+    const { satelites } = entity;
+    return {
+      modo: corro.modo,
+      cuerpos: satelites.lista.map((s) => ({ id: s.id, estado: s.estado, forma: s.forma, tinte: s.tinte, x: s.px, y: s.py, r: s.pr })),
+      charla: corro.charla,
+      partes: corro.partes,
+      temas: corro.temas,
+      enlaces: satelites.enlaces.length,
+      viajes: satelites.viajes,
+      ...corro.stats,
+    };
+  },
   get hoja() {
     return { visible: sheet.visible, kind: sheet.kind, titulo: sheet.titulo, texto: sheet.texto, ...sheet.stats };
   },
@@ -493,7 +524,8 @@ showPinScreen().then(() => {
   setTimeout(() => avisos.start(), navigator.webdriver ? 0 : 1500);
   enableDiag();
   diag('inicio', { cuerpo: 'ente', ua: navigator.userAgent.slice(0, 160), audio: getAudioContext().state, sesionAudio: audioSessionType(), silencio: speaker.muted });
-  talk.setMode('escuchando');
+  talk.setMode('reposo');
+  renderFichas();
   entity.setExpression('alegre');
   setTimeout(() => entity.setExpression('neutral'), 1600);
   if (isDebug) mountDebug();
@@ -543,6 +575,7 @@ const product = new Product(stage, {
     await apiFetch('/api/chat/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cuerpo: 'ente' }) }).catch(() => undefined);
     timer.cancel();
     panel.clear();
+    corro.recoger();
     document.getElementById('tu')!.textContent = '';
     void entity.transform({ kind: 'orbe' });
   },
@@ -567,12 +600,13 @@ function restoreState() {
     );
   }
   if (panel.restore()) void entity.transform({ kind: 'lista' });
+  else corro.restaurar();
 }
 
 // --- Silencio ---
 const muteBtn = document.getElementById('silencio') as HTMLButtonElement;
 const renderMute = () => {
-  muteBtn.textContent = speaker.muted ? '🔇' : '🔊';
+  muteBtn.querySelector('span')!.textContent = speaker.muted ? 'Sin voz' : 'Con voz';
   muteBtn.setAttribute('aria-pressed', String(speaker.muted));
   muteBtn.setAttribute('aria-label', speaker.muted ? 'Activar la voz' : 'Silenciar la voz');
 };
@@ -592,8 +626,77 @@ form.addEventListener('submit', (e) => {
   const text = input.value.trim();
   if (!text || talk.busy) return;
   input.value = '';
+  bandejaAbierta(false);
   void sendMaybeWithPhoto(text);
 });
+
+// --- Escribir: el teclado y todo lo demás (cámara, conversación, voz, ajustes) salen de un solo botón ---
+const bandeja = document.getElementById('bandeja')!;
+const escribirBtn = document.getElementById('escribir') as HTMLButtonElement;
+function bandejaAbierta(on: boolean, foco = false) {
+  bandeja.hidden = !on;
+  escribirBtn.setAttribute('aria-expanded', String(on));
+  escribirBtn.textContent = on ? 'Cerrar' : 'Escribir';
+  document.body.classList.toggle('escribiendo', on);
+  if (on && foco) input.focus();
+  if (!on) input.blur();
+}
+escribirBtn.addEventListener('click', () => {
+  if (!authenticated) return;
+  bandejaAbierta(bandeja.hidden === true, true);
+});
+for (const id of ['foto', 'ajustes']) document.getElementById(id)!.addEventListener('click', () => bandejaAbierta(false));
+
+// --- Ideas según lo que hay en pantalla ---
+const fichas = document.getElementById('fichas')!;
+let fichasClave = '';
+function renderFichas() {
+  const di = (texto: string) => () => void sendMaybeWithPhoto(texto);
+  let lista: [string, () => void][] = [];
+  if (!authenticated || talk.busy) lista = [];
+  else if (corro.modo === 'mapa')
+    lista = [
+      ['¿Qué va primero?', di('¿Por dónde empiezo?')],
+      ['Repártelo', di('Reparte lo más importante del mapa entre tus ayudantes')],
+      ['Recoger', () => volver()],
+    ];
+  else if (corro.visible) lista = [...(corro.charla.length ? [['Leer la charla', () => corro.verCharla()] as [string, () => void]] : []), ['Recoger', () => volver()]];
+  else if (timer.running && entity.shapeKind === 'reloj')
+    lista = [
+      ['Me atasco', di('Me he atascado')],
+      ['He terminado', () => {
+        const min = timer.elapsedMin;
+        timer.cancel();
+        void talk.shape({ kind: 'orbe' });
+        talk.notify(`[Aviso automático] El usuario ha terminado la tarea antes de tiempo, a los ${min} min.`, 'temporizador');
+      }],
+    ];
+  else if (entity.shapeKind === 'orbe' && !panel.kind)
+    lista = [
+      ['Vamos a pensar', di('Vamos a pensar')],
+      ['25 minutos', di('Pon un foco de 25 minutos, empieza ya')],
+      ['Ayudantes', () => {
+        bandejaAbierta(true, true);
+        input.value = 'Reparte entre tus ayudantes: ';
+      }],
+    ];
+  const clave = lista.map(([t]) => t).join('|');
+  if (clave === fichasClave) return;
+  fichasClave = clave;
+  fichas.replaceChildren(
+    ...lista.map(([t, fn]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = t;
+      b.addEventListener('click', fn);
+      return b;
+    }),
+  );
+}
+function volver() {
+  corro.recoger();
+  void talk.shape({ kind: 'orbe' });
+}
 
 /** Si la frase pide mirar algo, adjunta una foto: la de la cámara frontal si está encendida o,
  *  si no, abre la cámara para que la hagas tú. */
@@ -624,6 +727,7 @@ const mic = new PushToTalk({
   button: micBtn,
   canStart: () => authenticated && !handsFree.enabled,
   onStart: () => {
+    bandejaAbierta(false);
     talk.interrupt();
     speaker.stop();
     talk.setMode('escuchando');
@@ -635,7 +739,7 @@ const mic = new PushToTalk({
     if (s === 'recording') {
       talk.setMode('escuchando');
       entity.userLevel = 0.35; // reacciona en cuanto pulsas
-      subtitle.textContent = 'te escucho…';
+      subtitle.textContent = 'Te escucho';
       // mientras le hablas, asiente de vez en cuando (aquí no medimos tu volumen)
       const nodLoop = () => {
         entity.nod();
@@ -647,13 +751,13 @@ const mic = new PushToTalk({
       entity.userLevel = 0;
       if (s === 'transcribing') {
         talk.setMode('pensando');
-        subtitle.textContent = '…';
-      }
+        subtitle.textContent = 'Déjame ver';
+      } else if (!talk.busy) talk.enCalma();
     }
   },
   onText: (text) => void sendMaybeWithPhoto(text),
   onError: (message) => {
-    talk.setMode('escuchando');
+    talk.enCalma();
     subtitle.textContent = message;
   },
 });
@@ -671,10 +775,10 @@ const handsFree = new HandsFree({
     micBtn.classList.toggle('manos-libres', s !== 'apagado');
     if (s === 'escuchando' || s === 'oyendo') {
       talk.setMode('escuchando');
-      if (!talk.busy) subtitle.textContent = s === 'oyendo' ? '…' : 'te escucho…';
+      if (!talk.busy) subtitle.textContent = 'Te escucho';
     } else if (s === 'enviando') {
       talk.setMode('pensando');
-    }
+    } else if (s === 'apagado' && !talk.busy) talk.setMode('reposo');
   },
   onLevel: (level) => {
     // un golpe seco (aplauso, portazo) mientras no hablas: se sobresalta
@@ -688,14 +792,16 @@ const handsFree = new HandsFree({
     subtitle.textContent = message;
   },
   onAutoOff: (motivo) => {
-    subtitle.textContent = motivo === 'oculta' ? 'modo conversación apagado al salir de la app' : 'modo conversación apagado: hace rato que no te oigo';
+    subtitle.textContent = motivo === 'oculta' ? 'He cerrado el micrófono al salir de la app' : 'He cerrado el micrófono: hace rato que no te oigo';
   },
 });
+talk.manosLibres = () => handsFree.enabled;
 talkBtn.addEventListener('click', async () => {
+  bandejaAbierta(false);
   if (!authenticated) return;
   if (handsFree.enabled) {
     handsFree.disable();
-    subtitle.textContent = 'modo conversación apagado';
+    subtitle.textContent = 'Estoy aquí';
   } else {
     talk.interrupt();
     await handsFree.enable();
@@ -713,20 +819,20 @@ faceBtn.addEventListener('click', async () => {
     face.stop();
     faceBtn.classList.remove('activo');
     faceBtn.setAttribute('aria-pressed', 'false');
-    subtitle.textContent = 'cámara apagada';
+    subtitle.textContent = 'Cámara apagada';
     return;
   }
   faceBtn.classList.add('cargando');
-  subtitle.textContent = 'enciendo la cámara…';
+  subtitle.textContent = 'Enciendo la cámara';
   const err = await face.start();
   faceBtn.classList.remove('cargando');
   faceBtn.classList.toggle('activo', face.on);
   faceBtn.setAttribute('aria-pressed', String(face.on));
   if (err) subtitle.textContent = err;
   else if (!localStorageGet('ente-camara-explicada')) {
-    subtitle.textContent = 'te sigo con la mirada; la detección se hace en tu móvil y solo sale una foto si me la enseñas tú';
+    subtitle.textContent = 'Te sigo con la mirada. Las imágenes no salen de tu móvil salvo que me enseñes una foto';
     localStorageSet('ente-camara-explicada', '1');
-  } else subtitle.textContent = 'te veo: te sigo con la mirada';
+  } else subtitle.textContent = 'Te veo';
 });
 document.addEventListener('visibilitychange', () => {
   // con la app en segundo plano no tiene sentido la cámara
@@ -741,6 +847,7 @@ talk.onBusyChange((busy) => {
   markActivity();
   sendBtn.disabled = busy;
   form.classList.toggle('ocupado', busy);
+  renderFichas();
 });
 
 // --- Panel de pruebas: /ente/debug ---
@@ -779,7 +886,6 @@ function mountDebug() {
     const foto = (c: string, t: string) =>
       'data:image/svg+xml;utf8,' +
       encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#eee"/><rect x="120" y="40" width="160" height="220" rx="14" fill="${c}"/><text x="200" y="285" font-size="22" text-anchor="middle" font-family="sans-serif">${t}</text></svg>`);
-    void talk.shape({ kind: 'lista' });
     panel.clear();
     gallery.show(
       [
@@ -789,7 +895,41 @@ function mountDebug() {
       ],
       'Cajas con madera',
     );
+    void talk.enmarca();
   });
+  add('ayudantes', () => {
+    const ev = (e: object) => corro.evento({ type: 'corro', ...e } as Parameters<typeof corro.evento>[0]);
+    ev({ fase: 'sale', objetivo: 'Oporto en febrero', ayudantes: [
+      { id: 'a1', nombre: 'Vuelos', encargo: 'Busca cómo ir de Madrid a Oporto el 12 de febrero para dos' },
+      { id: 'a2', nombre: 'Cama', encargo: 'Busca dos noches céntricas por menos de 150 euros' },
+      { id: 'a3', nombre: 'Crítico', encargo: 'Busca qué puede salir mal con ese presupuesto' },
+    ] });
+    ev({ fase: 'busca', id: 'a1', texto: 'vuelos Madrid Oporto febrero' });
+    ev({ fase: 'hecho', id: 'a2', texto: 'Dos noches en habitación doble junto a São Bento por 118 euros' });
+    ev({ fase: 'hecho', id: 'a1', texto: 'Ida y vuelta desde 60 euros para los dos, sin maleta', detalle: 'Detalle de prueba.', fuentes: [{ titulo: 'Ejemplo', url: 'https://example.com' }] });
+    ev({ fase: 'fallo', id: 'a3', texto: 'ha tardado demasiado' });
+    ev({ fase: 'mensaje', de: 'a2', a: 'a1', texto: '¿Tu vuelo llega antes de las once? La recepción cierra a esa hora.' });
+    ev({ fase: 'mensaje', de: 'a1', a: 'a2', texto: 'Llega a las 22:40. Con el metro no da tiempo: mejor el de la tarde, cuesta 12 euros más.' });
+    ev({ fase: 'fin', ayudantes: [
+      { id: 'a1', nombre: 'Vuelos', encargo: 'Busca cómo ir', ok: true, titular: 'Ida y vuelta desde 60 euros', texto: 'Detalle de prueba.', fuentes: [{ titulo: 'Ejemplo', url: 'https://example.com' }] },
+      { id: 'a2', nombre: 'Cama', encargo: 'Busca dos noches', ok: true, titular: 'Doble por 118 euros', texto: 'Detalle de prueba.' },
+      { id: 'a3', nombre: 'Crítico', encargo: 'Qué puede salir mal', ok: false, motivo: 'ha tardado demasiado' },
+    ] });
+  });
+  add('mapa', () => void corro.mapa([
+    { nombre: 'Web del cliente', peso: 3, urgente: true, notas: ['Vence el viernes'], enlaces: ['Cobro'] },
+    { nombre: 'Cobro', peso: 3, urgente: false, notas: ['Depende de entregar la web'], enlaces: ['Piso'] },
+    { nombre: 'Dormir', peso: 2, urgente: false, notas: ['No duermo bien'], enlaces: ['Web del cliente'] },
+    { nombre: 'Piso', peso: 2, urgente: false, notas: ['Quiero cambiar'], enlaces: [] },
+    { nombre: 'Cumple de mamá', peso: 1, urgente: false, notas: ['Domingo'], enlaces: [] },
+  ]));
+  add('actores', () => void corro.representar({ titulo: 'La vacuna', actores: [
+    { id: 'p1', nombre: 'Virus', emoji: '🦠' }, { id: 'p2', nombre: 'Guardia', emoji: '🛡️' }, { id: 'p3', nombre: 'Memoria', emoji: '🧠' },
+  ], pasos: [
+    { de: 'p1', a: 'p2', texto: 'Paso, que solo soy un trocito.' },
+    { de: 'p2', a: 'p3', texto: 'Apunta esa cara. Si vuelve entero, lo reconoceremos.' },
+    { de: 'p3', a: 'todos', texto: 'Apuntada. No se me olvida.' },
+  ] }));
   add('🛒 ficha 3', () => gallery.open(3));
   add('📊 comparar', () => {
     void talk.shape({ kind: 'lista' });

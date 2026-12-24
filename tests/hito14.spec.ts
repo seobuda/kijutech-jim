@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import http from 'node:http';
 import fs from 'node:fs';
-import { TEST_PIN } from '../playwright.config';
+import { TEST_PIN, TEST_PORT } from '../playwright.config';
 import { watchErrors, SHOTS } from './helpers';
 import { parseFicha, assertPublicUrl, formatPrecio } from '../server/fichas.js';
 
@@ -105,12 +105,13 @@ test.describe('Hito 14: el becario (fichas de producto con foto)', () => {
     expect(box.y + box.height).toBeLessThanOrEqual(bottom.y);
     expect(box.x).toBeGreaterThanOrEqual(0);
     // tocar una tarjeta abre su ficha
+    await expect(page.locator('#ente-galeria .gal-cuenta')).toHaveText('1 de 3');
     await cards.nth(2).click();
     await expect(page.locator('#ente-galeria.abierta')).toBeVisible();
     expect(await ente(page, (e) => e.galeria.abierto)).toBe(3);
-    await expect(page.locator('#ente-galeria .gal-contador')).toHaveText('1 / 3');
+    await expect(page.locator('#ente-galeria .gal-contador')).toHaveText('1 de 3');
     await ente(page, (e) => e.galleryCtl.goToPhoto(1));
-    await expect(page.locator('#ente-galeria .gal-contador')).toHaveText('2 / 3');
+    await expect(page.locator('#ente-galeria .gal-contador')).toHaveText('2 de 3');
     expect(await ente(page, (e) => e.contextLine())).toContain('el usuario mira la ficha 3, foto 2');
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOTS}/h14-ficha.png` });
@@ -171,10 +172,10 @@ test.describe('Hito 14: el becario (fichas de producto con foto)', () => {
       expect(ok.headers()['content-type']).toBe('image/png');
       const falsa = foto.replace(/f=[^&]+/, 'f=AAAAAAAAAAAAAAAAAAAAAA');
       expect((await page.request.get(falsa)).status()).toBe(403);
-      const otra = foto.replace(encodeURIComponent(`${SHOP}/fotos/a1.png`), encodeURIComponent('http://localhost:3100/api/uso'));
+      const otra = foto.replace(encodeURIComponent(`${SHOP}/fotos/a1.png`), encodeURIComponent(`http://localhost:${TEST_PORT}/api/uso`));
       expect((await page.request.get(otra)).status()).toBe(403);
       // sin PIN no hay fotos
-      expect((await request.get(`http://localhost:3100${foto}`, { headers: { cookie: '' } })).status()).toBe(401);
+      expect((await request.get(`http://localhost:${TEST_PORT}${foto}`, { headers: { cookie: '' } })).status()).toBe(401);
       expect(errors).toEqual([]);
     } finally {
       shop.close();

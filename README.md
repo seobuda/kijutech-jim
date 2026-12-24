@@ -85,16 +85,16 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
 - **Asiente mientras le hablas** (lo hace él solo, sin esperar a la IA) y una vez más al terminar,
   como diciendo "te he oído".
 - **Sacude el móvil**: los glifos salen volando, se marea (los ojos dan vueltas) y se recompone.
-- **👁 Mírame** (botón a la derecha, debajo del altavoz): enciende la cámara frontal y te sigue
+- **Que me mire** (en «Escribir»): enciende la cámara frontal y te sigue
   con la mirada. La detección de caras se hace en el propio móvil (MediaPipe): ninguna imagen sale
   del teléfono. La primera vez descarga unos 15 MB. Si nadie está delante un rato, se adormila.
   Se apaga solo al salir de la app. Gasta más batería: úsalo cuando quieras.
 - **Ánimo según la hora**: por la mañana algo más vivo; de 20 a 23 h más calmado y cálido; de
   noche (23 a 7 h) lento, tenue, azulado y con los ojos entornados (y gasta menos).
-- **📷 Enséñale algo** (botón debajo de 👁) o di "¿qué es esto?", "¿qué pone aquí?", "léeme
+- **Enséñale algo** (la cámara, en «Escribir») o di "¿qué es esto?", "¿qué pone aquí?", "léeme
   esto": hace una foto (cámara trasera; ⟲ cambia), la ves 1 s antes de que salga (✕ cancela) y
   Claude la mira: te contesta y se transforma en lo que ve; una lista en papel la pasa a la lista
-  del panel; un texto en otro idioma, lo traduce. Si 👁 está encendido usa esa cámara. Solo sale
+  del panel; un texto en otro idioma, lo traduce. Si «Que me mire» está encendido usa esa cámara. Solo sale
   del móvil la foto que tú enseñas.
 - **Dibuja**: "explícamelo con un dibujo", "dibújame un cohete", "compárame estos precios con un
   gráfico": Claude hace un dibujo de líneas (SVG saneado en el servidor) y el ente lo forma.
@@ -103,7 +103,7 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
   para inflarlo o encogerlo; mantén pulsado y se concentra; arrastra y los glifos te siguen.
   Si muestra objetos, tócalos para quitarlos uno a uno. En la lista, toca un punto para tacharlo
   (al tachar todos, lo celebra).
-- **Gestos con la mano** (con 👁 encendido; descarga ~8 MB más la primera vez): 👍 se alegra (y
+- **Gestos con la mano** (con «Que me mire» encendido; descarga ~8 MB más la primera vez): 👍 se alegra (y
   si te acababa de preguntar algo, es tu "sí"), 👎 "no", ✋ le calla, ✌️ empieza un foco de 25
   minutos, saludar moviendo la mano le hace saludarte, 🤟 un corazón.
 - **Sonidos y vibración**: sonidos suaves generados al momento (transformarse, tocar, ronronear,
@@ -112,12 +112,12 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
 - **Baila**: "baila", "pon música y baila": escucha por el micrófono y rebota con los graves; si
   no oye música, baila a su ritmo. Un aplauso le sobresalta; mucho ruido, se "tapa los oídos".
 - **Vida propia**: si nadie le habla ni le toca en 25 s, de vez en cuando bosteza (más de noche),
-  mira alrededor, da una vuelta o juega a ser algo pequeño. Con 👁: si te vas, se adormila; si
+  mira alrededor, da una vuelta o juega a ser algo pequeño. Con «Que me mire»: si te vas, se adormila; si
   vuelves, te saluda.
 - **Juegos**: "¿jugamos a piedra, papel o tijera?" (cuenta 1-2-3 y lee tu mano con la cámara),
   "juguemos a adivinar el emoji" (se forma poco a poco y tú adivinas), adivinanzas y trivia con
   marcador.
-- **Contexto**: con cada mensaje la app le dice la hora, si estás delante (sí/no, solo con 👁),
+- **Contexto**: con cada mensaje la app le dice la hora, si estás delante (sí/no, solo con «Que me mire»),
   el temporizador, la forma actual y los minutos de sesión. Así puede decir "te quedan 12 minutos".
 - **Ritual de foco**: en focos de 15 min o más te hace una sola pregunta ("¿qué harás si te
   atascas?") y la apunta bajo el reloj; al terminar, una sola pregunta ("¿terminado, a medias o
@@ -143,11 +143,23 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
   bostezo, vuelta, jugar, bailar, aplauso, adivinar, piedra-papel-tijera y gestos simulados).
 - Ahorro: en reposo dibuja a 30 fps y se para con la pestaña oculta. Respeta "reducir movimiento".
 
+### Ayudantes, representaciones y «vamos a pensar» (hitos 17–19)
+- **Ayudantes**: "prepárame un fin de semana en Oporto con tus ayudantes". El ente saca de 2 a 4 entes
+  que trabajan a la vez, se preguntan y se corrigen. Los mensajes viajan de uno a otro y se leen abajo;
+  toca un ayudante para ver su resultado y sus fuentes, o «Leer la charla» para verlo todo. Al final,
+  el ente da su conclusión. Si uno falla, se ve y se dice.
+- **Representar**: "represéntame cómo una vacuna enseña al cuerpo". Salen personajes con figura y voz propia.
+- **«Vamos a pensar»**: sueltas lo que tengas en la cabeza y cada tema es una masa, mayor cuanto más
+  pesa, en coral si urge y unida a lo que se relaciona. Sobrevive a cerrar la app; «Recoger» lo borra.
+- **Dos botones**: el micrófono y «Escribir», que abre teclado, cámara, conversación, voz y ajustes. Si
+  pone "Micrófono cerrado", no te está oyendo.
+- El cuerpo es 3D (WebGL). `/ente?sin3d` fuerza el cuerpo antiguo.
+
 ### Como producto (hito 13)
 
 - **Primera vez**: tarjeta de bienvenida con 6 ideas que se tocan para probarlas (transformarse,
-  foco, lista, dibujo, juego, noticias). No vuelve a salir; está en ⚙ → «Ideas para empezar».
-- **⚙ Ajustes**: voz, sonidos, uso de hoy (barra), borrar la conversación, privacidad y cerrar sesión.
+  foco, lista, dibujo, juego, noticias). No vuelve a salir; está en Ajustes → «Ideas para empezar».
+- **Ajustes** (en «Escribir»): voz, sonidos, uso de hoy (barra), borrar la conversación, privacidad y cerrar sesión.
 - **Instalable**: icono y manifest propios del ente; abre sin conexión (service worker en `/ente`).
   Sin red, aparece «sin conexión».
 - **No se pierde nada al recargar**: el foco en marcha y la lista (con sus tachados) vuelven; si
@@ -178,19 +190,19 @@ Detalle y lo que falta para cobrar: `docs/investigacion/10-auditoria-producto.md
 ### El becario, segunda parte (hito 15)
 
 - **"Compárame las dos"**: tabla en pantalla con precio y características, y "mi elección".
-- **Favoritos**: "guárdame esta" o el ♡ de cada tarjeta; "¿qué tenía guardado?". Se conservan en el móvil.
+- **Favoritos**: "guárdame esta" o «Guardar» en cada producto; "¿qué tenía guardado?". Se conservan en el móvil.
 - **"Avísame si baja de 140 €"**: vigila el precio; se comprueba al abrir la app y cada media hora con
   la app abierta, y el ente te lo dice. (Con la app cerrada todavía no: falta Web Push.)
 - **"Léete este artículo: <enlace>"**: lo abre, lo lee y te lo resume.
 - **"Redáctame un email…"**: el texto completo en pantalla con **Copiar** y **Compartir**.
-- **Foto 📷 + "¿dónde compro esto?"**: reconoce el producto, lo busca y enseña las fichas.
+- **Foto + "¿dónde compro esto?"**: reconoce el producto, lo busca y enseña las fichas.
 
 ### Recordatorios y avisos con la app cerrada (hito 16)
 
 - **"Recuérdame mañana a las nueve llamar al gestor"**, **"recuérdame dentro de 20 minutos…"**, "¿qué
   tengo pendiente?", "quita ese recordatorio". Con la app abierta suena y el ente te lo dice.
 - **Con la app cerrada** (Web Push): actívalo con la 🔔 que aparece al poner un recordatorio o vigilar
-  un precio, o en ⚙ → «Avisos con la app cerrada». Llega una notificación; al abrir la app, el ente
+  un precio, o en Ajustes → «Avisos con la app cerrada». Llega una notificación; al abrir la app, el ente
   te cuenta lo que pasó. Los precios vigilados también se miran con la app cerrada (cada hora).
 - **En iPhone** (iOS 16.4 o más) solo funciona con la app **añadida a la pantalla de inicio** y
   abierta desde el icono.
@@ -268,15 +280,15 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    suelta mientras habla) y que después vuelve a escucharte solo, **sin volver a pedir permiso**.
    Si Safari pide permiso cada vez, dímelo.
 9. **Vida del ente en el iPhone**: sacude el móvil (¿se desordena?, si no, prueba más fuerte);
-   pulsa 👁, acepta la cámara y muévete: los ojos deberían seguir tu cara; habla con el
+   en «Escribir» pulsa «Que me mire», acepta la cámara y muévete: los ojos deberían seguir tu cara; habla con el
    micrófono y mira si asiente. No lo he podido probar con una cara real ni con un iPhone.
 10. **El ente en el iPhone** (`/ente`): que al pulsar Entrar pida permiso de movimiento y que al
    inclinar el móvil gire (si lo rechazaste: cierra la pestaña de Safari y vuelve a abrirla); que vaya fluido (debería ir a 30–60 fps), cuánta batería
    gasta en 15–30 minutos, y cómo se ven los emojis (en iPhone se dibujan con los de Apple, que
    no he podido ver). Prueba: "transfórmate en un gato", "pon un temporizador de 1 minuto" (y
    espera el aviso con el móvil desbloqueado), "organízame la mañana…".
-11. **Hito 12 en el iPhone**: 📷 → enseña una taza y dispara (¿responde y se transforma?);
-   pulsa 👁 y espera a que cargue (~8 MB): haz ✌️ (¿empieza el foco?), 👍, saluda moviendo la
+11. **Hito 12 en el iPhone**: «Escribir» → «Enséñale algo» → enseña una taza y dispara (¿responde y se transforma?);
+   en «Escribir» pulsa «Que me mire» y espera a que cargue (~8 MB): haz ✌️ (¿empieza el foco?), 👍, saluda moviendo la
    mano; "¿jugamos a piedra, papel o tijera?" y saca la mano a la de tres; doble toque y acarícialo
    (¿se oye?); "baila" con música puesta; pon un foco y deja el móvil 1 minuto sin tocar: la
    pantalla no debería apagarse (Safari 18.4 o más) y debería atenuarse. Ninguno de los gestos de
@@ -292,10 +304,10 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    se ven sus fotos en grande, que "Ver en la tienda" abre Safari y que al volver sigue la galería.
    Después di "enséñame más fotos de la segunda" y "¿cuál es la más barata?".
 14. **Hito 15 en el iPhone**: pide productos y di "compárame las dos primeras" (¿se lee bien la tabla?);
-   toca ♡ en una tarjeta, cierra la app del todo y vuelve: "¿qué tenía guardado?". Di "redáctame un
+   toca «Guardar» en un producto, cierra la app del todo y vuelve: "¿qué tenía guardado?". Di "redáctame un
    email para…" y prueba **Copiar** y **Compartir** (debería abrir la hoja de compartir de iOS). Pega
-   un enlace de una noticia y di "resúmemela". Con 📷, enseña un producto con la marca visible y pregunta
-   "¿dónde lo compro?". Di "vigílame el precio de la primera" y toca **🔔 Notificarme…** (en iPhone solo
+   un enlace de una noticia y di "resúmemela". Con «Enséñale algo», enseña un producto con la marca visible y pregunta
+   "¿dónde lo compro?". Di "vigílame el precio de la primera" y toca **Notificarme…** (en iPhone solo
    funciona con la app instalada en la pantalla de inicio).
 15. **Hito 16 en el iPhone (avisos con la app cerrada)**: añade la app a la pantalla de inicio desde
    `/ente` y ábrela desde el icono. Di "recuérdame dentro de dos minutos mirar el horno" y toca
@@ -304,6 +316,12 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
    con la app abierta: no debe salir la notificación encima, solo el ente hablando. (Necesita que el
    servidor siga encendido y el túnel abierto; si la URL del túnel cambia, hay que reinstalar.)
 16. **Por datos móviles (4G/5G)** además de por wifi: la URL del túnel debería funcionar igual.
+
+16. **Hitos 17–19 en el iPhone**: abre `/ente` y mira si el cuerpo se mueve fluido y si el móvil se
+   calienta tras unos minutos (si va mal, prueba `/ente?sin3d` y compara). Di "reparte entre tus
+   ayudantes: ¿qué móvil me compro por 400 euros?" y comprueba que lees lo que se dicen sin agobio.
+   Di "represéntame un cuento corto" con el volumen puesto: cada personaje debe sonar distinto.
+   Toca «Vamos a pensar», suelta tres cosas, cierra la app y ábrela: el mapa debe seguir.
 
 ## Tests
 

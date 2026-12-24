@@ -414,3 +414,38 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Pruebas**: un servicio de push de mentira en https://localhost (certificado autofirmado con
   `selfsigned`; el servidor solo acepta ese certificado en modo de pruebas) que descifra lo recibido
   con `http_ece`. El paso por el service worker se prueba con `ServiceWorker.deliverPushMessage` de CDP.
+
+## Hito 17: voz nueva
+- **`gpt-realtime-2.1-mini` por la Realtime API** en lugar de `gpt-4o-mini-tts`, que OpenAI apaga el
+  6-ene-2027. No hay sustituto en `/audio/speech`. El modelo conversa, no solo lee: se le pide leer
+  literalmente y se comprueba con su propia transcripción; si no coincide, se repite una vez.
+- **Conexiones ya abiertas** (abrir una cuesta ~1,5 s): el servidor prepara la voz al llegar el mensaje.
+  La anterior queda de respaldo hasta que la apaguen. `gpt-transcribe` (oír) no cambia.
+
+## Hito 18: cuerpo 3D, estado honesto e interfaz
+- **WebGL sin librerías** (`cuerpo.ts`): 12.000 glifos con luz cálida de un lado y contraluz verde
+  del otro. La forma depende del estado: esfera (reposo), ondas (escucha), nudo (piensa), anillos
+  (busca). Los ojos y los hilos van en un canvas 2D encima. Sin WebGL, o con `?sin3d`, se usa el cuerpo 2D.
+- **En reposo ya no dice "escuchando"**: el micrófono está cerrado y la pantalla lo dice. Solo
+  "escucha" con el botón pulsado o en modo conversación.
+- **Dos controles fijos** (micrófono y «Escribir»); teclado, cámara, conversación, voz y ajustes salen
+  de «Escribir». Encima, hasta tres sugerencias según lo que hay en pantalla.
+- **Letra de 15 px o más y dianas de 44 px o más**, comprobado en `tests/hito18.spec.ts`. Tipografía Geist
+  servida desde la propia app (la política de seguridad no admite fuentes de fuera).
+- **Tienda**: un producto cada vez y el ente se vuelve el marco de la foto.
+
+## Hito 19: ayudantes, representaciones y mapa
+- **Los ayudantes son llamadas reales a Claude en paralelo**, no una animación (`server/ayudantes.js`):
+  cada uno hace su encargo (con hasta 2 usos de búsqueda por llamada), después lee lo de los demás y le
+  dice algo a un compañero, y quien recibe mensajes contesta y corrige su conclusión. Lo que se ve
+  en pantalla es lo que se han dicho.
+- **De 2 a 4 ayudantes y un despliegue por mensaje.** Con 3 son hasta 9 llamadas a Claude más las
+  búsquedas; cuentan en el presupuesto diario y, si está agotado, no se despliegan.
+- **Un ayudante que falla se queda en coral y como fallido**; al ente se le prohíbe rellenar su parte.
+- **Hay una cola con pausas de lectura**: los mensajes llegan de golpe y se enseñan de uno en uno. Un toque en
+  el diálogo pasa al siguiente. El ente no concluye hasta que se ha visto todo.
+- **Representar**: el guion entero viene en una llamada (más rápido y coherente); cada actor tiene su
+  figura y una voz distinta.
+- **«Vamos a pensar»** (`mapa_ideas`): Claude manda el mapa completo cada vez (hasta 8 temas) y la app
+  dibuja la diferencia. Se guarda en el móvil y viaja en el contexto; «Recoger» lo borra.
+- **Hitos 17 a 19 en una sola entrega (v0.19)**: comparten los mismos archivos y por separado no compilaban.
