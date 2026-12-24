@@ -1,13 +1,24 @@
 // Arranca el servidor de pruebas y devuelve la función que lo para.
 // (El webServer de Playwright tarda ~1 min en cerrarse en Windows; así es inmediato.)
 import { spawn } from 'node:child_process';
+import pg from 'pg';
+import { arrancaBD, urlBD } from '../scripts/bd.mjs';
 import { TEST_PIN, TEST_PORT } from '../playwright.config';
 
 export default async function globalSetup() {
+  // una base de datos vacía por tanda, en el mismo PostgreSQL de este PC (la de verdad no se toca)
+  const fallo = arrancaBD();
+  if (fallo) throw new Error(`Las pruebas necesitan Docker en marcha: ${fallo}`);
+  const nombre = `ente_prueba_${TEST_PORT}`;
+  const admin = new pg.Client({ connectionString: urlBD() });
+  await admin.connect();
+  await admin.query(`drop database if exists ${nombre} with (force)`);
+  await admin.query(`create database ${nombre}`);
+  await admin.end();
   const server = spawn(process.execPath, ['server/index.js'], {
     // FICHAS_LOCAL_OK: solo aquí, para que el ente pueda abrir la "tienda" de prueba en localhost
-    // AVISOS_DIR: los avisos de las pruebas no se mezclan con los reales; sin vueltas automáticas
-    env: { ...process.env, PORT: String(TEST_PORT), APP_PIN: TEST_PIN, FICHAS_LOCAL_OK: '1', AVISOS_DIR: `test-results/avisos-data-${TEST_PORT}`, AVISOS_TICK_MS: '3600000', USO_DIR: `test-results/uso-${TEST_PORT}` },
+    // AVISOS_TICK_MS: sin vueltas automáticas
+    env: { ...process.env, PORT: String(TEST_PORT), APP_PIN: TEST_PIN, FICHAS_LOCAL_OK: '1', AVISOS_TICK_MS: '3600000', DATABASE_URL: urlBD(nombre) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const logs: string[] = [];

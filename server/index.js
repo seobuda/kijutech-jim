@@ -6,13 +6,14 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { createAuth, sessions } from './auth.js';
+import { createAuth, cargaSesiones, sessions } from './auth.js';
+import { abreBD, bdResponde, cierraBD, hayBD } from './db.js';
 import { chatHandler, resetHandler, CONFIG as CHAT_CONFIG } from './chat.js';
 import { ttsHandler, sttHandler, VOICE_CONFIG } from './voice.js';
-import { guard, allowRate, sessionUsage, globalUsage, LIMITS } from './usage.js';
+import { guard, allowRate, sessionUsage, globalUsage, cargaUso, LIMITS } from './usage.js';
 import { imgHandler, preciosHandler } from './fichas.js';
-import { apuntaDiag, apuntaPeticion, borrarHandler, permisoHandler, startCuaderno } from './cuaderno.js';
-import { clave, suscribir, sincronizar, probar, tickHandler, startAvisos } from './avisos.js';
+import { apuntaDiag, apuntaPeticion, borrarHandler, permisoHandler, startCuaderno, terminaCuaderno } from './cuaderno.js';
+import { clave, suscribir, sincronizar, probar, tickHandler, cargaAvisos, startAvisos } from './avisos.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(__dirname, '..', 'dist');
@@ -62,10 +63,12 @@ app.use((req, res, next) => (req.path === '/api/chat' ? next() : jsonSmall(req, 
 const auth = createAuth(process.env.APP_PIN || '');
 
 // --- API pública (sin PIN) ---
-app.get('/api/health', (req, res) => {
+app.get('/api/health', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({
-    ok: true,
+  const bd = await bdResponde(); // null: sin base de datos configurada
+  res.status(bd === false ? 503 : 200).json({
+    ok: bd !== false,
+    bd,
     uptimeS: Math.round((Date.now() - STARTED) / 1000),
     claude: !!process.env.ANTHROPIC_API_KEY,
     voz: !!process.env.OPENAI_API_KEY,
@@ -164,6 +167,17 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: status === 413 ? 'Demasiado grande' : status < 500 ? 'Petición no válida' : 'Error del servidor' });
 });
 
+// primero lo guardado; hasta entonces no se atiende a nadie
+try {
+  await abreBD();
+  await cargaSesiones();
+  await cargaUso();
+  await cargaAvisos();
+} catch (err) {
+  console.error('[mark]', err.message);
+  process.exit(1);
+}
+if (!hayBD) console.warn('[mark] AVISO: sin DATABASE_URL. Todo queda en memoria y se pierde al parar.');
 startAvisos();
 startCuaderno();
 const server = app.listen(PORT, () => {
@@ -173,11 +187,17 @@ const server = app.listen(PORT, () => {
   console.log(`[mark] Límites: ${LIMITS.sessionDaily} $/sesión/día, ${LIMITS.globalDaily} $/día en total`);
 });
 
-// apagado limpio: deja terminar las respuestas en curso (máx. 10 s)
+// apagado limpio: deja terminar las respuestas en curso (máx. 8 s) y guarda lo que quede
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
     console.log(`[mark] ${sig}: cerrando…`);
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(0), 10_000).unref();
+    const adios = async () => {
+      await terminaCuaderno();
+      await cierraBD().catch((err) => console.error('[bd]', err.message));
+      process.exit(0);
+    };
+    server.close(() => void adios());
+    server.closeIdleConnections();
+    setTimeout(() => void adios(), 8000).unref();
   });
 }

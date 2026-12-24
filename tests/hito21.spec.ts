@@ -1,0 +1,56 @@
+import { test, expect } from '@playwright/test';
+import pg from 'pg';
+import { urlBD } from '../scripts/bd.mjs';
+import { TEST_PIN, TEST_PORT } from '../playwright.config';
+import { servidor } from './helpers';
+
+const BD = urlBD(`ente_prueba_${TEST_PORT}`);
+const PUERTO = TEST_PORT + 600;
+const json = { 'Content-Type': 'application/json' };
+
+test.describe('Hito 21: base de datos', () => {
+  test('un reinicio no pierde la sesión, el gasto, el permiso ni los recordatorios; y no guarda lo hablado', async () => {
+    const bd = new pg.Pool({ connectionString: BD, max: 2 });
+    let s = await servidor(PUERTO, BD);
+    try {
+      const r = await fetch(`${s.base}/api/login`, { method: 'POST', headers: json, body: JSON.stringify({ pin: TEST_PIN }) });
+      const cookie = r.headers.get('set-cookie')!.split(';')[0];
+      const post = (url: string, body: object) => fetch(s.base + url, { method: 'POST', headers: { ...json, cookie }, body: JSON.stringify(body) });
+      const deviceId = 'movil-de-prueba-0001';
+      await post('/api/avisos/sincronizar', { deviceId, recordatorios: [{ id: 'r1', texto: 'regar', at: Date.now() - 1000 }] });
+      const clave = await (await fetch(`${s.base}/api/avisos/clave`, { headers: { cookie } })).json();
+      await (await post('/api/chat', { mensaje: 'Di solo: berenjena', cuerpo: 'ente', mudo: true })).text();
+      const uso = async () => (await (await fetch(`${s.base}/api/uso`, { headers: { cookie } })).json()) as { usd: number; mensajes: number };
+      const antes = await uso();
+      expect(antes.mensajes).toBe(1);
+      await expect.poll(async () => (await bd.query("select round((datos->'usage'->>'usd')::numeric, 4)::float n from sesiones where datos->'usage' is not null")).rows.map((x) => x.n)).toContain(antes.usd);
+      await expect.poll(async () => (await bd.query("select valor->'dispositivos'->$1 d from estado where clave = 'avisos'", [deviceId])).rows[0]?.d?.recordatorios?.length).toBe(1);
+
+      // la cookie no está en la base (solo su resumen), y lo hablado sin permiso tampoco
+      const todo = JSON.stringify([(await bd.query('select * from sesiones')).rows, (await bd.query('select * from estado')).rows, (await bd.query('select * from sucesos')).rows]);
+      expect(todo).not.toContain(cookie.split('=')[1]);
+      expect(todo.toLowerCase()).not.toContain('berenjena');
+
+      s.parar(); // de golpe, como un corte de luz
+      await expect.poll(() => s.srv.exitCode ?? s.srv.signalCode).not.toBeNull();
+      s = await servidor(PUERTO, BD);
+
+      expect(await uso()).toMatchObject({ mensajes: 1, usd: antes.usd });
+      expect(await (await fetch(`${s.base}/api/avisos/clave`, { headers: { cookie } })).json()).toEqual(clave);
+      await post('/api/avisos/_tick', {});
+      const { pendientes } = await (await post('/api/avisos/sincronizar', { deviceId })).json();
+      expect(pendientes.map((p: { id: string }) => p.id)).toEqual(['r1']);
+
+      // salir la borra de verdad, también tras otro reinicio
+      await post('/api/logout', {});
+      s.parar();
+      await expect.poll(() => s.srv.exitCode ?? s.srv.signalCode).not.toBeNull();
+      s = await servidor(PUERTO, BD);
+      expect((await fetch(`${s.base}/api/uso`, { headers: { cookie } })).status).toBe(401);
+      expect(await (await fetch(`${s.base}/api/health`)).json()).toMatchObject({ ok: true, bd: true });
+    } finally {
+      s.parar();
+      await bd.end();
+    }
+  });
+});

@@ -18,7 +18,7 @@ async function loginEnte(page: Page, path = '/ente') {
 
 /** Un servidor aparte (otro puerto, otro PIN, otros límites) para probar bloqueos sin afectar al resto. */
 async function startServer(port: number, env: Record<string, string>): Promise<ChildProcess> {
-  const p = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(port), USO_REGISTRO: 'off', ...env }, stdio: 'ignore' });
+  const p = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(port), DATABASE_URL: '', ...env }, stdio: 'ignore' });
   for (let i = 0; i < 100; i++) {
     try {
       if ((await fetch(`http://localhost:${port}/api/health`)).ok) return p;

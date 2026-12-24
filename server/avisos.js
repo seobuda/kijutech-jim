@@ -5,19 +5,14 @@
 // cada 30 s mira si toca un recordatorio y cada hora (configurable) comprueba los precios. Lo que avisa
 // con la app cerrada queda "pendiente" y el ente lo cuenta al volver a abrirla.
 //
-// Persistencia: un JSON pequeño en data/avisos.json (sin base de datos), escrito de forma atómica.
+// Persistencia: un solo valor («avisos») en la base de datos.
 // Cada móvil se identifica con un id aleatorio que genera él mismo; todo exige además el PIN.
-import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
 import https from 'node:https';
-import { fileURLToPath } from 'node:url';
 import webpush from 'web-push';
+import { guardaEstado, leeEstado } from './db.js';
 import { getFicha, formatPrecio, assertPublicUrl, FichaError } from './fichas.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = process.env.AVISOS_DIR || path.resolve(__dirname, '..', 'data');
-const FILE = path.join(DATA_DIR, 'avisos.json');
 const MAX_DEVICES = 50;
 const MAX_REMINDERS = 30;
 const MAX_WATCHES = 12;
@@ -26,36 +21,19 @@ const PRICE_EVERY_MS = (Number(process.env.AVISOS_PRECIOS_MIN) || 60) * 60_000;
 const PENDING_MAX = 20;
 
 let db = { vapid: null, dispositivos: {} };
-try {
-  db = { ...db, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) };
-} catch {
-  /* primera vez */
-}
+const persist = () => guardaEstado('avisos', () => db, 300);
 
-let saveTimer = null;
-function persist() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      const tmp = `${FILE}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(db));
-      fs.renameSync(tmp, FILE);
-    } catch (err) {
-      console.error('[avisos] no se pudo guardar:', err.message);
-    }
-  }, 300);
-  saveTimer.unref?.();
+/** Lee lo guardado y prepara las claves VAPID: de .env si están; si no, se generan una vez y se guardan. */
+export async function cargaAvisos() {
+  db = { ...db, ...(await leeEstado('avisos')) };
+  if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+    db.vapid = { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
+  } else if (!db.vapid) {
+    db.vapid = webpush.generateVAPIDKeys();
+    persist();
+  }
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:avisos@example.com', db.vapid.publicKey, db.vapid.privateKey);
 }
-
-// Claves VAPID: de .env si están; si no, se generan una vez y se guardan junto a los avisos.
-if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
-  db.vapid = { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
-} else if (!db.vapid) {
-  db.vapid = webpush.generateVAPIDKeys();
-  persist();
-}
-webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:avisos@example.com', db.vapid.publicKey, db.vapid.privateKey);
 
 const LOCAL_OK = process.env.FICHAS_LOCAL_OK === '1';
 let _agent = null;

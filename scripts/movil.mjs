@@ -6,6 +6,8 @@ import path from 'node:path';
 import net from 'node:net';
 import { bin as cloudflaredBin, install as installCloudflared } from 'cloudflared';
 import qrcode from 'qrcode-terminal';
+import 'dotenv/config';
+import { arrancaBD, urlBD } from './bd.mjs';
 
 const WANTED_PORT = Number(process.env.PORT) || 3000;
 let PORT = WANTED_PORT;
@@ -89,10 +91,17 @@ async function main() {
   const build = spawnSync(isWin ? 'npx vite build' : 'npx', isWin ? [] : ['vite', 'build'], { stdio: 'inherit', shell: isWin });
   if (build.status !== 0) return fail('La compilación ha fallado');
 
-  // 2) arrancar el servidor
+  // 2) la base de datos (en Docker) y el servidor
+  let bd = process.env.DATABASE_URL;
+  if (bd === undefined) {
+    log('Arrancando la base de datos…');
+    const fallo = arrancaBD();
+    bd = fallo ? '' : urlBD();
+    if (fallo) log(`AVISO: sin base de datos (${fallo}). ¿Está abierto Docker? El ente funciona, pero no guardará nada.`);
+  }
   log(`Arrancando el servidor en ${LOCAL}…`);
   const server = spawn(process.execPath, ['server/index.js'], {
-    env: { ...process.env, PORT: String(PORT) },
+    env: { ...process.env, PORT: String(PORT), DATABASE_URL: bd },
     stdio: ['ignore', 'inherit', 'inherit'],
   });
   children.push(server);

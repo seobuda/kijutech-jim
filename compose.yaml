@@ -1,0 +1,20 @@
+# Base de datos para trabajar en este PC (`npm run movil` y las pruebas la arrancan solas).
+# Solo se ve desde este ordenador. La del NAS está en despliegue/compose.yaml.
+name: ente-dev
+services:
+  bd:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ente
+      POSTGRES_PASSWORD: solo-este-pc
+      POSTGRES_DB: ente
+    ports: ["127.0.0.1:5434:5432"]
+    volumes: ["bd:/var/lib/postgresql/data"]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ente -d ente -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  bd:

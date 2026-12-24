@@ -1,0 +1,12 @@
+# Lista cerrada: solo entra en la imagen lo que hace falta. Así ninguna clave ni dato puede colarse.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!*.html
+!public
+!shared
+!src
+!server
+!scripts/uso.mjs
