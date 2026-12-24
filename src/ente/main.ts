@@ -1,11 +1,14 @@
-// Página principal (/): el cuerpo de código con el mismo cerebro (Claude) y la misma voz que Mark.
+// Página principal (/): el cuerpo de código con cerebro de Claude.
 import '@fontsource-variable/geist/index.css';
 import '../style.css';
 import './ente.css';
 import ente from '../../shared/ente.json';
 import { diag, enableDiag } from '../diag';
 import { audioSessionType, getAudioContext, installAudioKeepAlive, onAudioBlocked, unlockAudio } from '../audio';
-import { showPinScreen } from '../pin';
+import { showPinScreen, type Cuenta } from '../pin';
+import * as cosas from './cosas';
+import { Recuerdos } from './recuerdos';
+import { HojaCuenta } from './cuenta';
 import { onSessionExpired, apiFetch } from '../chat/session';
 import { Product } from './product';
 import { VoiceSpeaker } from '../chat/voice';
@@ -38,17 +41,20 @@ entity.start();
 const panel = new Panel(document.getElementById('ente-panel')!);
 const timer = new FocusTimer(document.getElementById('ente-reloj')!);
 const speaker = new VoiceSpeaker(entity);
-speaker.cuerpo = 'ente';
-// si la sesión caduca, se vuelve a pedir el PIN y se repite lo que fallaba
-// la sesión nueva no sabe nada del permiso: se le repite antes de reintentar la petición
+let cuenta: Cuenta | null = null;
+// si la sesión caduca, se vuelve a pedir la clave y se repite lo que fallaba
 onSessionExpired(async () => {
-  await showPinScreen();
-  await cuaderno.sincroniza();
+  const c = await showPinScreen();
+  if (!cuenta || c.id === cuenta.id) return;
+  // ha entrado otra persona: nada de lo que había aquí es suyo
+  cosas.vacia();
+  location.reload();
+  await new Promise(() => undefined);
 });
 const talk = new EnteTalk(entity, speaker, panel, timer);
 const gallery = new Gallery(stage);
 talk.gallery = gallery;
-// el becario: favoritos y precios vigilados (en este móvil), comparativas y documentos
+// el becario: favoritos y precios vigilados (van con la cuenta), comparativas y documentos
 const favs = new Favorites();
 const watch = new PriceWatch();
 const sheet = new Sheet(stage);
@@ -117,6 +123,17 @@ async function ensureCamera(): Promise<string | null> {
 // ayudantes, representaciones y mapa de ideas
 const corro = new Corro({ stage, entity, speaker, sfx, sheet, shape: (s) => talk.shape(s), onChange: () => renderFichas() });
 talk.corro = corro;
+const recuerdos = new Recuerdos({
+  corro,
+  say: (t) => (subtitle.textContent = t),
+  antes: () => {
+    panel.clear();
+    gallery.hide();
+    sheet.hide();
+  },
+  recoge: () => corro.modo === 'recuerdos' && volver(),
+});
+talk.verRecuerdos = () => recuerdos.ver();
 gallery.onChange = gallery.onPase = () => void talk.enmarca();
 // si la foto cambia de tamaño (llega un texto, gira el móvil), el marco la sigue
 let marcoTimer = 0;
@@ -467,6 +484,10 @@ const api = {
     return { list: avisos.list.map((r) => ({ ...r })), pushActive: avisos.pushActive, ...avisos.stats };
   },
   corroCtl: corro,
+  recuerdosCtl: recuerdos,
+  get cuenta() {
+    return cuenta;
+  },
   get corro() {
     const { satelites } = entity;
     return {
@@ -518,40 +539,81 @@ onAudioBlocked(() => {
 audioAviso.addEventListener('click', () => {
   unlockAudio();
   audioAviso.hidden = true;
-  diag('audio-desbloqueo-manual', { estado: getAudioContext().state, cuerpo: 'ente' });
+  diag('audio-desbloqueo-manual', { estado: getAudioContext().state });
 });
 
-showPinScreen().then(() => {
+showPinScreen().then(async (c) => {
+  cuenta = c;
+  // primero, lo suyo: sus listas y lo que eligió guardar
+  await cosas.entra(c.id);
+  favs.carga();
+  watch.carga();
+  avisos.carga();
+  void cuaderno.carga(c.ajustes.cuaderno).then(() => {
+    enableDiag();
+    // y, la primera vez, si se puede guardar lo que se habla para mejorarlo (en las pruebas, con ?permiso)
+    if (pide('permiso') && !cuaderno.preguntado) product.askNotebook(bienvenida);
+    else bienvenida();
+  });
   authenticated = true;
   // precios vigilados: se comprueban al entrar y cada media hora (en pruebas, solo a mano);
   // recordatorios: temporizadores y sincronización con el servidor (lo avisado con la app cerrada)
   if (!navigator.webdriver) setTimeout(() => watch.start(), 4000);
   setTimeout(() => avisos.start(), navigator.webdriver ? 0 : 1500);
-  // el servidor tiene que saber si hay permiso antes de que le llegue nada
-  void cuaderno.sincroniza().then(enableDiag);
   mideFluidez();
-  diag('inicio', { cuerpo: 'ente', ua: navigator.userAgent.slice(0, 160), audio: getAudioContext().state, sesionAudio: audioSessionType(), silencio: speaker.muted });
+  diag('inicio', { ua: navigator.userAgent.slice(0, 160), audio: getAudioContext().state, sesionAudio: audioSessionType(), silencio: speaker.muted });
   talk.setMode('reposo');
   renderFichas();
   entity.setExpression('alegre');
   setTimeout(() => entity.setExpression('neutral'), 1600);
   if (isDebug) mountDebug();
   restoreState();
-  // la primera vez: qué es y por dónde empezar
-  // (las pruebas automáticas no la ven salvo que la pidan con ?bienvenida)
-  // y, antes, si se puede guardar lo que se habla (en las pruebas, con ?permiso)
-  const pide = (q: string) => !isDebug && (!navigator.webdriver || new URLSearchParams(location.search).has(q));
-  const bienvenida = () => {
-    if (pide('bienvenida')) product.showWelcome();
-  };
-  if (pide('permiso') && !cuaderno.preguntado) product.askNotebook(bienvenida);
-  else bienvenida();
+});
+// la primera vez: qué es y por dónde empezar (las pruebas automáticas no la ven salvo que la pidan con ?bienvenida)
+const pide = (q: string) => !isDebug && (!navigator.webdriver || new URLSearchParams(location.search).has(q));
+const bienvenida = () => {
+  if (pide('bienvenida')) product.showWelcome();
+};
+// al volver a la app, lo que se haya cambiado desde otro aparato; al irse, lo que falte por subir
+let vistoEn = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (!authenticated) return;
+  if (document.hidden) return void cosas.sube();
+  if (Date.now() - vistoEn < 20_000) return;
+  vistoEn = Date.now();
+  if (!(await cosas.refresca())) return;
+  favs.carga();
+  watch.carga();
+  avisos.recarga();
 });
 
 // --- Producto: bienvenida, ajustes y aviso sin conexión ---
 const cuaderno = new Cuaderno();
+/** Sale de la cuenta y no deja nada suyo en este móvil. */
+async function salir() {
+  await cosas.sube();
+  await avisos.olvidaMovil();
+  await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
+  cosas.vacia();
+  location.reload();
+}
+const hojaCuenta = new HojaCuenta(async () => {
+  cosas.vacia();
+  location.reload();
+});
 const product = new Product(stage, {
   cuaderno,
+  memoria: {
+    ver: () => recuerdos.ver(),
+    get: () => cuenta?.ajustes.memoria !== false,
+    set: async (on) => {
+      const r = await apiFetch('/api/memoria', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ activa: on }) }).catch(() => null);
+      if (r?.ok && cuenta) cuenta.ajustes.memoria = on;
+    },
+    olvidar: async () => !!(await apiFetch('/api/memoria/borrar', { method: 'POST' }).catch(() => null))?.ok,
+  },
+  cuenta: () => cuenta && hojaCuenta.cuenta(cuenta),
+  salir,
   send: (texto) => void sendMaybeWithPhoto(texto),
   avisos: {
     supported: () => avisos.supported,
@@ -587,7 +649,7 @@ const product = new Product(stage, {
   },
   borrar: async () => {
     talk.interrupt();
-    await apiFetch('/api/chat/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cuerpo: 'ente' }) }).catch(() => undefined);
+    await apiFetch('/api/chat/reset', { method: 'POST' }).catch(() => undefined);
     timer.cancel();
     panel.clear();
     corro.recoger();
@@ -673,6 +735,11 @@ function renderFichas() {
     lista = [
       ['¿Qué va primero?', di('¿Por dónde empiezo?')],
       ['Repártelo', di('Reparte lo más importante del mapa entre tus ayudantes')],
+      ['Recoger', () => volver()],
+    ];
+  else if (corro.modo === 'recuerdos')
+    lista = [
+      ['Verlos todos', () => void recuerdos.lista()],
       ['Recoger', () => volver()],
     ];
   else if (corro.visible) lista = [...(corro.charla.length ? [['Leer la charla', () => corro.verCharla()] as [string, () => void]] : []), ['Recoger', () => volver()]];

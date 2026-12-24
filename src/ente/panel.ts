@@ -1,5 +1,7 @@
 // Contenido legible junto al ente (texto real, nítido): listas, la búsqueda y sus fuentes.
 // El texto aparece "descifrándose" desde glifos, como si el ente lo escribiera.
+import { guarda, lee } from './cosas';
+
 const SCRAMBLE = '01{}<>/*+=#λΔ';
 
 function decode(el: HTMLElement, text: string, delayMs = 0, durMs = 520) {
@@ -23,15 +25,7 @@ function decode(el: HTMLElement, text: string, delayMs = 0, durMs = 520) {
   requestAnimationFrame(step);
 }
 
-const KEY = 'ente-lista';
-function save(v: unknown) {
-  try {
-    if (v) localStorage.setItem(KEY, JSON.stringify(v));
-    else localStorage.removeItem(KEY);
-  } catch {
-    /* sin almacenamiento */
-  }
-}
+const save = (v: unknown) => guarda('lista', v);
 
 export type PanelKind = '' | 'lista' | 'busqueda' | 'fuentes';
 
@@ -48,7 +42,7 @@ export class Panel {
   /** La lista que había antes de recargar (con sus tachados), si la hay. */
   restore(): boolean {
     try {
-      const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { items: string[]; titulo?: string; done: number[] } | null;
+      const v = lee<{ items: string[]; titulo?: string; done: number[] }>('lista');
       if (!v?.items?.length) return false;
       this.showList(v.items, v.titulo);
       for (const i of v.done ?? []) {

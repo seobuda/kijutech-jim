@@ -1,4 +1,4 @@
-// Servidor de Mark: sirve el frontend compilado y expone /api/*.
+// Servidor del ente: sirve el frontend compilado y expone /api/*.
 // Las claves de API solo viven aquí (cargadas desde .env).
 import 'dotenv/config';
 import express from 'express';
@@ -6,31 +6,33 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { createAuth, cargaSesiones, sessions } from './auth.js';
+import { createAuth, cargaPersonas, cargaSesiones, sessions } from './auth.js';
 import { abreBD, bdResponde, cierraBD, hayBD } from './db.js';
 import { chatHandler, resetHandler, CONFIG as CHAT_CONFIG } from './chat.js';
 import { ttsHandler, sttHandler, VOICE_CONFIG } from './voice.js';
 import { guard, allowRate, sessionUsage, globalUsage, cargaUso, LIMITS } from './usage.js';
 import { imgHandler, preciosHandler } from './fichas.js';
 import { apuntaDiag, apuntaPeticion, borrarHandler, permisoHandler, startCuaderno, terminaCuaderno } from './cuaderno.js';
-import { clave, suscribir, sincronizar, probar, tickHandler, cargaAvisos, startAvisos } from './avisos.js';
+import * as memoria from './memoria.js';
+import { clave, olvidaMovil, olvidaMovilesDe, suscribir, sincronizar, probar, tickHandler, cargaAvisos, startAvisos } from './avisos.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.resolve(__dirname, '..', 'dist');
 const PORT = Number(process.env.PORT) || 3000;
 const STARTED = Date.now();
 
-if (!process.env.APP_PIN) {
-  console.warn('[mark] AVISO: APP_PIN no está definido en .env. Nadie podrá entrar.');
+if (!hayBD) {
+  console.error('[ente] Falta DATABASE_URL: las cuentas y los recuerdos viven en la base de datos. En este PC, `npm run dev` y `npm run movil` la ponen solos.');
+  process.exit(1);
 }
 
 const app = express();
 // Solo nos fiamos del proxy local (cloudflared/nginx en la misma máquina). Con `true`, cualquiera
-// podría inventarse X-Forwarded-For y saltarse el bloqueo de intentos del PIN.
+// podría inventarse X-Forwarded-For y saltarse el bloqueo de intentos.
 app.set('trust proxy', process.env.TRUST_PROXY || 'loopback');
 app.disable('x-powered-by');
 
-// Desde internet, siempre cifrado: el PIN no puede viajar por http. (En local no hay proxy ni cabecera.)
+// Desde internet, siempre cifrado: la clave no puede viajar por http. (En local no hay proxy ni cabecera.)
 app.use((req, res, next) => {
   if (req.get('x-forwarded-proto') !== 'http') return next();
   res.redirect(308, `https://${req.get('host')}${req.originalUrl}`);
@@ -61,14 +63,14 @@ app.use((req, res, next) => {
   if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
   next();
 });
-// cuerpos pequeños por defecto; solo /api/chat (con PIN) admite una foto
+// cuerpos pequeños por defecto; solo /api/chat (ya dentro) admite una foto
 const jsonSmall = express.json({ limit: '16kb' });
 const jsonPhoto = express.json({ limit: '4mb' });
-app.use((req, res, next) => (req.path === '/api/chat' ? next() : jsonSmall(req, res, next)));
+app.use((req, res, next) => (req.path === '/api/chat' || req.path.startsWith('/api/cosas/') ? next() : jsonSmall(req, res, next)));
 
-const auth = createAuth(process.env.APP_PIN || '');
+const auth = createAuth(process.env.APP_PIN || '', olvidaMovilesDe);
 
-// --- API pública (sin PIN) ---
+// --- API pública (sin entrar) ---
 app.get('/api/health', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const bd = await bdResponde(); // null: sin base de datos configurada
@@ -82,6 +84,8 @@ app.get('/api/health', async (req, res) => {
   });
 });
 app.post('/api/login', auth.login);
+app.post('/api/alta', auth.alta); // la primera cuenta (con el PIN) o una invitada (con su enlace)
+app.post('/api/invitacion', auth.verInvitacion);
 app.get('/api/session', auth.session);
 app.post('/api/logout', auth.logout);
 
@@ -94,11 +98,11 @@ app.get('/api/admin/uso', (req, res) => {
   res.json({ ...globalUsage(), sesionesEnMemoria: sessions.size, limites: LIMITS });
 });
 
-// --- A partir de aquí, todo /api/* exige PIN ---
+// --- A partir de aquí, todo /api/* exige haber entrado, y cada uno solo ve lo suyo ---
 app.use('/api', auth.require);
 
 app.get('/api/ping', (req, res) => res.json({ ok: true }));
-app.get('/api/uso', (req, res) => res.json(sessionUsage(req.markSession)));
+app.get('/api/uso', (req, res) => res.json(sessionUsage(req.persona)));
 
 // registro breve de las peticiones de voz y chat (sin contenido) para diagnosticar desde el PC
 app.use('/api', (req, res, next) => {
@@ -108,36 +112,56 @@ app.use('/api', (req, res, next) => {
   res.on('finish', () => {
     const ms = Date.now() - start;
     console.log(`[api] ${req.method} ${ruta} ${res.statusCode} ${ms} ms`);
-    apuntaPeticion(req.markSession, ruta, res.statusCode, ms);
+    apuntaPeticion(req.persona, ruta, res.statusCode, ms);
   });
   next();
 });
 
 // diagnóstico enviado por el navegador (estado del audio, errores…)
 app.post('/api/diag', guard('diag'), (req, res) => {
-  const sid = String(req.markSession?.id ?? '').slice(0, 4);
+  const sid = req.sesion.id.slice(0, 4);
   const e = String(req.body?.e ?? '').slice(0, 40);
   const d = JSON.stringify(req.body?.d ?? '').slice(0, 400);
   console.log(`[diag ${sid}] ${e} ${d}`);
-  apuntaDiag(req.markSession, e, req.body?.d);
+  apuntaDiag(req.persona, e, req.body?.d);
   res.status(204).end();
 });
 app.post('/api/chat', guard('chat'), jsonPhoto, chatHandler);
 app.post('/api/chat/reset', resetHandler);
+const ritmo = (tipo) => (req, res, next) => (allowRate(req.persona, tipo) ? next() : res.status(429).json({ error: 'Espera un poco' }));
+// lo que recuerda de cada persona: verlo, corregirlo y borrarlo
+app.use('/api/memoria', ritmo('memoria'));
+app.get('/api/memoria', memoria.verMemoria);
+app.post('/api/memoria', memoria.activaMemoria);
+app.post('/api/memoria/borrar', memoria.borraMemoria);
+app.get('/api/memoria/recuerdos', memoria.verRecuerdos);
+app.put('/api/memoria/recuerdos/:id', memoria.corrigeRecuerdo);
+app.delete('/api/memoria/recuerdos/:id', memoria.borraRecuerdo);
+app.post('/api/memoria/_aprende', memoria.aprendeYa); // solo responde en las pruebas
+// sus listas, recordatorios, favoritos…
+app.get('/api/cosas', memoria.verCosas);
+app.put('/api/cosas/:tipo', ritmo('cosas'), express.json({ limit: '300kb' }), memoria.guardaCosa);
+app.get('/api/cuenta/datos', ritmo('cuaderno'), memoria.misDatos);
+app.post('/api/cuenta/borrar', auth.borraCuenta);
+// quien administra: quién entra y cuánto gasta (nunca lo que recuerda de cada uno)
+app.use('/api/personas', auth.soloDueno, ritmo('memoria'));
+app.get('/api/personas', auth.lista);
+app.post('/api/personas', auth.invita);
+app.post('/api/personas/:id', auth.cambia);
 // cuaderno de uso: permiso de la persona para guardar su texto, y borrarlo
-const ritmoCuaderno = (req, res, next) => (allowRate(req.markSession, 'cuaderno') ? next() : res.status(429).json({ error: 'Espera un poco' }));
-app.post('/api/cuaderno', ritmoCuaderno, permisoHandler);
-app.post('/api/cuaderno/borrar', ritmoCuaderno, borrarHandler);
+app.post('/api/cuaderno', ritmo('cuaderno'), permisoHandler);
+app.post('/api/cuaderno/borrar', ritmo('cuaderno'), borrarHandler);
 // fotos de las fichas de producto (solo las que ha firmado el propio servidor)
-app.get('/api/img', (req, res, next) => (allowRate(req.markSession, 'img') ? next() : res.status(429).end()), imgHandler);
+app.get('/api/img', (req, res, next) => (allowRate(req.persona, 'img') ? next() : res.status(429).end()), imgHandler);
 // avisos con la app cerrada (Web Push): clave pública, suscripción y listas del móvil
 app.get('/api/avisos/clave', clave);
 app.post('/api/avisos/suscribir', suscribir);
-app.post('/api/avisos/sincronizar', (req, res, next) => (allowRate(req.markSession, 'avisos') ? next() : res.status(429).json({ error: 'Espera un poco' })), sincronizar);
-app.post('/api/avisos/probar', (req, res, next) => (allowRate(req.markSession, 'precios') ? next() : res.status(429).json({ error: 'Espera un poco' })), probar);
+app.post('/api/avisos/sincronizar', ritmo('avisos'), sincronizar);
+app.post('/api/avisos/olvidar', olvidaMovil);
+app.post('/api/avisos/probar', ritmo('precios'), probar);
 app.post('/api/avisos/_tick', tickHandler); // solo responde en las pruebas
 // precios vigilados (los guarda el móvil; aquí solo se comprueban)
-app.post('/api/precios', (req, res, next) => (allowRate(req.markSession, 'precios') ? next() : res.status(429).json({ error: 'Espera un poco' })), preciosHandler);
+app.post('/api/precios', ritmo('precios'), preciosHandler);
 app.post('/api/tts', guard('tts'), ttsHandler);
 app.post('/api/stt', guard('stt'), express.raw({ type: ['audio/*', 'video/mp4', 'video/webm', 'application/octet-stream'], limit: '6mb' }), sttHandler);
 
@@ -160,8 +184,8 @@ app.get(/^\/ente(\/debug)?\/?$/, (req, res) => {
   res.redirect(302, req.originalUrl.replace(/^\/ente\/?/, '/'));
 });
 app.get(/.*/, (req, res) => {
-  // /mark (y /mark/debug): Mark; /privacidad: la política; el resto, el ente (con /debug para pruebas)
-  const page = /^\/mark(\/|$)/.test(req.path) ? 'index.html' : /^\/privacidad\/?$/.test(req.path) ? 'privacidad.html' : 'ente.html';
+  // /privacidad: la política; el resto, el ente (con /debug para pruebas)
+  const page = /^\/privacidad\/?$/.test(req.path) ? 'privacidad.html' : 'ente.html';
   const index = path.join(DIST, page);
   if (!fs.existsSync(index)) {
     return res.status(500).send('Falta compilar el frontend: ejecuta "npm run build".');
@@ -174,36 +198,38 @@ app.get(/.*/, (req, res) => {
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
   const status = err?.status || err?.statusCode || 500;
-  if (status >= 500) console.error('[mark] error:', err?.message ?? err);
+  if (status >= 500) console.error('[ente] error:', err?.message ?? err);
   res.status(status).json({ error: status === 413 ? 'Demasiado grande' : status < 500 ? 'Petición no válida' : 'Error del servidor' });
 });
 
 // primero lo guardado; hasta entonces no se atiende a nadie
 try {
   await abreBD();
+  await cargaPersonas();
   await cargaSesiones();
   await cargaUso();
   await cargaAvisos();
 } catch (err) {
-  console.error('[mark]', err.message);
+  console.error('[ente]', err.message);
   process.exit(1);
 }
-if (!hayBD) console.warn('[mark] AVISO: sin DATABASE_URL. Todo queda en memoria y se pierde al parar.');
 startAvisos();
 startCuaderno();
+memoria.startMemoria();
 const server = app.listen(PORT, () => {
-  console.log(`[mark] Servidor escuchando en http://localhost:${PORT}`);
-  console.log(`[mark] Claude: ${CHAT_CONFIG.model} (effort ${CHAT_CONFIG.effort}, búsqueda ${CHAT_CONFIG.webSearch})`);
-  console.log(`[mark] Voz: ${VOICE_CONFIG.ttsModel}/${VOICE_CONFIG.ttsVoice} · STT: ${VOICE_CONFIG.sttModel}`);
-  console.log(`[mark] Límites: ${LIMITS.sessionDaily} $/sesión/día, ${LIMITS.globalDaily} $/día en total`);
+  console.log(`[ente] Servidor escuchando en http://localhost:${PORT}`);
+  console.log(`[ente] Claude: ${CHAT_CONFIG.model} (effort ${CHAT_CONFIG.effort}, búsqueda ${CHAT_CONFIG.webSearch})`);
+  console.log(`[ente] Voz: ${VOICE_CONFIG.ttsModel}/${VOICE_CONFIG.ttsVoice} · STT: ${VOICE_CONFIG.sttModel}`);
+  console.log(`[ente] Límites: ${LIMITS.sessionDaily} $/persona/día, ${LIMITS.globalDaily} $/día en total`);
 });
 
 // apagado limpio: deja terminar las respuestas en curso (máx. 8 s) y guarda lo que quede
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
-    console.log(`[mark] ${sig}: cerrando…`);
+    console.log(`[ente] ${sig}: cerrando…`);
     const adios = async () => {
       await terminaCuaderno();
+      await memoria.terminaMemoria();
       await cierraBD().catch((err) => console.error('[bd]', err.message));
       process.exit(0);
     };

@@ -38,29 +38,44 @@
 
       <h2>Lo esencial</h2>
       <ul>
-        <li>Eres tú quien habla con una <strong>inteligencia artificial</strong>. Ninguna persona lee la conversación, salvo que des permiso para guardarla.</li>
-        <li><strong>Solo guardamos tus conversaciones si nos dices que sí.</strong> Te lo preguntamos la primera vez y puedes cambiarlo en Ajustes. Si no, viven en la memoria del servidor mientras las usas y se borran al pulsar «Borrar la conversación», al cerrar la sesión, al reiniciarse el servidor o como mucho a los 7 días.</li>
+        <li>Hablas con una <strong>inteligencia artificial</strong>, no con una persona.</li>
+        <li><strong>Cada cuenta es un mundo aparte.</strong> El ente recuerda lo que hablas con él para ayudarte mejor, y solo lo usa contigo. Nadie más que use el ente puede verlo.</li>
+        <li><strong>Tú mandas sobre tus recuerdos.</strong> En Ajustes, «Lo que recuerdo de ti» los enseña uno a uno, con la frase de la que salen. Puedes corregirlos, borrarlos o apagar la memoria.</li>
         <li>La cámara para seguirte con la mirada y leer gestos de la mano funciona <strong>solo en tu móvil</strong>: esas imágenes nunca se envían.</li>
-        <li>Una <strong>foto</strong> solo sale del móvil cuando la enseñas tú (botón 📷) o cuando tocas el botón para enviarla. Siempre la ves antes.</li>
+        <li>Una <strong>foto</strong> solo sale del móvil cuando la enseñas tú o cuando tocas el botón para enviarla. Siempre la ves antes.</li>
         <li>No hay publicidad, ni rastreadores, ni cookies de terceros.</li>
       </ul>
 
-      <h2>Si das permiso para guardarlas</h2>
+      <h2>La memoria</h2>
       <ul>
-        <li><strong>Qué:</strong> lo que dices (en texto), lo que contesta el ente y sus ayudantes, qué funciones usa, qué busca, cuánto tarda, los errores y el modelo de tu móvil. Va unido a un código aleatorio de tu móvil, no a tu nombre.</li>
-        <li><strong>Qué no:</strong> tu voz grabada, tus fotos ni el PIN.</li>
-        <li><strong>Para qué:</strong> encontrar fallos e ideas para mejorar el ente. Lo lee su responsable, con ayuda de Claude (Anthropic).</li>
-        <li><strong>Dónde y cuánto:</strong> en el equipo donde funciona el ente, 90 días como mucho. Las copias de seguridad duran 14 días más; lo que borres desaparece de ellas en ese plazo.</li>
-        <li><strong>Cómo quitarlo:</strong> en Ajustes, «Guardar lo que hablo» lo apaga y «Borrar lo guardado de mí» borra lo anterior. Hazlo antes de borrar los datos del navegador: sin ese código no sabremos qué es tuyo.</li>
+        <li><strong>Qué guarda:</strong> lo que le escribes o dices (en texto), lo que contesta y los recuerdos que saca de ahí, ordenados por temas. También tus listas, favoritos, recordatorios y precios vigilados, para que los tengas en cualquier móvil.</li>
+        <li><strong>Qué no guarda:</strong> tu voz grabada ni tus fotos. Las tarjetas, cuentas bancarias y contraseñas que reconoce se tapan antes de guardar, pero puede escapársele alguna: no se las cuentes.</li>
+        <li><strong>Salud, ideas, religión y otros temas delicados:</strong> no los convierte en recuerdos por su cuenta, solo si le pides que los recuerde. La frase que dijiste sí queda en tu conversación guardada hasta que la borres.</li>
+        <li><strong>Cuánto dura:</strong> hasta que lo borres tú o se borre tu cuenta.</li>
+        <li><strong>Olvidar es olvidar:</strong> al borrar un recuerdo se borra también la frase de la que salió. En las copias de seguridad desaparece en 14 días como mucho.</li>
+        <li><strong>Apagarla:</strong> en Ajustes, «Recordar lo que hablamos». Apagada, ni guarda ni usa nada.</li>
       </ul>
-      <p>No cuentes contraseñas ni datos de otras personas.</p>
+
+      <h2>Quién puede verlo</h2>
+      <p>
+        Quien administra el ente ve en la app tu nombre, tu usuario, cuánto lo usas y cuándo fue la última vez, <strong>no lo que hablas ni tus recuerdos</strong>.
+        Con toda franqueza: los datos no están cifrados frente a quien gestiona el equipo donde funciona, que técnicamente podría abrir la base de datos.
+      </p>
+
+      <h2>Si aceptas «Ayudar a mejorarme»</h2>
+      <p>
+        Es aparte de la memoria y está apagado hasta que digas que sí. Entonces guardamos también, durante 90 días, tus mensajes, las respuestas, las funciones usadas, los tiempos, los errores y el modelo de tu móvil.
+        Eso <strong>sí lo lee</strong> su responsable, con ayuda de Claude (Anthropic), para encontrar fallos e ideas. En Ajustes puedes apagarlo y borrar lo apuntado.
+      </p>
 
       <h2>Qué se envía y a quién</h2>
       <table>
         <tr><th>Dato</th><th>Para qué</th><th>Quién lo procesa</th></tr>
-        <tr><td>Lo que escribes o dices (ya en texto), una línea de contexto (hora, si hay un foco en marcha, si estás delante de la cámara: sí/no) y las fotos que envías</td><td>Generar la respuesta</td><td>Anthropic (modelo Claude), como encargado del tratamiento</td></tr>
+        <tr><td>Lo que escribes o dices (ya en texto), una línea de contexto (hora, si hay un foco en marcha, si estás delante de la cámara: sí/no) los recuerdos tuyos que vienen a cuento y las fotos que envías</td><td>Generar la respuesta</td><td>Anthropic (modelo Claude), como encargado del tratamiento</td></tr>
         <tr><td>Tu voz grabada al hablar</td><td>Pasarla a texto</td><td>OpenAI, como encargado del tratamiento</td></tr>
         <tr><td>Las frases que dice el ente</td><td>Convertirlas en voz</td><td>OpenAI, como encargado del tratamiento</td></tr>
+        <tr><td>Lo que habéis hablado (en texto)</td><td>Sacar los recuerdos y ordenarlos</td><td>Anthropic, como encargado del tratamiento</td></tr>
+        <tr><td>Tus recuerdos y lo que preguntas (en texto)</td><td>Encontrar los que vienen a cuento</td><td>OpenAI, como encargado del tratamiento</td></tr>
         <tr><td>Búsquedas que pide el ente</td><td>Responder sobre cosas actuales</td><td>Anthropic y su buscador</td></tr>
       </table>
       <p>
@@ -70,16 +85,15 @@
 
       <h2>Qué se guarda en tu móvil</h2>
       <ul>
-        <li>Una cookie técnica de sesión (para no pedirte el PIN cada vez).</li>
-        <li>Si das permiso para guardar lo que hablas, y el código aleatorio de tu móvil.</li>
-        <li>Preferencias: voz, sonidos, si ya viste la bienvenida, el foco en marcha y la última lista (para no perderlos si el móvil recarga la app).</li>
+        <li>Una cookie técnica de sesión (para no pedirte la clave cada vez), 30 días.</li>
+        <li>Preferencias: voz, sonidos, si ya viste la bienvenida, el foco en marcha y una copia de tus listas (para no perderlos si el móvil recarga la app).</li>
       </ul>
-      <p>Puedes borrarlo todo desde los ajustes del navegador. «Cerrar sesión» borra además la conversación de la memoria del servidor.</p>
+      <p>Puedes borrarlo todo desde los ajustes del navegador. «Cerrar sesión» borra las listas de ese móvil; las de tu cuenta siguen en el servidor.</p>
 
       <h2>Qué se registra en el servidor</h2>
       <p>
         Para que el servicio funcione y no se dispare el coste: contadores de uso sin contenido (número de mensajes, tokens, segundos de audio, qué funciones se usan) y registros técnicos breves
-        (por ejemplo «chat 200 1800 ms», un error o la fluidez de la pantalla), 90 días como mucho. Sin tu permiso, nunca el texto de lo que dices ni de quién es. También guardamos tu sesión abierta (7 días como mucho) y, para poder avisarte con la app cerrada, tus recordatorios y precios vigilados.
+        (por ejemplo «chat 200 1800 ms», un error o la fluidez de la pantalla), 90 días como mucho. En esos registros no va el texto de lo que dices. También guardamos tu cuenta (nombre, usuario y la clave cifrada, que no podemos leer) y tu sesión abierta, 30 días como mucho.
       </p>
 
       <h2>Límites</h2>
@@ -91,8 +105,8 @@
 
       <h2>Tus derechos</h2>
       <p>
-        Puedes pedir acceso, rectificación, supresión, oposición, limitación y portabilidad escribiendo al correo del responsable.
-        Si no has dado permiso para guardar tus conversaciones, normalmente no habrá nada que entregar o borrar más allá de lo que puedes borrar desde la app.
+        En Ajustes, «Tu cuenta», puedes descargar todo lo que tenemos de ti y borrar tu cuenta con todos sus datos (quien administra el ente la borra de otra forma).
+        También puedes pedir acceso, rectificación, supresión, oposición, limitación y portabilidad escribiendo al correo del responsable.
         Si crees que no hemos atendido bien tu solicitud, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).
       </p>
 

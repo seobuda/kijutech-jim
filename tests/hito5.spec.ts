@@ -2,10 +2,9 @@ import { test, expect, chromium, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { login, watchErrors, SHOTS } from './helpers';
+import { abreBandeja, entraEnte, watchErrors, SHOTS } from './helpers';
 
-const mark = <T>(page: Page, fn: (m: Window['__mark']) => T) =>
-  page.evaluate(`(${fn.toString()})(window.__mark)`) as Promise<T>;
+const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
 const norm = (s: string) =>
   s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -37,10 +36,10 @@ async function ttsAsWav(page: Page, texto: string): Promise<{ wav: Buffer; secon
 }
 
 test.describe('Hito 5: voz de entrada con pulsar para hablar', () => {
-  test('/api/stt exige PIN y rechaza formatos desconocidos', async ({ page, request }) => {
+  test('/api/stt exige haber entrado y rechaza formatos desconocidos', async ({ page, request }) => {
     const r = await request.post('/api/stt', { headers: { 'Content-Type': 'audio/webm' }, data: Buffer.alloc(2000) });
     expect(r.status()).toBe(401);
-    await login(page);
+    await entraEnte(page);
     const status = await page.evaluate(() =>
       fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: 'x'.repeat(2000) }).then((r) => r.status),
     );
@@ -48,8 +47,8 @@ test.describe('Hito 5: voz de entrada con pulsar para hablar', () => {
   });
 
   test('TTS → STT con llamadas reales (audio de /api/tts como entrada)', async ({ page }) => {
-    await login(page);
-    const frase = 'Hola Mark, ¿cuántas estrellas hay en el cielo?';
+    await entraEnte(page);
+    const frase = 'Hola, ¿cuántas estrellas hay en el cielo?';
     const out = await page.evaluate(async (t) => {
       const a = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: t }) });
       const audio = await a.blob();
@@ -70,9 +69,9 @@ test.describe('Hito 5: voz de entrada con pulsar para hablar', () => {
       /* no instalado */
     }
     test.skip(!ffmpeg || !fs.existsSync(ffmpeg), 'ffmpeg-static no disponible para generar audio/mp4');
-    await login(page);
+    await entraEnte(page);
     const mp3 = await (await page.request.post('/api/tts', { data: { texto: 'Me gustan mucho las pelotas de colores.' } })).body();
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mark-ios-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ente-ios-'));
     const { execFileSync } = await import('node:child_process');
     fs.writeFileSync(path.join(dir, 'in.mp3'), mp3);
     // mismo contenedor y códec que graba MediaRecorder en iOS Safari
@@ -88,9 +87,9 @@ test.describe('Hito 5: voz de entrada con pulsar para hablar', () => {
 
   test('circuito completo: micrófono (falso) → STT → Claude → voz', async ({ page }) => {
     test.setTimeout(180_000);
-    await login(page);
-    const { wav, seconds } = await ttsAsWav(page, 'Hola Mark, enséñame dos peras, por favor.');
-    const wavPath = path.join(os.tmpdir(), `mark-mic-${Date.now()}.wav`);
+    await entraEnte(page);
+    const { wav, seconds } = await ttsAsWav(page, 'Hola, conviértete en un gato, por favor.');
+    const wavPath = path.join(os.tmpdir(), `ente-mic-${Date.now()}.wav`);
     fs.writeFileSync(wavPath, wav);
 
     // navegador con micrófono falso que "dice" la frase generada por TTS
@@ -108,7 +107,7 @@ test.describe('Hito 5: voz de entrada con pulsar para hablar', () => {
       });
       const p = await ctx.newPage();
       const errors = watchErrors(p);
-      await login(p);
+      await entraEnte(p);
       const btn = p.locator('#microfono');
       await expect(btn).toBeEnabled();
       const box = (await btn.boundingBox())!;
@@ -122,22 +121,24 @@ test.describe('Hito 5: voz de entrada con pulsar para hablar', () => {
       await p.waitForTimeout(seconds * 1000 + 300);
       await p.mouse.up();
 
-      await expect.poll(() => mark(p, (m) => m.replies.length), { timeout: 90_000 }).toBe(1);
-      const stats = await mark(p, (m) => m.mic.stats);
-      const reply = await mark(p, (m) => m.replies[0]);
+      await expect.poll(() => ente(p, (m) => m.replies.length), { timeout: 90_000 }).toBe(1);
+      const stats = await ente(p, (m) => m.mic.stats);
+      const reply = await ente(p, (m) => m.replies[0]);
       console.log('Micrófono:', stats, '\nRespuesta:', reply.text, JSON.stringify(reply.tools));
       expect(stats.lastMime).toBe('audio/webm');
-      expect(norm(stats.lastText)).toContain('peras');
+      expect(norm(stats.lastText)).toContain('gato');
       expect(reply.user).toBe(stats.lastText);
-      await expect(p.locator('#tu')).toContainText('peras');
-      expect((await mark(p, (m) => m.objects)).filter((o) => o === 'pera').length).toBe(2);
-      expect(await mark(p, (m) => m.speaker.stats.played)).toBeGreaterThan(0);
+      await expect(p.locator('#tu')).toContainText('gato');
+      expect(reply.tools.map((t) => t.name)).toContain('transformarse');
+      expect(await ente(p, (m) => m.speaker.stats.played)).toBeGreaterThan(0);
       await p.screenshot({ path: `${SHOTS}/h5-respuesta.png` });
 
       // toque corto: empieza a grabar y un segundo toque termina
+      await abreBandeja(p);
       await p.locator('#silencio').click(); // silencio para ir rápido
       await expect(btn).toBeEnabled({ timeout: 30_000 });
-      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      const box2 = (await btn.boundingBox())!; // con la bandeja abierta, el botón está más arriba
+      await p.mouse.move(box2.x + box2.width / 2, box2.y + box2.height / 2);
       await p.mouse.down();
       await p.mouse.up();
       await p.waitForTimeout(600);
@@ -145,9 +146,9 @@ test.describe('Hito 5: voz de entrada con pulsar para hablar', () => {
       await p.waitForTimeout(seconds * 1000);
       await p.mouse.down();
       await p.mouse.up();
-      await expect.poll(() => mark(p, (m) => m.mic.stats.recordings), { timeout: 30_000 }).toBe(2);
-      await expect.poll(() => mark(p, (m) => m.replies.length), { timeout: 90_000 }).toBe(2);
-      expect(norm(await mark(p, (m) => m.mic.stats.lastText))).toContain('peras');
+      await expect.poll(() => ente(p, (m) => m.mic.stats.recordings), { timeout: 30_000 }).toBe(2);
+      await expect.poll(() => ente(p, (m) => m.replies.length), { timeout: 90_000 }).toBe(2);
+      expect(norm(await ente(p, (m) => m.mic.stats.lastText))).toContain('gato');
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

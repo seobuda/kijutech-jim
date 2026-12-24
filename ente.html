@@ -52,11 +52,15 @@
       </section>
     </div>
     <div id="pin-screen" hidden>
-      <form id="pin-form" autocomplete="off">
+      <form id="pin-form">
         <h1>Ente</h1>
         <p class="ente-aviso">Soy una inteligencia artificial hecha de código.</p>
-        <p id="pin-help">Escribe el PIN para entrar</p>
-        <input id="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" aria-label="PIN" />
+        <p id="pin-help">Entra con tu cuenta</p>
+        <input id="nombre" type="text" name="name" autocomplete="given-name" maxlength="40" placeholder="Tu nombre" aria-label="Tu nombre" hidden />
+        <input id="usuario" type="text" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="30" placeholder="Usuario" aria-label="Usuario" />
+        <input id="pin-input" type="password" name="password" autocomplete="current-password" maxlength="200" placeholder="Clave" aria-label="Clave" />
+        <input id="pin-inicial" type="password" autocomplete="off" inputmode="numeric" maxlength="40" placeholder="PIN del servidor" aria-label="PIN del servidor" hidden />
+        <p id="pin-nota" hidden>Recordaré lo que hablemos para ayudarte mejor. Podrás verlo, corregirlo y borrarlo. <a href="/privacidad" target="_blank" rel="noopener">Privacidad</a></p>
         <button id="pin-btn" type="submit">Entrar</button>
         <p id="pin-error" role="alert"></p>
       </form>

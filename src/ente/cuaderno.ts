@@ -1,39 +1,32 @@
 // Permiso para guardar lo que se habla (y así mejorar el ente) y medida de la fluidez en este móvil.
-// La elección vive en el móvil; el servidor solo guarda texto si aquí se ha dicho que sí.
+// La elección va con la cuenta; el servidor solo guarda texto en el cuaderno si se ha dicho que sí.
 import { apiFetch } from '../chat/session';
 import { diag } from '../diag';
 
-const ID_KEY = 'ente-cuaderno-id';
-const PERMISO_KEY = 'ente-cuaderno';
+const post = (url: string, body: object) =>
+  apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-function lee(k: string) {
+/** Antes de haber cuentas, la elección y un código al azar vivían en el móvil. */
+function deAntes(): { permiso: boolean; movil: string } | null {
   try {
-    return localStorage.getItem(k);
+    const p = localStorage.getItem('ente-cuaderno');
+    const movil = localStorage.getItem('ente-cuaderno-id') ?? '';
+    return p && /^[a-f0-9]{32}$/.test(movil) ? { permiso: p === 'si', movil } : null;
   } catch {
     return null;
   }
 }
-function escribe(k: string, v: string) {
+function olvidaLoDeAntes() {
   try {
-    localStorage.setItem(k, v);
+    localStorage.removeItem('ente-cuaderno');
+    localStorage.removeItem('ente-cuaderno-id');
   } catch {
-    /* sin almacenamiento: se volverá a preguntar */
+    /* sin almacenamiento */
   }
 }
-const post = (url: string, body: object) =>
-  apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 export class Cuaderno {
-  private id: string;
-  private eleccion: boolean | null;
-
-  constructor() {
-    const v = lee(PERMISO_KEY);
-    this.eleccion = v === 'si' ? true : v === 'no' ? false : null;
-    const id = lee(ID_KEY);
-    this.id = id && /^[a-f0-9]{32}$/.test(id) ? id : [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    escribe(ID_KEY, this.id);
-  }
+  private eleccion: boolean | null = null;
 
   get preguntado() {
     return this.eleccion !== null;
@@ -42,32 +35,31 @@ export class Cuaderno {
     return this.eleccion === true;
   }
 
-  /** Cambia la elección. false si el servidor no se ha enterado (entonces no cambia nada). */
-  async elige(permiso: boolean) {
-    const antes = this.eleccion;
-    this.eleccion = permiso;
-    if (!(await this.sincroniza())) {
-      this.eleccion = antes;
-      return false;
-    }
-    escribe(PERMISO_KEY, permiso ? 'si' : 'no');
-    return true;
+  /** Al entrar: lo que eligió esta persona. Lo guardado con el código de este móvil pasa a su cuenta. */
+  async carga(eleccion?: boolean) {
+    this.eleccion = eleccion ?? null;
+    const antes = deAntes();
+    if (antes && (await this.manda(eleccion ?? antes.permiso, antes.movil))) olvidaLoDeAntes();
   }
 
-  /** El servidor lo olvida al reiniciarse: se le repite al entrar. */
-  async sincroniza() {
-    if (this.eleccion === null) return true;
+  /** Cambia la elección. false si el servidor no se ha enterado (entonces no cambia nada). */
+  elige(permiso: boolean) {
+    return this.manda(permiso);
+  }
+  private async manda(permiso: boolean, movil?: string) {
     try {
-      return (await post('/api/cuaderno', { id: this.id, permiso: this.eleccion })).ok;
+      if (!(await post('/api/cuaderno', { permiso, movil })).ok) return false;
+      this.eleccion = permiso;
+      return true;
     } catch {
       return false;
     }
   }
 
-  /** Borra del servidor todo lo guardado de este móvil. Devuelve si se ha podido. */
+  /** Borra del servidor todo lo apuntado de esta persona. Devuelve si se ha podido. */
   async borra() {
     try {
-      return (await post('/api/cuaderno/borrar', { id: this.id })).ok;
+      return (await post('/api/cuaderno/borrar', {})).ok;
     } catch {
       return false;
     }

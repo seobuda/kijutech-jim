@@ -5,25 +5,14 @@ import crypto from 'node:crypto';
 import selfsigned from 'selfsigned';
 // @ts-expect-error sin tipos: la misma librería que usa web-push para cifrar
 import ece from 'http_ece';
-import { TEST_PIN, TEST_PORT } from '../playwright.config';
-import { watchErrors, SHOTS } from './helpers';
+import { TEST_PORT } from '../playwright.config';
+import { BASE, entraEnte, persona, watchErrors, SHOTS } from './helpers';
 import { startShop, precios, SHOP } from './tienda';
 
-const BASE = `http://localhost:${TEST_PORT}`;
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-async function loginEnte(page: Page, path = '/') {
-  await page.goto(path);
-  await page.locator('#pin-input').fill(TEST_PIN);
-  await page.locator('#pin-btn').click();
-  await expect(page.locator('#pin-screen')).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.__ente?.authenticated)).toBe(true);
-}
+const loginEnte = entraEnte;
 
-async function apiLogin() {
-  const r = await fetch(`${BASE}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: TEST_PIN }) });
-  return (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).join('; ');
-}
 const post = (cookie: string, path: string, body: unknown) =>
   fetch(`${BASE}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify(body) });
 
@@ -66,13 +55,13 @@ test.describe('Hito 16: recordatorios y avisos con la app cerrada', () => {
     const shop = await startShop();
     const push = await fakePushService(3197);
     try {
-      const cookie = await apiLogin();
+      const cookie = (await persona()).cookie;
       const deviceId = crypto.randomUUID();
       // la clave pública VAPID existe y la suscripción a una dirección local de verdad se rechaza
       expect(((await (await fetch(`${BASE}/api/avisos/clave`, { headers: { cookie } })).json()) as { publicKey: string }).publicKey).toMatch(/^[A-Za-z0-9_-]{80,}$/);
       expect((await post(cookie, '/api/avisos/suscribir', { deviceId, subscription: { endpoint: 'https://10.0.0.1/push', keys: { p256dh: 'x', auth: 'y' } } })).status).toBe(400);
       expect((await post(cookie, '/api/avisos/suscribir', { deviceId, subscription: push.subscription() })).status).toBe(200);
-      // sin PIN, nada
+      // sin entrar, nada
       expect((await fetch(`${BASE}/api/avisos/sincronizar`, { method: 'POST' })).status).toBe(401);
 
       // un recordatorio que ya toca y uno de mañana; un precio vigilado
@@ -173,7 +162,7 @@ test.describe('Hito 16: recordatorios y avisos con la app cerrada', () => {
     await loginEnte(page);
     const deviceId = await page.evaluate(() => localStorage.getItem('ente-dispositivo')!.replace(/"/g, ''));
     // como si el servidor hubiera avisado con la app cerrada
-    const cookie = await apiLogin();
+    const cookie = (await page.context().cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
     await post(cookie, '/api/avisos/sincronizar', { deviceId, recordatorios: [{ id: 'rec-cerrada', texto: 'Sacar la ropa de la lavadora', at: Date.now() - 5000 }] });
     await post(cookie, '/api/avisos/_tick', { deviceId });
     await page.reload();

@@ -33,13 +33,12 @@ export type ChatEvent =
 export async function* streamChat(
   mensaje: string,
   signal?: AbortSignal,
-  cuerpo?: string,
   extra: { imagen?: string; contexto?: string; mudo?: boolean } = {},
 ): AsyncGenerator<ChatEvent> {
   const res = await apiFetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(cuerpo ? { mensaje, cuerpo, ...extra } : { mensaje }),
+    body: JSON.stringify({ mensaje, ...extra }),
     signal,
   });
   if (!res.ok || !res.body) {

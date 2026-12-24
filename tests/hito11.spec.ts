@@ -1,16 +1,9 @@
 import { test, expect, chromium, type Page } from '@playwright/test';
-import { TEST_PIN } from '../playwright.config';
-import { abreBandeja, watchErrors, SHOTS } from './helpers';
+import { abreBandeja, entraEnte, watchErrors, SHOTS } from './helpers';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-async function loginEnte(page: Page, path = '/debug') {
-  await page.goto(path);
-  await page.locator('#pin-input').fill(TEST_PIN);
-  await page.locator('#pin-btn').click();
-  await expect(page.locator('#pin-screen')).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.__ente?.authenticated)).toBe(true);
-}
+const loginEnte = (page: Page, path = '/debug') => entraEnte(page, path);
 
 test.describe('Hito 11: más vida en el ente', () => {
   test('asiente mientras le hablas y al terminar', async ({ page }) => {

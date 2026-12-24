@@ -7,7 +7,7 @@
 //   3. respuestas quien ha recibido mensajes contesta y, si hace falta, corrige su resultado
 //
 // Un ayudante que falla se queda como fallido: nunca se rellena su parte.
-import { ToolInputError } from './tools.js';
+import { ToolInputError } from './tool-error.js';
 import { overBudget, recordClaude, recordFeature } from './usage.js';
 
 export const MAX_AYUDANTES = 4;
@@ -73,11 +73,11 @@ const RESPUESTA = (nombres) => ({
 const conTiempo = (signal, ms) => AbortSignal.any([signal, AbortSignal.timeout(ms)]);
 
 /**
- * @param ctx { client, model, buscar: () => herramientas de búsqueda, send, signal, session }
+ * @param ctx { client, model, buscar: () => herramientas de búsqueda, send, signal, persona }
  */
 export async function desplegar(input, ctx) {
   const { objetivo, lista } = validarAyudantes(input);
-  if (ctx.session && overBudget(ctx.session)) throw new ToolInputError('Hoy ya no queda presupuesto para sacar ayudantes: resuélvelo tú');
+  if (ctx.persona && overBudget(ctx.persona)) throw new ToolInputError('Hoy ya no queda presupuesto para sacar ayudantes: resuélvelo tú');
   const { send, signal } = ctx;
   const evento = (fase, datos) => send({ type: 'corro', fase, ...datos });
   const compas = (a) => lista.filter((b) => b !== a);
@@ -90,7 +90,7 @@ export async function desplegar(input, ctx) {
     );
     if (alBloque) stream.on('contentBlock', alBloque);
     const m = await stream.finalMessage();
-    if (ctx.session) recordClaude(ctx.session, m.usage);
+    if (ctx.persona) recordClaude(ctx.persona, m.usage);
     if (m.stop_reason === 'refusal') throw new Error('no puede ayudar con eso');
     if (m.stop_reason === 'schema_enforcement_failed') throw new Error('respuesta no válida');
     return m;

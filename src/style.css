@@ -36,8 +36,6 @@ html, body {
   touch-action: none;
 }
 
-#stage svg { width: 100%; height: 100%; display: block; }
-
 #bottom {
   padding: 8px 16px calc(12px + env(safe-area-inset-bottom));
   display: flex;
@@ -90,17 +88,17 @@ html, body {
 }
 #pin-form h1 { margin: 0; font-size: 26px; }
 #pin-form p { margin: 0; }
-#pin-input {
-  font-size: 28px;
-  letter-spacing: 0.4em;
-  text-align: center;
-  padding: 12px;
+#pin-form input {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 17px; /* menos de 16 haría zoom en iOS */
+  padding: 13px 14px;
   border: 2px solid #cfdbe8;
   border-radius: 14px;
   outline: none;
 }
-#pin-input:focus { border-color: var(--accent); }
-#pin-input[hidden] { display: none; }
+#pin-form [hidden] { display: none; }
 #pin-btn {
   font-size: 20px;
   font-weight: 700;
@@ -113,54 +111,6 @@ html, body {
 #pin-btn:active { background: var(--accent-dark); }
 #pin-btn:disabled { opacity: 0.6; }
 #pin-error { color: var(--error); min-height: 1.2em; font-weight: 600; }
-
-/* --- Panel de pruebas (/debug) --- */
-#debug {
-  background: var(--panel);
-  border-radius: 14px;
-  padding: 6px;
-  font-size: 13px;
-}
-#debug-toggle {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  font-weight: 700;
-  font-size: 14px;
-  padding: 4px;
-  color: var(--ink);
-}
-#debug-body {
-  max-height: 30vh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-#debug-body[hidden] { display: none; }
-#debug fieldset {
-  border: 1px solid #cfdbe8;
-  border-radius: 10px;
-  margin: 0;
-  padding: 4px 6px 6px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-#debug legend { font-weight: 700; padding: 0 4px; }
-#debug fieldset button,
-#debug select,
-#debug input {
-  font-size: 13px;
-  padding: 5px 9px;
-  border-radius: 8px;
-  border: 1px solid #b9c8d8;
-  background: #fff;
-  color: var(--ink);
-}
-#debug fieldset button:active { background: #dff4f1; }
-#debug input[type='number'] { width: 56px; }
-#debug input[type='text'] { flex: 1; min-width: 120px; }
 
 /* --- Controles de conversación --- */
 #controles {

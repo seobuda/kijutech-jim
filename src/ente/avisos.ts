@@ -1,11 +1,12 @@
 // Recordatorios y avisos con la app cerrada (Web Push).
-// - Los recordatorios viven en el móvil (localStorage) y suenan con un temporizador si la app está abierta.
+// - Los recordatorios van con la cuenta y suenan con un temporizador si la app está abierta.
 // - Si el usuario activa los avisos, el móvil se suscribe a Web Push y le pasa sus listas al servidor,
 //   que avisa con una notificación aunque la app esté cerrada.
 // - Cada aviso lleva un id: venga por el temporizador, por el service worker o como "pendiente" al
 //   abrir la app, solo se cuenta una vez.
 import { apiFetch } from '../chat/session';
 import type { PriceWatch, Vigilado } from './becario';
+import { guarda, lee } from './cosas';
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -41,7 +42,6 @@ export interface Recordatorio {
   hecho?: boolean;
 }
 
-const REM_KEY = 'ente-recordatorios';
 const FIRED_KEY = 'ente-avisados';
 
 const hhmm = (at: number) => new Date(at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -55,9 +55,9 @@ function whenText(at: number) {
 }
 
 export class Avisos {
-  list: Recordatorio[] = load<Recordatorio[]>(REM_KEY, []).filter((r) => r && r.id && Number.isFinite(r.at));
+  list: Recordatorio[] = [];
   /** ids de avisos ya contados (para no repetirlos) */
-  private fired = new Set(load<string[]>(FIRED_KEY, []));
+  private fired = new Set<string>();
   pushActive = false;
   stats = { disparados: 0, sincronizados: 0, pendientes: 0, mensajesSW: 0 };
   /** el aviso automático para Claude */
@@ -75,6 +75,18 @@ export class Avisos {
   }
 
   // --- recordatorios ---
+  carga() {
+    this.timers.forEach((t) => window.clearTimeout(t));
+    this.timers.clear();
+    this.fired = new Set(load<string[]>(FIRED_KEY, []));
+    this.list = (lee<Recordatorio[]>('recordatorios') ?? []).filter((r) => r && r.id && Number.isFinite(r.at));
+  }
+  /** Han cambiado desde otro aparato: se vuelven a programar. */
+  recarga() {
+    this.carga();
+    for (const r of this.pending()) this.arm(r);
+    this.scheduleSync();
+  }
   add(texto: string, cuando: string, minutos = 0) {
     // "AAAA-MM-DDTHH:MM" sin zona = hora local del móvil; o "dentro de N minutos" desde ahora
     const at = minutos > 0 ? Date.now() + minutos * 60_000 : new Date(cuando).getTime();
@@ -145,7 +157,7 @@ export class Avisos {
   private persist() {
     // se quedan los hechos de las últimas 24 h (por si el servidor aún no se ha enterado)
     this.list = this.list.filter((r) => !r.hecho || Date.now() - r.at < 86_400_000);
-    save(REM_KEY, this.list);
+    guarda('recordatorios', this.list);
     this.scheduleSync();
   }
 
@@ -219,6 +231,12 @@ export class Avisos {
       console.warn('No se pudieron activar los avisos', err);
       return 'error';
     }
+  }
+
+  /** Al salir de la cuenta: a este móvil ya no le llega nada suyo. */
+  async olvidaMovil() {
+    window.clearTimeout(this.syncTimer);
+    await apiFetch('/api/avisos/olvidar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId: deviceId() }) }).catch(() => undefined);
   }
 
   async disablePush() {

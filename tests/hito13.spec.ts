@@ -1,35 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { TEST_PIN } from '../playwright.config';
-import { abreBandeja, watchErrors, SHOTS } from './helpers';
+import { TEST_PORT } from '../playwright.config';
+import { bdVacia } from '../scripts/bd.mjs';
+import { abreBandeja, CLAVE, dueno, entraEnte, persona, servidor, watchErrors, SHOTS } from './helpers';
 import { recordClaude, recordTts, overBudget, allowRate, sessionUsage, globalUsage, recordFeature, LIMITS, _resetUsage } from '../server/usage.js';
 import { trimHistory, withInterruption } from '../server/chat.js';
 import { sessions, sweepSessions } from '../server/auth.js';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-async function loginEnte(page: Page, path = '/') {
-  await page.goto(path);
-  await page.locator('#pin-input').fill(TEST_PIN);
-  await page.locator('#pin-btn').click();
-  await expect(page.locator('#pin-screen')).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.__ente?.authenticated)).toBe(true);
-}
-
-/** Un servidor aparte (otro puerto, otro PIN, otros límites) para probar bloqueos sin afectar al resto. */
-async function startServer(port: number, env: Record<string, string>): Promise<ChildProcess> {
-  const p = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(port), DATABASE_URL: '', ...env }, stdio: 'ignore' });
-  for (let i = 0; i < 100; i++) {
-    try {
-      if ((await fetch(`http://localhost:${port}/api/health`)).ok) return p;
-    } catch {
-      /* aún no */
-    }
-    await new Promise((r) => setTimeout(r, 150));
-  }
-  p.kill();
-  throw new Error('no arrancó');
-}
+const loginEnte = entraEnte;
 
 test.describe('Hito 13: producto', () => {
   test('uso: coste estimado, presupuesto diario, ritmo y métricas sin contenido', () => {
@@ -87,7 +66,7 @@ test.describe('Hito 13: producto', () => {
     expect(trimHistory(msgs.slice(0, 2))[1]).toBe(heavy);
 
     // sesiones caducadas fuera
-    sessions.set('vieja', { id: 'vieja', created: Date.now() - 8 * 86_400_000, data: {} });
+    sessions.set('vieja', { id: 'vieja', created: Date.now() - 31 * 86_400_000, data: {} });
     sessions.set('nueva', { id: 'nueva', created: Date.now(), data: {} });
     sweepSessions();
     expect(sessions.has('vieja')).toBe(false);
@@ -106,8 +85,8 @@ test.describe('Hito 13: producto', () => {
     expect(hd['permissions-policy']).toContain('camera=(self)');
     expect(hd['x-content-type-options']).toBe('nosniff');
     expect(hd['cache-control']).toBe('no-cache');
-    // un cuerpo enorme sin PIN se rechaza antes de leerlo entero
-    const big = await request.post('/api/login', { data: { pin: 'x'.repeat(40_000) } });
+    // un cuerpo enorme sin haber entrado se rechaza antes de leerlo entero
+    const big = await request.post('/api/login', { data: { usuario: 'x'.repeat(40_000) } });
     expect(big.status()).toBe(413);
     // el panel del dueño no existe sin su token
     expect((await request.get('/api/admin/uso')).status()).toBe(404);
@@ -115,7 +94,7 @@ test.describe('Hito 13: producto', () => {
     const priv = await request.get('/privacidad');
     expect(priv.ok()).toBe(true);
     const txt = await priv.text();
-    expect(txt).toContain('Solo guardamos tus conversaciones si nos dices que sí');
+    expect(txt).toContain('Cada cuenta es un mundo aparte');
     expect(txt).toContain('024');
     // PWA
     const man = await (await request.get('/ente.webmanifest')).json();
@@ -131,35 +110,36 @@ test.describe('Hito 13: producto', () => {
     expect((await request.get(asset)).headers()['cache-control']).toContain('immutable');
   });
 
-  test('PIN: X-Forwarded-For no salta el bloqueo; límite por minuto; admin con token', async () => {
-    const port = 3197;
-    const srv = await startServer(port, { APP_PIN: '7777', RATE_CHAT_MIN: '2', ADMIN_TOKEN: 'token-de-prueba-123' });
+  test('claves: X-Forwarded-For no salta el bloqueo; límite por minuto; admin con token', async () => {
+    const bd = await bdVacia(`ente_prueba_${TEST_PORT}_b`);
+    const uno = await servidor(TEST_PORT + 700, bd, { ADMIN_TOKEN: 'token-de-prueba-123' });
     try {
-      const base = `http://localhost:${port}`;
+      const { base } = uno;
+      await dueno(base);
       // como llega por el túnel: la IP que inventa el cliente va delante y Cloudflare añade la real al final
-      const tryPin = (pin: string, fake: string, real = '203.0.113.5') =>
-        fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `${fake}, ${real}` }, body: JSON.stringify({ pin }) });
+      const prueba = (clave: string, fake: string, real = '203.0.113.5', usuario = 'nadie') =>
+        fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `${fake}, ${real}` }, body: JSON.stringify({ usuario, clave }) });
       const codes: number[] = [];
-      for (let i = 0; i < 7; i++) codes.push((await tryPin('0000', `10.0.0.${i}`)).status);
+      for (let i = 0; i < 7; i++) codes.push((await prueba('00000000', `10.0.0.${i}`)).status);
       expect(codes.slice(0, 5)).toEqual([401, 401, 401, 401, 401]);
       expect(codes[5]).toBe(429); // cambiar la IP inventada no sirve
+      // (con el intento de entrar antes de que hubiera cuentas, van 6)
       // ataque repartido entre muchas IP reales: a los 30 fallos en 10 min se cierra para todos
-      for (let i = 0; i < 25; i++) expect((await tryPin('0000', 'x', `198.51.100.${i}`)).status).toBe(401);
-      expect((await tryPin('7777', 'x', '192.0.2.1')).status).toBe(429);
+      for (let i = 0; i < 24; i++) expect((await prueba('00000000', 'x', `198.51.100.${i}`, `nadie${i}`)).status).toBe(401);
+      expect((await prueba(CLAVE, 'x', '192.0.2.1', 'jefa')).status).toBe(429);
       // admin: con el token correcto da el resumen (sin contenido)
       const adm = await fetch(`${base}/api/admin/uso`, { headers: { 'x-admin-token': 'token-de-prueba-123' } });
       expect(adm.status).toBe(200);
       expect(await adm.json()).toHaveProperty('limiteDiario');
       expect((await fetch(`${base}/api/admin/uso`, { headers: { 'x-admin-token': 'otro-token-xxxxxx' } })).status).toBe(404);
     } finally {
-      srv.kill();
+      uno.parar();
     }
     // otro servidor (sin bloqueo previo) para el ritmo
-    const srv2 = await startServer(port, { APP_PIN: '7777', RATE_CHAT_MIN: '2' });
+    const dos = await servidor(TEST_PORT + 701, bd, { RATE_CHAT_MIN: '2' });
     try {
-      const base = `http://localhost:${port}`;
-      const login = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: '7777' }) });
-      const cookie = login.headers.get('set-cookie')!.split(';')[0];
+      const { base } = dos;
+      const { cookie } = await persona('Ana', base);
       const chat = () => fetch(`${base}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ mensaje: '' }) });
       expect((await chat()).status).toBe(400); // mensaje vacío: no llega a Claude
       expect((await chat()).status).toBe(400);
@@ -172,7 +152,7 @@ test.describe('Hito 13: producto', () => {
       await fetch(`${base}/api/logout`, { method: 'POST', headers: { cookie } });
       expect((await fetch(`${base}/api/uso`, { headers: { cookie } })).status).toBe(401);
     } finally {
-      srv2.kill();
+      dos.parar();
     }
   });
 
@@ -205,7 +185,7 @@ test.describe('Hito 13: producto', () => {
     await loginEnte(page);
     await abreBandeja(page);
     await page.locator('#ajustes').click();
-    const sheet = page.locator('.ente-ajustes');
+    const sheet = page.getByRole('dialog', { name: 'Ajustes' });
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('.uso')).toContainText('% ·');
     await page.waitForTimeout(400); // fin de la animación de entrada
@@ -228,7 +208,7 @@ test.describe('Hito 13: producto', () => {
     await expect(sheet).toBeHidden();
     expect(await ente(page, (e) => [e.panel.kind, e.timer.running])).toEqual(['', false]);
     await expect(page.locator('#subtitulo')).toContainText('olvidado');
-    // salir: vuelve a pedir el PIN
+    // salir: vuelve a pedir la clave
     await abreBandeja(page);
     await page.locator('#ajustes').click();
     await sheet.locator('button', { hasText: 'Cerrar sesión' }).click();
@@ -275,15 +255,17 @@ test.describe('Hito 13: producto', () => {
     expect(errors).toEqual([]);
   });
 
-  test('sesión caducada: vuelve a pedir el PIN y repite la petición; sin conexión, aviso', async ({ page, context }) => {
+  test('sesión caducada: vuelve a pedir la clave y repite la petición; sin conexión, aviso', async ({ page, context }) => {
     const errors = watchErrors(page);
     await loginEnte(page);
-    // el servidor olvida la sesión (como tras un reinicio)
+    const cuenta = await ente(page, (e) => e.cuenta);
+    // el servidor olvida la sesión
     await page.evaluate(() => fetch('/api/logout', { method: 'POST' }));
     await abreBandeja(page);
     await page.locator('#ajustes').click();
     await expect(page.locator('#pin-input')).toBeVisible();
-    await page.locator('#pin-input').fill(TEST_PIN);
+    await page.locator('#usuario').fill(cuenta!.usuario);
+    await page.locator('#pin-input').fill(CLAVE);
     await page.locator('#pin-btn').click();
     await expect(page.locator('#pin-screen')).toBeHidden();
     // la petición pendiente (el uso de hoy) se ha repetido y ha llegado

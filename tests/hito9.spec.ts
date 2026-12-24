@@ -1,16 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TEST_PIN } from '../playwright.config';
-import { abreBandeja, watchErrors, SHOTS } from './helpers';
+import { abreBandeja, entraEnte, watchErrors, SHOTS } from './helpers';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-async function loginEnte(page: Page, path = '/') {
-  await page.goto(path);
-  await page.locator('#pin-input').fill(TEST_PIN);
-  await page.locator('#pin-btn').click();
-  await expect(page.locator('#pin-screen')).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.__ente?.authenticated)).toBe(true);
-}
+const loginEnte = entraEnte;
 
 /** Cuántos píxeles encendidos hay en pantalla (el ente se ve), sea en 3D o en el 2D de respaldo */
 const litPixels = async (page: Page) => {

@@ -5,13 +5,14 @@ const dias = Number(process.argv[2]) || 7;
 if (process.env.DATABASE_URL === undefined) process.env.DATABASE_URL = (await import('./bd.mjs')).urlBD(); // la de este PC
 const { abreBD, cierraBD, consulta } = await import('../server/db.js');
 const { ENTE_TOOL_NAMES } = await import('../server/ente.js');
+const { MEMORIA_NAMES } = await import('../server/memoria.js');
 try {
   if (!(await abreBD({ esperaMs: 3000 }))) throw new Error('falta DATABASE_URL');
 } catch (err) {
   console.error(`${err.message}. En este PC se arranca con: npm run bd`);
   process.exit(1);
 }
-const sucesos = (await consulta('select t, tipo, persona, datos from sucesos where t >= $1 order by id', [new Date(Date.now() - dias * 86_400_000)])).map(({ datos, ...s }) => ({ ...datos, ...s }));
+const sucesos = (await consulta('select t, tipo, coalesce(persona_id::text, persona) as persona, datos from sucesos where t >= $1 order by id', [new Date(Date.now() - dias * 86_400_000)])).map(({ datos, ...s }) => ({ ...datos, ...s }));
 await cierraBD();
 if (!sucesos.length) {
   console.log(`Todavía no hay nada apuntado en los últimos ${dias} días.`);
@@ -33,7 +34,7 @@ const fluidez = movil.filter((m) => m.suceso === 'fluidez' && m.datos);
 
 console.log(`# Uso del ente, últimos ${dias} días
 
-${turnos.length} mensajes en total: ${turnos.filter((t) => t.persona).length} con permiso (móviles distintos: ${new Set(turnos.map((t) => t.persona).filter(Boolean)).size}) y ${turnos.filter((t) => !t.persona).length} sin permiso (sin texto).
+${turnos.length} mensajes en total: ${turnos.filter((t) => t.persona).length} con permiso (personas distintas: ${new Set(turnos.map((t) => t.persona).filter(Boolean)).size}) y ${turnos.filter((t) => !t.persona).length} sin permiso (sin texto).
 Primera palabra: ${seg(mediana(turnos.map((t) => t.msPrimera).filter(Boolean)))} de mediana. Respuesta entera: ${seg(mediana(turnos.map((t) => t.ms)))}.
 
 ## Cómo acaban
@@ -43,7 +44,7 @@ ${lista(cuenta(turnos.map((t) => t.fin)))}
 ${lista(cuenta(usadas))}
 
 ## Funciones que nadie ha usado
-${[...ENTE_TOOL_NAMES].filter((n) => !usadas.includes(n)).join(', ') || '(ninguna)'}
+${[...ENTE_TOOL_NAMES, ...MEMORIA_NAMES].filter((n) => !usadas.includes(n)).join(', ') || '(ninguna)'}
 
 ## Funciones que han fallado
 ${lista(cuenta(fallidas))}

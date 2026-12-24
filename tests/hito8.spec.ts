@@ -2,10 +2,9 @@ import { test, expect, chromium, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { login, watchErrors, SHOTS } from './helpers';
+import { abreBandeja, entraEnte, watchErrors, SHOTS } from './helpers';
 
-const mark = <T>(page: Page, fn: (m: Window['__mark']) => T) =>
-  page.evaluate(`(${fn.toString()})(window.__mark)`) as Promise<T>;
+const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -37,100 +36,63 @@ async function phraseWav(page: Page, texto: string, silenceAfter: number): Promi
   return Buffer.from(b64, 'base64');
 }
 
-test.describe('Hito 8: naturalidad, estudio de investigación y conversación fluida', () => {
-  test('lenguaje corporal: piensa mientras espera y gesticula al hablar', async ({ page }) => {
-    test.setTimeout(120_000);
-    const errors = watchErrors(page);
-    await login(page);
-    await page.locator('#texto').fill('Cuéntame en tres o cuatro frases por qué el cielo es azul.');
-    await page.locator('#enviar').click();
-    await expect.poll(() => mark(page, (m) => m.behavior.mode)).toBe('pensando');
-
-    // mientras habla: muestrear brazos, cabeza y cejas
-    const arms: number[] = [];
-    const heads: number[] = [];
-    let shots = 0;
-    const t0 = Date.now();
-    while (Date.now() - t0 < 80_000) {
-      const s = await mark(page, (m) => ({ mode: m.behavior.mode, busy: m.busy, p: m.pose }));
-      if (s.mode === 'pensando' && shots === 0) {
-        await page.waitForTimeout(1500);
-        await page.locator('#stage').screenshot({ path: `${SHOTS}/h8-pensando.png` });
-        shots++;
-      }
-      if (s.mode === 'hablando') {
-        arms.push(s.p.armR_sh + s.p.armL_sh + s.p.armR_el + s.p.armL_el);
-        heads.push(s.p.headY);
-        if (shots < 4 && arms.length % 25 === 5) {
-          await page.locator('#stage').screenshot({ path: `${SHOTS}/h8-hablando-${shots}.png` });
-          shots++;
-        }
-      }
-      if (!s.busy && arms.length) break;
-      await page.waitForTimeout(60);
-    }
-    const stats = await mark(page, (m) => m.behavior.stats);
-    console.log('Comportamiento:', stats, 'muestras:', arms.length);
-    expect(stats.gestures).toBeGreaterThanOrEqual(3);
-    expect(stats.nods).toBeGreaterThanOrEqual(2);
-    expect(Math.max(...arms) - Math.min(...arms)).toBeGreaterThan(40); // las manos se mueven
-    expect(Math.max(...heads) - Math.min(...heads)).toBeGreaterThan(2); // cabecea
-    expect(errors).toEqual([]);
-  });
-
+test.describe('Hito 8: conversación fluida', () => {
   test('audio bloqueado (como en iOS): no se cuelga, avisa y un toque lo recupera', async ({ page }) => {
     test.setTimeout(120_000);
-    await login(page);
+    await entraEnte(page);
     // simula el estado "interrupted" de iOS: el contexto se suspende y resume() no hace nada
     await page.evaluate(async () => {
-      const ctx = window.__mark.audio();
+      const ctx = window.__ente.audio();
       await ctx.suspend();
       const real = ctx.resume.bind(ctx);
       (window as unknown as { __realResume: () => Promise<void> }).__realResume = real;
       ctx.resume = () => Promise.resolve();
     });
+    await abreBandeja(page);
     await page.locator('#texto').fill('Dime hola en una frase corta.');
     await page.locator('#enviar').click();
     await expect(page.locator('#audio-aviso')).toBeVisible({ timeout: 60_000 });
     await page.screenshot({ path: `${SHOTS}/h8-audio-bloqueado.png` });
     // no se queda colgado: termina la respuesta con subtítulos
-    await expect.poll(() => mark(page, (m) => m.replies.length), { timeout: 60_000 }).toBe(1);
-    expect(await mark(page, (m) => m.speaker.stats.blocked)).toBeGreaterThan(0);
-    // el toque en el aviso reactiva el audio y Mark vuelve a sonar
+    await expect.poll(() => ente(page, (m) => m.replies.length), { timeout: 60_000 }).toBe(1);
+    expect(await ente(page, (m) => m.speaker.stats.blocked)).toBeGreaterThan(0);
+    // el toque en el aviso reactiva el audio y el ente vuelve a sonar
     await page.evaluate(() => {
-      const ctx = window.__mark.audio();
+      const ctx = window.__ente.audio();
       ctx.resume = (window as unknown as { __realResume: () => Promise<void> }).__realResume;
     });
     await page.locator('#audio-aviso').click();
     await expect(page.locator('#audio-aviso')).toBeHidden();
-    await expect.poll(() => page.evaluate(() => window.__mark.audio().state)).toBe('running');
-    const played = await mark(page, (m) => m.speaker.stats.played);
+    await expect.poll(() => page.evaluate(() => window.__ente.audio().state)).toBe('running');
+    const played = await ente(page, (m) => m.speaker.stats.played);
+    await abreBandeja(page);
     await page.locator('#texto').fill('Dime adiós en una frase corta.');
     await page.locator('#enviar').click();
-    await expect.poll(() => mark(page, (m) => m.replies.length), { timeout: 60_000 }).toBe(2);
-    expect(await mark(page, (m) => m.speaker.stats.played)).toBeGreaterThan(played);
+    await expect.poll(() => ente(page, (m) => m.replies.length), { timeout: 60_000 }).toBe(2);
+    expect(await ente(page, (m) => m.speaker.stats.played)).toBeGreaterThan(played);
   });
 
-  test('interrumpir a Mark pulsando el micrófono mientras habla', async ({ page }) => {
+  test('interrumpir a el ente pulsando el micrófono mientras habla', async ({ page }) => {
     test.setTimeout(120_000);
-    await login(page);
+    await entraEnte(page);
+    await abreBandeja(page);
     await page.locator('#texto').fill('Cuéntame un cuento de unas seis frases sobre un dragón.');
     await page.locator('#enviar').click();
-    await expect.poll(() => mark(page, (m) => m.state), { timeout: 60_000 }).toBe('hablando');
+    await expect.poll(() => ente(page, (m) => m.mode), { timeout: 60_000 }).toBe('hablando');
     await page.waitForTimeout(800);
     const box = (await page.locator('#microfono').boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await expect.poll(() => mark(page, (m) => m.replies.length), { timeout: 10_000 }).toBe(1);
-    expect(await mark(page, (m) => m.replies[0].interrupted)).toBe(true);
-    expect(await mark(page, (m) => m.state)).not.toBe('hablando');
+    await expect.poll(() => ente(page, (m) => m.replies.length), { timeout: 10_000 }).toBe(1);
+    expect(await ente(page, (m) => m.replies[0].interrupted)).toBe(true);
+    expect(await ente(page, (m) => m.mode)).not.toBe('hablando');
     await page.mouse.up();
   });
 
   test('modo conversación: escucha sin pulsar, responde y vuelve a escuchar', async ({ page }) => {
     test.setTimeout(180_000);
-    await login(page);
-    const wav = await phraseWav(page, 'Hola Mark, enséñame tres estrellas.', 40);
+    await entraEnte(page);
+    const wav = await phraseWav(page, 'Hola, conviértete en una estrella.', 40);
     const wavPath = path.join(os.tmpdir(), `mark-hf-${Date.now()}.wav`);
     fs.writeFileSync(wavPath, wav);
     const browser = await chromium.launch({
@@ -147,37 +109,39 @@ test.describe('Hito 8: naturalidad, estudio de investigación y conversación fl
       });
       const p = await ctx.newPage();
       const errors = watchErrors(p);
-      await login(p);
+      await entraEnte(p);
       await p.evaluate(() => {
         const w = window as unknown as { __hf: string[] };
         w.__hf = [];
         let last = '';
         setInterval(() => {
-          const s = window.__mark.handsFree.state;
+          const s = window.__ente.handsFree.state;
           if (s !== last) w.__hf.push((last = s));
         }, 30);
       });
+      await abreBandeja(p);
       await p.locator('#conversar').click();
       await expect(p.locator('#conversar')).toHaveClass(/activo/);
       await p.screenshot({ path: `${SHOTS}/h8-conversacion-escuchando.png` });
 
-      // sin tocar nada: detecta la frase, la envía y Mark responde
-      await expect.poll(() => mark(p, (m) => m.replies.length), { timeout: 90_000 }).toBeGreaterThanOrEqual(1);
-      const reply = await mark(p, (m) => m.replies[0]);
+      // sin tocar nada: detecta la frase, la envía y el ente responde
+      await expect.poll(() => ente(p, (m) => m.replies.length), { timeout: 90_000 }).toBeGreaterThanOrEqual(1);
+      const reply = await ente(p, (m) => m.replies[0]);
       console.log('Manos libres:', reply.user, '→', reply.text);
-      expect(norm(reply.user)).toContain('estrellas');
-      expect((await mark(p, (m) => m.objects)).filter((o) => o === 'estrella').length).toBeGreaterThanOrEqual(3);
+      expect(norm(reply.user)).toContain('estrella');
+      expect(reply.tools.map((t) => t.name)).toContain('transformarse');
       // tras responder vuelve a escuchar solo
-      await expect.poll(() => mark(p, (m) => m.handsFree.state), { timeout: 15_000 }).toMatch(/escuchando|oyendo/);
+      await expect.poll(() => ente(p, (m) => m.handsFree.state), { timeout: 15_000 }).toMatch(/escuchando|oyendo/);
       const states = await p.evaluate(() => (window as unknown as { __hf: string[] }).__hf);
       console.log('Estados manos libres:', states.join(' → '));
-      // mientras Mark pensaba y hablaba, el micrófono estaba suelto
+      // mientras el ente pensaba y hablaba, el micrófono estaba suelto
       expect(states).toEqual(expect.arrayContaining(['escuchando', 'oyendo', 'enviando', 'en-pausa']));
       expect(states.indexOf('en-pausa', states.indexOf('enviando'))).toBeGreaterThan(states.indexOf('enviando'));
 
+      await abreBandeja(p);
       await p.locator('#conversar').click();
       await expect(p.locator('#conversar')).not.toHaveClass(/activo/);
-      expect(await mark(p, (m) => m.handsFree.state)).toBe('apagado');
+      expect(await ente(p, (m) => m.handsFree.state)).toBe('apagado');
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

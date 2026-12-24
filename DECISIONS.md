@@ -474,3 +474,24 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Tope de gasto de 5 $ al día** en el despliegue (20 $ en el PC), porque la dirección será pública.
 - **Arreglo**: un primer fotograma con hora anterior dejaba los ojos con radio negativo y rompía ese dibujo.
 - **El ente vive en la raíz** (lo pidió el usuario) y Mark en `/mark`. Los enlaces a `/ente` saltan a la raíz.
+
+## Hito 24: cuentas y memoria (diseño: `docs/investigacion/14-memoria-por-persona.md`)
+- **Mark, borrado del todo** (lo pidió el usuario). Queda en el historial de git. Lo escrito aquí sobre él es historia.
+- **Cuentas con usuario y clave, por invitación.** El PIN solo crea la primera cuenta; con ella hecha no abre nada.
+- **El aislamiento lo garantiza la base de datos**, no solo el código: seguridad por filas forzada y un rol
+  sin privilegios. Sin decir quién es, una consulta no devuelve nada.
+- **La base es obligatoria**: sin ella no hay cuentas.
+- **Memoria encendida de serie, avisada al crear la cuenta**: es para lo que sirve la cuenta. Ayudar a mejorar
+  (que alguien lea lo hablado) es otro permiso, apagado de serie.
+- **Salud, ideología y similares** no se convierten en recuerdo salvo que la persona lo pida.
+- **Tapar claves**: «la clave es la paciencia» no se tapa; una clave o PIN con números, sí. Tras «contraseña», siempre.
+- **Aprende con más esfuerzo que contesta** (`medium` frente a `low`): con `low` mezclaba temas. Tarda más, pero
+  ocurre cuando ya no se está hablando.
+- **Freno por cuenta, 5 fallos; por conexión, 15**: una oficina entera sale por la misma dirección.
+- **Todo el mundo vuelve a entrar** al actualizar: las sesiones de antes no eran de nadie.
+- **Lo que había en el móvil** (favoritos, listas) pasa a la primera cuenta que entra en él.
+- **Medición**: primera pasada, 34 de 40 aciertos, 7 invenciones y 17 respuestas con cosas de más. Segunda: 39, 1 y 0. Última: 38, 1 y 1
+  (varía algo en cada pasada).
+  Las dos cifras no se comparan limpiamente: entre medias se corrigieron fallos reales (freno, temas mezclados,
+  contestar de más), pero también se afinó al corrector (se le dieron las fechas y una definición más
+  justa de «fuera de lugar») y se cambió una frase de la prueba (lo del celíaco pasa a pedirse expresamente).

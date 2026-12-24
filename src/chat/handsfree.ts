@@ -1,7 +1,7 @@
 // Modo conversación (manos libres): el micrófono queda abierto y se detecta la voz.
 // - Mientras escucha, graba de forma continua (así no se pierde el principio de la frase).
-// - Cuando hay voz y después ~1 s de silencio, envía lo grabado a /api/stt y luego a Mark.
-// - Mientras Mark piensa y habla, suelta el micrófono: no se oye a sí mismo y en iOS el sonido
+// - Cuando hay voz y después ~1 s de silencio, envía lo grabado a /api/stt y luego al ente.
+// - Mientras el ente piensa y habla, suelta el micrófono: no se oye a sí mismo y en iOS el sonido
 //   sigue saliendo por el altavoz (con el micrófono abierto, iOS lo baja o lo manda al auricular).
 import { setAudioSession } from '../audio';
 import { diag } from '../diag';
@@ -10,7 +10,7 @@ import { pickMimeType, transcribe } from './mic';
 export type HandsFreeState = 'apagado' | 'escuchando' | 'oyendo' | 'enviando' | 'en-pausa';
 
 export interface HandsFreeOptions {
-  /** ¿Puede escuchar ahora? (false mientras Mark piensa o habla) */
+  /** ¿Puede escuchar ahora? (false mientras el ente piensa o habla) */
   canListen: () => boolean;
   onState: (s: HandsFreeState) => void;
   onLevel: (level: number) => void;
@@ -60,7 +60,7 @@ export class HandsFree {
   private onHidden = () => {
     if (document.hidden && this.enabled) this.autoOff('oculta');
   };
-  /** Contexto propio solo para medir el volumen del micrófono (separado de la voz de Mark). */
+  /** Contexto propio solo para medir el volumen del micrófono (separado de la voz del ente). */
   private micCtx: AudioContext | null = null;
 
   constructor(private o: HandsFreeOptions) {}
@@ -217,7 +217,7 @@ export class HandsFree {
     const now = performance.now();
     if (this.checkIdle(now)) return;
 
-    // Mark está pensando o hablando: micrófono suelto
+    // el ente está pensando o hablando: micrófono suelto
     if (!this.o.canListen()) {
       if (this.recorder) await this.stopRecorder(true);
       if (this.stream) this.closeMic();
@@ -308,7 +308,7 @@ export class HandsFree {
       this.finishing = false;
       this.o.onError(err instanceof Error ? err.message : 'No he podido entenderte');
     }
-    // si Mark no va a responder (texto vacío), seguimos escuchando
+    // si el ente no va a responder (texto vacío), seguimos escuchando
     if (this.enabled && this.o.canListen()) {
       this.setState('escuchando');
       this.startRecorder();

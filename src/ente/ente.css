@@ -182,8 +182,12 @@ body.ente #pin-screen { background: rgba(0, 0, 0, 0.8); }
 body.ente #pin-form { background: #0b0d0c; box-shadow: none; color: var(--ink); }
 body.ente #pin-form h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; }
 body.ente .ente-aviso { font-size: 15px; color: var(--suave); }
-body.ente #pin-input { background: var(--boton); color: var(--ink); border: 1px solid transparent; }
-body.ente #pin-input:focus { border-color: var(--ente); }
+body.ente #pin-form input { background: var(--boton); color: var(--ink); border: 1px solid transparent; }
+body.ente #pin-form input::placeholder { color: var(--suave); }
+body.ente #pin-form input:focus { border-color: var(--ente); }
+body.ente #pin-form input[readonly] { color: var(--suave); }
+body.ente #pin-nota { font-size: 15px; line-height: 1.4; color: var(--suave); }
+body.ente #pin-nota a { color: var(--ente); }
 body.ente #pin-btn { background: var(--ink); color: #000; }
 body.ente #pin-error { color: var(--coral); }
 
@@ -200,6 +204,25 @@ body.ente #pin-error { color: var(--coral); }
 #ente-camara .barra button { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--boton); color: var(--ink); font-size: 22px; }
 #ente-camara .barra .disparar { width: 76px; height: 76px; border: 5px solid #000; outline: 3px solid var(--ink); background: var(--ink); }
 #ente-camara.flash::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0.6; }
+
+/* ---------- lo que recuerda ---------- */
+.ente-recuerdos { max-height: none; top: calc(10px + env(safe-area-inset-top)); }
+.ente-recuerdos .cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ente-recuerdos .quitar { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--boton); color: var(--ink); font-size: 17px; }
+.ente-recuerdos .retrato { margin: 0; font-size: 16px; line-height: 1.45; color: var(--suave); }
+.ente-ajustes :is(input[type='search'], input[type='text'], input[type='password'], textarea) { width: 100%; box-sizing: border-box; min-height: 48px; padding: 12px 16px; border: 1px solid transparent; border-radius: 14px; background: var(--boton); color: var(--ink); font: inherit; font-size: 16px; }
+.ente-ajustes :is(input, textarea)::placeholder { color: var(--suave); }
+.ente-ajustes textarea { resize: vertical; min-height: 84px; }
+.recuerdo { padding: 14px 0 6px; border-bottom: 1px solid var(--linea); }
+.recuerdo p { margin: 0; font-size: 17px; line-height: 1.4; }
+.recuerdo .cuando { margin-top: 4px; font-size: 15px; color: var(--suave); }
+.recuerdo.viejo > p:first-child { color: var(--suave); }
+.recuerdo .botones, .persona .botones { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+:is(.recuerdo, .persona) .botones button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--ente); font: inherit; font-size: 16px; }
+:is(.recuerdo, .persona) .botones button.seguro { color: var(--coral); font-weight: 600; }
+.persona { padding: 12px 0 4px; border-bottom: 1px solid var(--linea); font-size: 17px; }
+.persona .cuando { font-size: 15px; color: var(--suave); }
+.ente-ajustes .enlace { padding: 14px 16px; border-radius: 14px; background: var(--boton); font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 
 /* ---------- bienvenida y ajustes ---------- */
 .ente-bienvenida, .ente-ajustes, .ente-permiso {

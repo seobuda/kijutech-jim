@@ -1,12 +1,12 @@
-// Uso y coste: lo que gasta cada sesión (Claude, voz) y límites para que un usuario —o un abuso—
+// Uso y coste: lo que gasta cada persona (Claude, voz) y límites para que un usuario —o un abuso—
 // no dispare la factura. Los precios son estimaciones configurables en .env.
 // Se cuenta en memoria y se guarda en la base de datos: reiniciar no pone el gasto del día a cero.
 //
-// - Ritmo: ventana deslizante de 1 minuto por sesión y tipo de petición.
-// - Presupuesto diario por sesión (en dólares estimados) y global del servidor.
+// - Ritmo: ventana deslizante de 1 minuto por persona y tipo de petición.
+// - Presupuesto diario por persona (en dólares estimados) y global del servidor.
 // - Métricas de producto sin contenido: qué herramientas y funciones se usan.
 
-import { guardaSesion } from './auth.js';
+import { guardaPersona } from './auth.js';
 import { guardaEstado, leeEstado } from './db.js';
 
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
@@ -25,14 +25,16 @@ export const PRICES = {
   sttPerMin: num(process.env.PRICE_STT_MIN, 0.006),
   // búsqueda web: dólares por búsqueda
   search: num(process.env.PRICE_SEARCH, 0.01),
+  // text-embedding-3-small
+  vector: num(process.env.PRICE_VECTOR, 0.02),
 };
 
 export const LIMITS = {
-  // presupuesto por sesión y día (dólares estimados); 0 = sin límite
+  // presupuesto por persona y día (dólares estimados); 0 = sin límite
   sessionDaily: num(process.env.BUDGET_SESSION_DAILY, 1),
   // presupuesto total del servidor por día
   globalDaily: num(process.env.BUDGET_GLOBAL_DAILY, 20),
-  // peticiones por minuto y sesión
+  // peticiones por minuto y persona
   perMinute: {
     chat: num(process.env.RATE_CHAT_MIN, 20),
     tts: num(process.env.RATE_TTS_MIN, 90),
@@ -43,6 +45,8 @@ export const LIMITS = {
     precios: 6,
     avisos: 30,
     cuaderno: 20,
+    memoria: 90,
+    cosas: 60,
   },
 };
 
@@ -56,8 +60,8 @@ const global = { ...emptyDay(), sessions: new Set() };
 /** Métricas de producto (sin contenido): contadores por nombre. */
 const features = new Map();
 
-function dayOf(session) {
-  const d = session.data;
+function dayOf(persona) {
+  const d = persona.data;
   if (!d.usage || d.usage.day !== today()) d.usage = emptyDay();
   return d.usage;
 }
@@ -66,16 +70,16 @@ function rollGlobal() {
   if (global.day !== today()) Object.assign(global, emptyDay(), { sessions: new Set() });
 }
 
-function add(session, fields) {
+function add(persona, fields) {
   rollGlobal();
-  const u = dayOf(session);
+  const u = dayOf(persona);
   for (const [k, v] of Object.entries(fields)) {
     u[k] = (u[k] ?? 0) + v;
     global[k] = (global[k] ?? 0) + v;
   }
-  global.sessions.add(session.id);
+  global.sessions.add(persona.id);
   guardaUso();
-  if (session.created) guardaSesion(session);
+  guardaPersona(persona);
 }
 
 const guardaUso = () => guardaEstado('uso', () => ({ ...global, sessions: [...global.sessions], funciones: [...features] }), 1000);
@@ -89,31 +93,36 @@ export async function cargaUso() {
   if (dia.day === today()) Object.assign(global, dia, { sessions: new Set(sessions) });
 }
 
-export function recordClaude(session, usage = {}) {
+export function recordClaude(persona, usage = {}) {
   const inp = usage.input_tokens ?? 0;
   const out = usage.output_tokens ?? 0;
   const cr = usage.cache_read_input_tokens ?? 0;
   const cw = usage.cache_creation_input_tokens ?? 0;
   const searches = usage.server_tool_use?.web_search_requests ?? 0;
   const usd = (inp * PRICES.claudeIn + cw * PRICES.claudeIn * 1.25 + cr * PRICES.claudeIn * 0.1 + out * PRICES.claudeOut) / 1e6 + searches * PRICES.search;
-  add(session, { claudeIn: inp, claudeOut: out, cacheRead: cr, cacheWrite: cw, searches, usd });
+  add(persona, { claudeIn: inp, claudeOut: out, cacheRead: cr, cacheWrite: cw, searches, usd });
 }
 
 /** Voz: con `usage` (Realtime API) se cuenta por tokens reales; si no, por caracteres. */
-export function recordTts(session, chars, usage) {
+export function recordTts(persona, chars, usage) {
   const out = usage?.output_token_details;
   const usd = out
     ? ((usage.input_tokens ?? 0) * PRICES.vozTextIn + (out.text_tokens ?? 0) * PRICES.vozTextOut + (out.audio_tokens ?? 0) * PRICES.vozAudioOut) / 1e6
     : (chars * PRICES.ttsPerMChars) / 1e6;
-  add(session, { ttsChars: chars, tts: 1, usd });
+  add(persona, { ttsChars: chars, tts: 1, usd });
 }
 
-export function recordStt(session, seconds) {
-  add(session, { sttSec: seconds, stt: 1, usd: (seconds / 60) * PRICES.sttPerMin });
+/** Vectores para la memoria: dólares por millón de tokens. */
+export function recordVector(persona, tokens) {
+  add(persona, { usd: (tokens * PRICES.vector) / 1e6 });
 }
 
-export function recordChat(session) {
-  add(session, { chats: 1 });
+export function recordStt(persona, seconds) {
+  add(persona, { sttSec: seconds, stt: 1, usd: (seconds / 60) * PRICES.sttPerMin });
+}
+
+export function recordChat(persona) {
+  add(persona, { chats: 1 });
 }
 
 export function recordFeature(name) {
@@ -122,19 +131,19 @@ export function recordFeature(name) {
   guardaUso();
 }
 
-/** ¿Puede esta sesión gastar más hoy? Devuelve el motivo si no. */
-export function overBudget(session) {
+/** ¿Puede esta persona gastar más hoy? Devuelve el motivo si no. */
+export function overBudget(persona) {
   rollGlobal();
   if (LIMITS.globalDaily > 0 && global.usd >= LIMITS.globalDaily) return 'global';
-  if (LIMITS.sessionDaily > 0 && dayOf(session).usd >= LIMITS.sessionDaily) return 'sesion';
+  if (LIMITS.sessionDaily > 0 && dayOf(persona).usd >= LIMITS.sessionDaily) return 'sesion';
   return null;
 }
 
-/** Ventana deslizante de 1 minuto por sesión y tipo. true si se permite. */
-export function allowRate(session, kind) {
+/** Ventana deslizante de 1 minuto por persona y tipo. true si se permite. */
+export function allowRate(persona, kind) {
   const max = LIMITS.perMinute[kind];
   if (!max) return true;
-  const d = session.data;
+  const d = persona.data;
   d.rate ??= {};
   const now = Date.now();
   const arr = (d.rate[kind] ??= []).filter((t) => now - t < 60_000);
@@ -147,7 +156,7 @@ export function allowRate(session, kind) {
 /** Middleware: límite de ritmo y de presupuesto para una ruta de pago. */
 export function guard(kind) {
   return (req, res, next) => {
-    const s = req.markSession;
+    const s = req.persona;
     if (!allowRate(s, kind)) {
       res.setHeader('Retry-After', '20');
       return res.status(429).json({ error: 'Vas muy rápido. Espera unos segundos.', code: 'ritmo' });
@@ -165,9 +174,9 @@ export function guard(kind) {
 
 const round = (n, d = 4) => Math.round(n * 10 ** d) / 10 ** d;
 
-/** Uso de la sesión hoy (lo puede ver el propio usuario). */
-export function sessionUsage(session) {
-  const u = dayOf(session);
+/** Uso de la persona hoy (lo puede ver el propio usuario). */
+export function sessionUsage(persona) {
+  const u = dayOf(persona);
   const lim = LIMITS.sessionDaily;
   return {
     dia: u.day,

@@ -2,11 +2,11 @@
 //
 // - Con permiso de la persona: lo que dice, lo que contesta el ente, qué herramientas usa y cuánto tarda.
 // - Sin permiso (o sin haber contestado): solo lo técnico, sin texto y sin saber de quién es.
-// - Nunca: audio, fotos, PIN, claves ni la línea de contexto (listas, favoritos…).
+// - Nunca: audio, fotos, claves ni la línea de contexto (listas, favoritos…).
 //
 // Una fila por suceso en la tabla `sucesos`. Se borra solo a los 90 días.
 // Se lee con `npm run uso`.
-import { guardaSesion } from './auth.js';
+import { guardaPersona } from './auth.js';
 import { consulta, hayBD } from './db.js';
 
 const DIAS = Number(process.env.USO_DIAS) || 90;
@@ -22,21 +22,20 @@ function enCola(fn) {
   return p;
 }
 
-const quien = (session) => (session?.data.cuaderno?.permiso ? session.data.cuaderno.id : undefined);
-export const conPermiso = (session) => !!quien(session);
+export const conPermiso = (persona) => persona?.ajustes?.cuaderno === true;
 
-function apunta(session, tipo, datos) {
+function apunta(persona, tipo, datos) {
   if (!ACTIVO) return;
   const t = new Date();
-  const persona = quien(session) ?? null;
-  void enCola(() => consulta('insert into sucesos (t, tipo, persona, datos) values ($1, $2, $3, $4)', [t, tipo, persona, JSON.stringify(datos)])).catch(() => undefined);
+  const id = conPermiso(persona) ? persona.id : null;
+  void enCola(() => consulta('insert into sucesos (t, tipo, persona_id, datos) values ($1, $2, $3, $4)', [t, tipo, id, JSON.stringify(datos)])).catch(() => undefined);
 }
 
 /** Sigue un turno de chat: se le pasan los eventos que van al navegador y al final se apunta. */
-export function sigueTurno(session, { cuerpo, texto, foto }) {
+export function sigueTurno(persona, { texto, foto }) {
   const inicio = Date.now();
   // el permiso se mira al empezar: vale el que había cuando la persona habló
-  const permiso = conPermiso(session);
+  const permiso = conPermiso(persona);
   let primera = 0;
   let respuesta = '';
   let error;
@@ -58,11 +57,11 @@ export function sigueTurno(session, { cuerpo, texto, foto }) {
     fallo(nombre, motivo) {
       herramientas.push({ nombre, fallo: corta(motivo, 200) });
     },
-    fin(como) {
+    /** @param privado ha pedido olvidar algo: de lo que ha dicho no queda nada */
+    fin(como, privado = false) {
       // si quitó el permiso a mitad de la respuesta, tampoco se guarda el texto
-      const conTexto = permiso && conPermiso(session);
-      apunta(session, 'turno', {
-        cuerpo,
+      const conTexto = !privado && permiso && conPermiso(persona);
+      apunta(persona, 'turno', {
         fin: como,
         foto: foto || undefined,
         automatico: texto.startsWith('[Aviso automático]') || undefined,
@@ -78,41 +77,36 @@ export function sigueTurno(session, { cuerpo, texto, foto }) {
 }
 
 /** Peticiones de voz y chats rechazados: solo ruta, código y tiempo. */
-export function apuntaPeticion(session, ruta, estado, ms) {
+export function apuntaPeticion(persona, ruta, estado, ms) {
   if (ruta === '/chat' && estado < 400) return; // ya va en el turno
-  apunta(session, 'peticion', { ruta, estado, ms });
+  apunta(persona, 'peticion', { ruta, estado, ms });
 }
 
 /** Sucesos técnicos del móvil (errores, fluidez, audio). El modelo de móvil, solo con permiso. */
-export function apuntaDiag(session, e, d) {
+export function apuntaDiag(persona, e, d) {
   let datos = d && typeof d === 'object' && !Array.isArray(d) ? { ...d } : undefined;
-  if (datos && !conPermiso(session)) delete datos.ua;
+  if (datos && !conPermiso(persona)) delete datos.ua;
   if (datos && JSON.stringify(datos).length > 600) datos = undefined;
-  apunta(session, 'movil', { suceso: e, datos });
+  apunta(persona, 'movil', { suceso: e, datos });
 }
 
-/** POST /api/cuaderno { id, permiso }: lo que ha elegido la persona en este móvil. */
-export function permisoHandler(req, res) {
-  const id = String(req.body?.id ?? '');
-  if (!/^[a-f0-9]{32}$/.test(id) || typeof req.body?.permiso !== 'boolean') return res.status(400).json({ error: 'Petición no válida' });
-  req.markSession.data.cuaderno = { id, permiso: req.body.permiso };
-  guardaSesion(req.markSession);
+/** POST /api/cuaderno { permiso, movil? }: lo que ha elegido la persona. `movil` es el código con el que se
+ *  guardaba antes de haber cuentas: lo de ese móvil pasa a ser suyo (y así lo puede borrar). */
+export async function permisoHandler(req, res) {
+  if (typeof req.body?.permiso !== 'boolean') return res.status(400).json({ error: 'Petición no válida' });
+  const movil = String(req.body?.movil ?? '');
+  if (movil && !/^[a-f0-9]{32}$/.test(movil)) return res.status(400).json({ error: 'Petición no válida' });
+  const p = req.persona;
+  if (movil && ACTIVO) await enCola(() => consulta('update sucesos set persona_id = $1, persona = null where persona = $2', [p.id, movil]));
+  p.ajustes.cuaderno = req.body.permiso;
+  guardaPersona(p);
   res.json({ ok: true, permiso: req.body.permiso });
 }
 
-/** POST /api/cuaderno/borrar { id }: borra todo lo guardado de este móvil. */
+/** POST /api/cuaderno/borrar: borra todo lo apuntado de esta persona. */
 export async function borrarHandler(req, res) {
-  const id = String(req.body?.id ?? '');
-  if (!/^[a-f0-9]{32}$/.test(id)) return res.status(400).json({ error: 'Petición no válida' });
-  try {
-    res.json({ ok: true, borradas: ACTIVO ? await enCola(() => borraDe(id)) : 0 });
-  } catch {
-    res.status(500).json({ error: 'No se ha podido borrar' });
-  }
-}
-
-async function borraDe(id) {
-  return (await consulta('with b as (delete from sucesos where persona = $1 returning 1) select count(*)::int as n from b', [id]))[0].n;
+  const borra = () => consulta('with b as (delete from sucesos where persona_id = $1 returning 1) select count(*)::int as n from b', [req.persona.id]);
+  res.json({ ok: true, borradas: ACTIVO ? (await enCola(borra))[0].n : 0 });
 }
 
 /** Borra los sucesos caducados: al arrancar y cada 12 horas. */

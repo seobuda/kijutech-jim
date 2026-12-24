@@ -1,9 +1,10 @@
-// El corro: lo que pasa entre el ente y los cuerpos que saca de sí mismo. Tres usos con la misma
-// materia: ayudantes que trabajan y se hablan, actores que representan algo y el mapa de ideas.
+// El corro: lo que pasa entre el ente y los cuerpos que saca de sí mismo. Cuatro usos con la misma
+// materia: ayudantes que trabajan y se hablan, actores que representan algo, el mapa de ideas y lo que recuerda.
 // Aquí están los nombres, los mensajes y el orden en que se ven; los cuerpos los pinta satelites.ts.
 import type { EventoCorro, ParteAyudante } from '../chat/sse';
 import type { VoiceSpeaker } from '../chat/voice';
 import type { Sheet } from './becario';
+import { guarda, lee } from './cosas';
 import type { Entity } from './entity';
 import type { Satelite } from './satelites';
 import type { Sfx } from './sfx';
@@ -38,7 +39,6 @@ interface Deps {
 }
 
 const VOCES = ['marin', 'cedar', 'coral', 'verse', 'sage'];
-const MAPA_KEY = 'ente-mapa';
 const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const lectura = (t: string) => Math.min(3600, 1100 + t.length * 17);
 
@@ -50,7 +50,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') 
 };
 
 export class Corro {
-  modo: '' | 'ayudantes' | 'actores' | 'mapa' = '';
+  modo: '' | 'ayudantes' | 'actores' | 'mapa' | 'recuerdos' = '';
   /** todo lo que se han dicho, con nombres */
   charla: MensajeCorro[] = [];
   partes: ParteAyudante[] = [];
@@ -81,6 +81,9 @@ export class Corro {
     new ResizeObserver(() => this.coloca()).observe(d.stage);
   }
 
+  private get enMapa() {
+    return this.modo === 'mapa' || this.modo === 'recuerdos';
+  }
   get visible() {
     return this.modo !== '';
   }
@@ -103,17 +106,17 @@ export class Corro {
     return this.cola;
   }
 
-  private async empieza(modo: 'ayudantes' | 'actores' | 'mapa') {
+  private async empieza(modo: 'ayudantes' | 'actores' | 'mapa' | 'recuerdos') {
     const seguido = modo === 'mapa' && this.modo === 'mapa';
     if (!seguido) {
       this.limpia();
       this.d.entity.satelites.recoge(true);
       // primero cambia él; al llegar a su sitio suelta a los demás
-      await this.d.shape({ kind: modo === 'mapa' ? 'mapa' : 'corro' });
+      await this.d.shape({ kind: modo === 'mapa' || modo === 'recuerdos' ? 'mapa' : 'corro' });
     }
     this.modo = modo;
     this.root.hidden = false;
-    this.root.dataset.modo = modo;
+    this.root.dataset.modo = modo === 'recuerdos' ? 'mapa' : modo;
     this.d.onChange();
   }
 
@@ -134,7 +137,7 @@ export class Corro {
     this.gen++;
     this.saltar?.();
     if (!this.modo) return;
-    if (this.modo === 'mapa' && olvidar) guarda(null);
+    if (this.modo === 'mapa' && olvidar) guarda('mapa', null);
     this.stats.recogidas++;
     this.d.speaker.boca = null;
     this.d.entity.satelites.recoge();
@@ -160,7 +163,7 @@ export class Corro {
   private sitios(n: number): { x: number; y: number; r: number }[] {
     const w = this.d.stage.clientWidth;
     const h = this.d.stage.clientHeight;
-    if (this.modo === 'mapa') {
+    if (this.enMapa) {
       const top = this.d.entity.center.y + this.d.entity.center.radius + 26;
       const filas = n <= 2 ? [n] : n === 3 ? [1, 2] : n === 4 ? [2, 2] : n <= 6 ? [3, n - 3] : [3, 3, n - 6];
       const alto = (h - top) / filas.length;
@@ -200,7 +203,7 @@ export class Corro {
   private situa(id: string, p: { x: number; y: number; r: number }, n: number) {
     const e = this.etiquetas.get(id);
     if (!e) return;
-    const ancho = Math.min(this.modo === 'mapa' ? 128 : 150, this.d.stage.clientWidth / Math.min(n, this.modo === 'mapa' ? 3 : 5) - 4);
+    const ancho = Math.min(this.enMapa ? 128 : 150, this.d.stage.clientWidth / Math.min(n, this.enMapa ? 3 : 5) - 4);
     // el botón cubre el cuerpo y su nombre: se toca cualquiera de los dos
     Object.assign(e.caja.style, { left: `${p.x - ancho / 2}px`, top: `${p.y - p.r - 6}px`, width: `${ancho}px`, paddingTop: `${p.r * 2 + 14}px` });
   }
@@ -408,10 +411,11 @@ export class Corro {
 
   // ---------- mapa de ideas ----------
 
-  mapa(temas: Tema[], instantaneo = false) {
+  /** Con `recuerdos`, los temas son los de su memoria: qué se lee debajo de cada uno y qué pasa al tocarlo. */
+  mapa(temas: Tema[], instantaneo = false, recuerdos?: { nota: (i: number) => string; alTocar: (i: number) => void }) {
     return this.luego(async (vivo) => {
       const antes = new Set(this.modo === 'mapa' ? this.temas.map((t) => t.nombre) : []);
-      await this.empieza('mapa');
+      await this.empieza(recuerdos ? 'recuerdos' : 'mapa');
       const ids = temas.map((t) => `t:${t.nombre}`);
       for (const id of [...this.etiquetas.keys()])
         if (!ids.includes(id)) {
@@ -420,14 +424,15 @@ export class Corro {
           this.d.entity.satelites.quita([id]);
         }
       this.temas = temas;
-      guarda(temas);
+      if (!recuerdos) guarda('mapa', temas);
       // las etiquetas, en el orden de prioridad que manda Claude
       const viejas = new Map(this.etiquetas);
       this.etiquetas.clear();
       ids.forEach((id) => viejas.has(id) && this.etiquetas.set(id, viejas.get(id)!));
       const orden = new Map<string, { caja: HTMLButtonElement; nota: HTMLElement }>();
       temas.forEach((t, i) => {
-        this.etiqueta(ids[i], t.nombre, t.urgente ? `${i + 1}º · urgente` : `${i + 1}º`, () => this.verTema(t.nombre));
+        if (recuerdos) this.etiqueta(ids[i], t.nombre, recuerdos.nota(i), () => recuerdos.alTocar(i));
+        else this.etiqueta(ids[i], t.nombre, t.urgente ? `${i + 1}º · urgente` : `${i + 1}º`, () => this.verTema(t.nombre));
         orden.set(ids[i], this.etiquetas.get(ids[i])!);
         orden.get(ids[i])!.caja.classList.toggle('urgente', t.urgente);
       });
@@ -460,7 +465,7 @@ export class Corro {
   /** El mapa que quedó a medias (en este móvil), si lo hay. */
   restaurar(): boolean {
     try {
-      const v = JSON.parse(localStorage.getItem(MAPA_KEY) ?? 'null') as Tema[] | null;
+      const v = lee<Tema[]>('mapa');
       if (!Array.isArray(v) || !v.length) return false;
       void this.mapa(v, true);
       return true;
@@ -480,6 +485,7 @@ export class Corro {
   describe(): string {
     if (this.modo === 'mapa')
       return `modo «vamos a pensar», mapa en pantalla: ${this.temas.map((t, i) => `${i + 1}. ${t.nombre} (peso ${t.peso}${t.urgente ? ', urgente' : ''}${t.notas.length ? `; notas: ${t.notas.join(' / ')}` : ''})`).join('; ')}`.slice(0, 900);
+    if (this.modo === 'recuerdos') return 'en pantalla: los temas de los que recuerdas algo';
     if (this.modo === 'ayudantes') return `tus ayudantes en pantalla: ${this.partes.map((p) => `${p.nombre}${p.ok ? '' : ' (no lo consiguió)'}`).join(', ')}`;
     return '';
   }
@@ -487,13 +493,4 @@ export class Corro {
 
 function recorta(t: string, max: number) {
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
-}
-
-function guarda(v: Tema[] | null) {
-  try {
-    if (v) localStorage.setItem(MAPA_KEY, JSON.stringify(v));
-    else localStorage.removeItem(MAPA_KEY);
-  } catch {
-    /* sin almacenamiento */
-  }
 }

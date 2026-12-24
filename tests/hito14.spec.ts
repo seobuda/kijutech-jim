@@ -1,24 +1,18 @@
 import { test, expect, type Page } from '@playwright/test';
 import http from 'node:http';
 import fs from 'node:fs';
-import { TEST_PIN, TEST_PORT } from '../playwright.config';
-import { watchErrors, SHOTS } from './helpers';
+import { TEST_PORT } from '../playwright.config';
+import { entraEnte, watchErrors, SHOTS } from './helpers';
 import { parseFicha, assertPublicUrl, formatPrecio } from '../server/fichas.js';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-async function loginEnte(page: Page, path = '/') {
-  await page.goto(path);
-  await page.locator('#pin-input').fill(TEST_PIN);
-  await page.locator('#pin-btn').click();
-  await expect(page.locator('#pin-screen')).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.__ente?.authenticated)).toBe(true);
-}
+const loginEnte = entraEnte;
 
 // --- Una tienda de mentira en localhost: dos fichas con JSON-LD, una con solo Open Graph, fotos PNG ---
 const SHOP_PORT = 3199;
 const SHOP = `http://localhost:${SHOP_PORT}`;
-const PNG_A = fs.readFileSync('public/icon-512.png');
+const PNG_A = fs.readFileSync('public/ente-192.png');
 const PNG_B = fs.readFileSync('public/ente-512.png');
 
 const pagina = (head: string) => `<!doctype html><html><head><meta charset="utf-8">${head}</head><body><h1>Tienda</h1></body></html>`;

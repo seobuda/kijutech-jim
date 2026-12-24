@@ -1,33 +1,32 @@
 import { test, expect } from '@playwright/test';
 import pg from 'pg';
 import { urlBD } from '../scripts/bd.mjs';
-import { TEST_PIN, TEST_PORT } from '../playwright.config';
-import { servidor } from './helpers';
+import { TEST_PORT } from '../playwright.config';
+import { persona, servidor } from './helpers';
 
 const BD = urlBD(`ente_prueba_${TEST_PORT}`);
 const PUERTO = TEST_PORT + 600;
 const json = { 'Content-Type': 'application/json' };
 
 test.describe('Hito 21: base de datos', () => {
-  test('un reinicio no pierde la sesión, el gasto, el permiso ni los recordatorios; y no guarda lo hablado', async () => {
+  test('un reinicio no pierde la sesión, el gasto, el permiso ni los recordatorios; lo hablado solo va a su memoria', async () => {
     const bd = new pg.Pool({ connectionString: BD, max: 2 });
     let s = await servidor(PUERTO, BD);
     try {
-      const r = await fetch(`${s.base}/api/login`, { method: 'POST', headers: json, body: JSON.stringify({ pin: TEST_PIN }) });
-      const cookie = r.headers.get('set-cookie')!.split(';')[0];
+      const { cookie, id } = await persona('Ana', s.base);
       const post = (url: string, body: object) => fetch(s.base + url, { method: 'POST', headers: { ...json, cookie }, body: JSON.stringify(body) });
       const deviceId = 'movil-de-prueba-0001';
       await post('/api/avisos/sincronizar', { deviceId, recordatorios: [{ id: 'r1', texto: 'regar', at: Date.now() - 1000 }] });
       const clave = await (await fetch(`${s.base}/api/avisos/clave`, { headers: { cookie } })).json();
-      await (await post('/api/chat', { mensaje: 'Di solo: berenjena', cuerpo: 'ente', mudo: true })).text();
+      await (await post('/api/chat', { mensaje: 'Di solo: berenjena', mudo: true })).text();
       const uso = async () => (await (await fetch(`${s.base}/api/uso`, { headers: { cookie } })).json()) as { usd: number; mensajes: number };
       const antes = await uso();
       expect(antes.mensajes).toBe(1);
-      await expect.poll(async () => (await bd.query("select round((datos->'usage'->>'usd')::numeric, 4)::float n from sesiones where datos->'usage' is not null")).rows.map((x) => x.n)).toContain(antes.usd);
+      await expect.poll(async () => (await bd.query("select round((uso->>'usd')::numeric, 4)::float n from personas where id = $1 and uso is not null", [id])).rows.map((x) => x.n)).toContain(antes.usd);
       await expect.poll(async () => (await bd.query("select valor->'dispositivos'->$1 d from estado where clave = 'avisos'", [deviceId])).rows[0]?.d?.recordatorios?.length).toBe(1);
 
       // la cookie no está en la base (solo su resumen), y lo hablado sin permiso tampoco
-      const todo = JSON.stringify([(await bd.query('select * from sesiones')).rows, (await bd.query('select * from estado')).rows, (await bd.query('select * from sucesos')).rows]);
+      const todo = JSON.stringify([(await bd.query('select * from sesiones')).rows, (await bd.query('select * from estado')).rows, (await bd.query('select * from sucesos')).rows, (await bd.query('select * from invitaciones')).rows]);
       expect(todo).not.toContain(cookie.split('=')[1]);
       expect(todo.toLowerCase()).not.toContain('berenjena');
 
@@ -62,12 +61,13 @@ test.describe('Hito 21: base de datos', () => {
     expect((await pide({})).status).toBe(200);
   });
 
-  test('el ente está en la raíz; /ente salta ahí y Mark sigue en /mark', async () => {
+  test('el ente está en la raíz; /ente salta ahí y de Mark no queda nada', async () => {
     const base = `http://localhost:${TEST_PORT}`;
     const titulo = async (r: string) => /<title>(.*?)<\/title>/.exec(await (await fetch(base + r)).text())?.[1];
     expect(await titulo('/')).toBe('Ente');
     expect(await titulo('/debug')).toBe('Ente');
-    expect(await titulo('/mark')).toContain('Mark');
+    expect(await titulo('/mark')).toBe('Ente');
+    expect((await fetch(`${base}/manifest.webmanifest`)).headers.get('content-type')).toContain('html'); // ya no es un archivo
     const salta = async (r: string) => (await fetch(base + r, { redirect: 'manual' })).headers.get('location');
     expect([await salta('/ente'), await salta('/ente/'), await salta('/ente/debug?sin3d'), await salta('/ente?a=1')]).toEqual(['/', '/', '/debug?sin3d', '/?a=1']);
   });

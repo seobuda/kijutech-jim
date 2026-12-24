@@ -1,20 +1,13 @@
 import { test, expect, type Page } from '@playwright/test';
 import type http from 'node:http';
-import { TEST_PIN } from '../playwright.config';
-import { watchErrors, SHOTS } from './helpers';
+import { entraEnte, watchErrors, SHOTS } from './helpers';
 import { extractText } from '../server/fichas.js';
 import { startShop, precios, SHOP } from './tienda';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 const send = (page: Page, msg: string) => page.evaluate((m) => window.__ente.talk.send(m), msg);
 
-async function loginEnte(page: Page, path = '/') {
-  await page.goto(path);
-  await page.locator('#pin-input').fill(TEST_PIN);
-  await page.locator('#pin-btn').click();
-  await expect(page.locator('#pin-screen')).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.__ente?.authenticated)).toBe(true);
-}
+const loginEnte = entraEnte;
 
 test.describe('Hito 15: el becario, segunda parte', () => {
   let shop: http.Server;

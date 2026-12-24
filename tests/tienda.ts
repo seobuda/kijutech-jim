@@ -5,7 +5,7 @@ import fs from 'node:fs';
 
 export const SHOP_PORT = 3198;
 export const SHOP = `http://localhost:${SHOP_PORT}`;
-const PNG_A = fs.readFileSync('public/icon-512.png');
+const PNG_A = fs.readFileSync('public/ente-192.png');
 const PNG_B = fs.readFileSync('public/ente-512.png');
 
 export const precios = { nogal: 149.9, roble: 119.9 };
