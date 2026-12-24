@@ -1,4 +1,4 @@
-// Página /ente: el cuerpo de código con el mismo cerebro (Claude) y la misma voz que Mark.
+// Página principal (/): el cuerpo de código con el mismo cerebro (Claude) y la misma voz que Mark.
 import '@fontsource-variable/geist/index.css';
 import '../style.css';
 import './ente.css';
@@ -865,7 +865,7 @@ talk.onBusyChange((busy) => {
   renderFichas();
 });
 
-// --- Panel de pruebas: /ente/debug ---
+// --- Panel de pruebas: /debug ---
 function mountDebug() {
   const box = document.createElement('div');
   box.id = 'ente-debug';
@@ -1002,5 +1002,9 @@ function mountDebug() {
 
 // PWA: la app abre sin conexión y se puede instalar (no en desarrollo ni en las pruebas automáticas)
 if ('serviceWorker' in navigator && !import.meta.env.DEV && !navigator.webdriver) {
-  window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js', { scope: '/ente' }).catch(() => undefined));
+  window.addEventListener('load', async () => {
+    await navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => undefined);
+    // el de cuando el ente vivía en /ente ya no pinta nada
+    for (const r of await navigator.serviceWorker.getRegistrations().catch(() => [])) if (new URL(r.scope).pathname === '/ente') void r.unregister();
+  });
 }

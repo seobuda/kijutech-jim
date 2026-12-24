@@ -4,7 +4,7 @@ import { abreBandeja, watchErrors, SHOTS } from './helpers';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-async function loginEnte(page: Page, path = '/ente') {
+async function loginEnte(page: Page, path = '/') {
   await page.goto(path);
   await page.locator('#pin-input').fill(TEST_PIN);
   await page.locator('#pin-btn').click();
@@ -43,7 +43,7 @@ test.describe('Hito 9: el ente de código', () => {
   test('se ve vivo, cambia de forma y conserva los ojos', async ({ page }) => {
     test.setTimeout(90_000);
     const errors = watchErrors(page);
-    await loginEnte(page, '/ente/debug');
+    await loginEnte(page, '/debug');
     await page.waitForTimeout(1500);
     expect(await litPixels(page)).toBeGreaterThan(3000);
     await page.screenshot({ path: `${SHOTS}/h9-ente.png` });
@@ -147,7 +147,7 @@ test.describe('Hito 9: el ente de código', () => {
   test('giroscopio: al inclinar el móvil el ente gira en 3D', async ({ page }) => {
     test.setTimeout(60_000);
     const errors = watchErrors(page);
-    await loginEnte(page, '/ente/debug');
+    await loginEnte(page, '/debug');
     // simula el sensor del móvil (el mismo evento que da el iPhone)
     const orient = (gamma: number, beta: number) =>
       page.evaluate(([g, b]) => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: b, gamma: g })), [gamma, beta]);

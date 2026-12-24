@@ -5,7 +5,7 @@ import { sanitizeSvg } from '../server/ente.js';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
-async function loginEnte(page: Page, path = '/ente/debug') {
+async function loginEnte(page: Page, path = '/debug') {
   await page.goto(path);
   await page.locator('#pin-input').fill(TEST_PIN);
   await page.locator('#pin-btn').click();
@@ -179,7 +179,7 @@ test.describe('Hito 12: interactividad e inteligencia', () => {
   test('Claude dibuja y usa el contexto', async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchErrors(page);
-    await loginEnte(page, '/ente');
+    await loginEnte(page, '/');
     await page.evaluate(() => window.__ente.speaker.setMuted(true));
     const r1 = await page.evaluate(() => window.__ente.talk.send('Explícame con un dibujo de líneas cómo es una casa sencilla. Usa la herramienta dibujar.'));
     console.log('Respuesta dibujo:', r1.text, r1.tools.map((t) => t.name), r1.ms, 'ms');
@@ -209,7 +209,7 @@ test.describe('Hito 12: interactividad e inteligencia', () => {
       });
       const p = await ctx.newPage();
       const errors = watchErrors(p);
-      await loginEnte(p, '/ente');
+      await loginEnte(p, '/');
       await p.evaluate(() => window.__ente.speaker.setMuted(true));
       await abreBandeja(p);
       await p.locator('#mirame').click();
@@ -314,7 +314,7 @@ test.describe('Hito 12: mejoras del análisis de Fable', () => {
   test('Claude: ritual de foco (una pregunta) y despedida limpia', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = watchErrors(page);
-    await loginEnte(page, '/ente');
+    await loginEnte(page, '/');
     await page.evaluate(() => window.__ente.speaker.setMuted(true));
     const r1 = await page.evaluate(() => window.__ente.talk.send('Voy a estar veinticinco minutos con el informe trimestral.'));
     console.log('Ritual 1:', r1.text, r1.tools.map((t) => t.name));

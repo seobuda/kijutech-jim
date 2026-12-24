@@ -27,7 +27,7 @@ export async function abreBandeja(page: Page) {
   await expect(page.locator('#bandeja')).toBeVisible();
 }
 
-export async function login(page: Page, path = '/') {
+export async function login(page: Page, path = '/mark') {
   await page.goto(path);
   await page.locator('#pin-input').fill(TEST_PIN);
   await page.locator('#pin-btn').click();

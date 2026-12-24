@@ -3,7 +3,7 @@ import { TEST_PIN } from '../playwright.config';
 import { abreBandeja, watchErrors, SHOTS } from './helpers';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
-async function loginEnte(page: Page, path = '/ente') {
+async function loginEnte(page: Page, path = '/') {
   await page.goto(path);
   await page.locator('#pin-input').fill(TEST_PIN);
   await page.locator('#pin-btn').click();
@@ -72,10 +72,10 @@ test.describe('Hito 18: cuerpo 3D, estado honesto e interfaz nueva', () => {
 
   test('cuerpo en 3D, y en 2D si el móvil no tiene WebGL', async ({ page }) => {
     const errors = watchErrors(page);
-    await loginEnte(page, '/ente/debug');
+    await loginEnte(page, '/debug');
     expect(await ente(page, (e) => e.entity.en3d)).toBe(true);
     await expect(page.locator('canvas.ente-cuerpo')).toHaveCount(1);
-    await page.goto('/ente/debug?sin3d');
+    await page.goto('/debug?sin3d');
     await page.locator('#pin-btn').click();
     await expect.poll(() => page.evaluate(() => window.__ente?.authenticated)).toBe(true);
     expect(await ente(page, (e) => e.entity.en3d)).toBe(false);
@@ -89,7 +89,7 @@ test.describe('Hito 18: cuerpo 3D, estado honesto e interfaz nueva', () => {
 
   test('la tienda: un producto cada vez, con el ente de marco', async ({ page }) => {
     const errors = watchErrors(page);
-    await loginEnte(page, '/ente/debug');
+    await loginEnte(page, '/debug');
     await page.getByRole('button', { name: '🛒 galería' }).click();
     await expect.poll(() => ente(page, (e) => e.shape)).toBe('marco');
     await page.waitForTimeout(1500);

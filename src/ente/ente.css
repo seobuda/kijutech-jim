@@ -299,7 +299,7 @@ body.ente #pin-error { color: var(--coral); }
 @keyframes ente-sube { from { transform: translateY(18px); opacity: 0; } }
 @keyframes ente-aparece { from { opacity: 0; } }
 
-/* panel de pruebas (/ente/debug) */
+/* panel de pruebas (/debug) */
 #ente-debug { display: flex; flex-wrap: wrap; gap: 4px; max-height: 20vh; overflow-y: auto; }
 #ente-debug button { padding: 5px 8px; border-radius: 8px; border: 0; background: var(--boton); color: var(--ink); font-size: 12px; }
 

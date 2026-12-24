@@ -55,10 +55,20 @@ test.describe('Hito 21: base de datos', () => {
   });
 
   test('desde internet, http salta a https; en local no', async () => {
-    const pide = (h: Record<string, string>) => fetch(`http://localhost:${TEST_PORT}/ente?x=1`, { headers: h, redirect: 'manual' });
+    const pide = (h: Record<string, string>) => fetch(`http://localhost:${TEST_PORT}/?x=1`, { headers: h, redirect: 'manual' });
     const r = await pide({ 'X-Forwarded-Proto': 'http' });
-    expect([r.status, r.headers.get('location')]).toEqual([308, `https://localhost:${TEST_PORT}/ente?x=1`]);
+    expect([r.status, r.headers.get('location')]).toEqual([308, `https://localhost:${TEST_PORT}/?x=1`]);
     expect((await pide({ 'X-Forwarded-Proto': 'https' })).status).toBe(200);
     expect((await pide({})).status).toBe(200);
+  });
+
+  test('el ente está en la raíz; /ente salta ahí y Mark sigue en /mark', async () => {
+    const base = `http://localhost:${TEST_PORT}`;
+    const titulo = async (r: string) => /<title>(.*?)<\/title>/.exec(await (await fetch(base + r)).text())?.[1];
+    expect(await titulo('/')).toBe('Ente');
+    expect(await titulo('/debug')).toBe('Ente');
+    expect(await titulo('/mark')).toContain('Mark');
+    const salta = async (r: string) => (await fetch(base + r, { redirect: 'manual' })).headers.get('location');
+    expect([await salta('/ente'), await salta('/ente/'), await salta('/ente/debug?sin3d'), await salta('/ente?a=1')]).toEqual(['/', '/', '/debug?sin3d', '/?a=1']);
   });
 });

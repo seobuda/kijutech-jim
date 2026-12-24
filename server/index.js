@@ -154,9 +154,14 @@ app.use('/models', express.static(path.join(DIST, 'models'), { maxAge: '30d' }))
 app.use(express.static(DIST, { index: false }));
 // detector de caras del ente (MediaPipe): sus archivos wasm, servidos desde node_modules
 app.use('/mediapipe', express.static(path.resolve(__dirname, '..', 'node_modules', '@mediapipe', 'tasks-vision', 'wasm'), { maxAge: '7d' }));
+// el ente vivía en /ente: los enlaces e iconos antiguos siguen valiendo
+app.get(/^\/ente(\/debug)?\/?$/, (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.redirect(302, req.originalUrl.replace(/^\/ente\/?/, '/'));
+});
 app.get(/.*/, (req, res) => {
-  // /ente (y /ente/debug): el ente de código; /privacidad: la política; el resto, Mark
-  const page = /^\/ente(\/|$)/.test(req.path) ? 'ente.html' : /^\/privacidad\/?$/.test(req.path) ? 'privacidad.html' : 'index.html';
+  // /mark (y /mark/debug): Mark; /privacidad: la política; el resto, el ente (con /debug para pruebas)
+  const page = /^\/mark(\/|$)/.test(req.path) ? 'index.html' : /^\/privacidad\/?$/.test(req.path) ? 'privacidad.html' : 'ente.html';
   const index = path.join(DIST, page);
   if (!fs.existsSync(index)) {
     return res.status(500).send('Falta compilar el frontend: ejecuta "npm run build".');

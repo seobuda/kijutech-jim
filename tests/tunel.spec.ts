@@ -17,7 +17,7 @@ test.describe('Acceso por el túnel HTTPS (hito 7)', () => {
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 
-    await page.goto(URL!);
+    await page.goto(`${URL}/mark`);
     expect(page.url()).toMatch(/^https:\/\//);
     await page.locator('#pin-input').fill(PIN!);
     await page.locator('#pin-btn').click();

@@ -19,7 +19,7 @@
 - Hito 20 cerrado (`v0.20`, 24-dic-2026): cuaderno de uso con permiso (`server/cuaderno.js`,
   `src/ente/cuaderno.ts`, `npm run uso`). Siguiente paso: cuando haya unos días de uso, leerlo y sacar mejoras.
 - Hito 21 cerrado (`v0.21`, 24-dic-2026): datos en PostgreSQL (`server/db.js`), imagen Docker y
-  `despliegue/compose.yaml`, ensayado entero en el PC. Publicado en https://ente.kijutech.com/ente desde el Docker
+  `despliegue/compose.yaml`, ensayado entero en el PC. Publicado en https://ente.kijutech.com desde el Docker
   del PC (`npm run docker`; túnel «ente» de Cloudflare). Siguiente: memoria y perfiles, y pasarlo al NAS QNAP
   (falta Container Station): mismo túnel, se apaga aquí y se enciende allí.
   La wiki Outline de la agencia NO es de este proyecto: la monta el usuario y luego se conecta.
@@ -30,7 +30,7 @@
 - `npm test` entero puede tardar >10 min: se puede lanzar por tandas
   (`npx playwright test tests/hito1.spec.ts …`).
 - Para el móvil: `npm run movil` en una terminal normal (la URL de cloudflared cambia en cada
-  arranque; abrir `/ente`). El puerto 3000 lo usa otra app del PC; `movil` usa el 3001.
+  arranque; abrir la raíz). El puerto 3000 lo usa otra app del PC; `movil` usa el 3001.
 - Hablado con el usuario (sin decidir): app iOS sin App Store. Recomendado: seguir con la PWA;
   después Capacitor + piezas nativas (audio, Vision, Live Activity del foco, push) con
   TestFlight (cuenta de 99 $/año y Mac); nativa completa solo si el producto se valida. Pendiente
@@ -39,7 +39,7 @@
 ## Hito actual
 **Hitos 17–19 completados** (v0.19). `server/voz-realtime.js` (voz), `src/ente/cuerpo.ts` y `formas3d.ts`
 (cuerpo 3D), `src/ente/satelites.ts` y `corro.ts` (los otros cuerpos y lo que se dicen),
-`server/ayudantes.js` (el trabajo en paralelo). Panel de pruebas sin gastar API: `/ente/debug` →
+`server/ayudantes.js` (el trabajo en paralelo). Panel de pruebas sin gastar API: `/debug` →
 «ayudantes», «mapa», «actores».
 
 **Hito 16 completado** (v0.16): recordatorios y avisos con la app cerrada. "Recuérdame…" suena a su
@@ -95,7 +95,7 @@ formas desde emoji y texto, lista, reloj de foco, búsqueda visible), con el mis
 - Hito 7: `npm run movil` (build + servidor + túnel cloudflared + URL y QR) y `README.md`.
 - Hito 8: capa de comportamiento (`src/character/behavior.ts`), giro de cabeza 2.5D, estudio con
   monitor (`src/scene/scenes.ts`), modo conversación (`src/chat/handsfree.ts`) e interrupción.
-- Hito 9: el ente (`ente.html`, `src/ente/`, `server/ente.js`). Panel de pruebas en `/ente/debug`.
+- Hito 9: el ente (`ente.html`, `src/ente/`, `server/ente.js`). Panel de pruebas en `/debug`.
 
 Siguientes pasos para vender (`docs/investigacion/10-auditoria-producto.md`): migrar la voz
 antes del 6-ene-2027; cuentas + Stripe + SQLite (presupuesto por cliente); sesiones

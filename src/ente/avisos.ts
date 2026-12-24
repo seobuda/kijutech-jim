@@ -188,7 +188,7 @@ export class Avisos {
   async refreshPush() {
     if (!this.supported || Notification.permission !== 'granted') return (this.pushActive = false);
     try {
-      const reg = await navigator.serviceWorker.getRegistration('/ente');
+      const reg = await navigator.serviceWorker.getRegistration('/');
       this.pushActive = !!(await reg?.pushManager.getSubscription());
     } catch {
       this.pushActive = false;
@@ -202,7 +202,7 @@ export class Avisos {
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') return 'denegado';
     try {
-      const reg = (await navigator.serviceWorker.getRegistration('/ente')) ?? (await navigator.serviceWorker.register('/sw.js', { scope: '/ente' }));
+      const reg = (await navigator.serviceWorker.getRegistration('/')) ?? (await navigator.serviceWorker.register('/sw.js', { scope: '/' }));
       await navigator.serviceWorker.ready;
       const { publicKey } = (await (await apiFetch('/api/avisos/clave')).json()) as { publicKey: string };
       const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(publicKey) }));
@@ -223,7 +223,7 @@ export class Avisos {
 
   async disablePush() {
     try {
-      const reg = await navigator.serviceWorker.getRegistration('/ente');
+      const reg = await navigator.serviceWorker.getRegistration('/');
       await (await reg?.pushManager.getSubscription())?.unsubscribe();
     } catch {
       /* da igual */

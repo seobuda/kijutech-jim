@@ -11,7 +11,7 @@ test.describe('Hito 1: servidor, PIN y personaje', () => {
 
   test('PIN incorrecto muestra error y el correcto entra', async ({ page }) => {
     const errors = watchErrors(page);
-    await page.goto('/');
+    await page.goto('/mark');
     await expect(page.locator('#pin-screen')).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/h1-pin.png` });
     await page.locator('#pin-input').fill('9999');

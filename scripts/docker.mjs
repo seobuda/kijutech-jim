@@ -1,4 +1,4 @@
-// npm run docker: monta en este PC el mismo despliegue que irá al NAS, en http://localhost:3050/ente
+// npm run docker: monta en este PC el mismo despliegue que irá al NAS, en http://localhost:3050
 // Usa las claves y el PIN de .env. La clave de la base se inventa la primera vez (despliegue/pc.env).
 // Otras órdenes: npm run docker -- stop | logs ente | ps …
 import { spawnSync } from 'node:child_process';
@@ -24,7 +24,7 @@ const orden = process.argv.slice(2);
 if (orden.length) process.exit(docker([...compose, ...orden]));
 if (!publico) docker([...compose, '--profile', 'tunel', 'rm', '-sf', 'tunel']); // por si estaba encendido
 const fallo = docker(['build', '-t', 'ente:local', '.']) || docker([...compose, 'up', '-d', '--wait']);
-console.log(fallo ? 'No ha arrancado. Mira: npm run docker -- logs ente' : '\nEl ente está en http://localhost:3050/ente');
+console.log(fallo ? 'No ha arrancado. Mira: npm run docker -- logs ente' : '\nEl ente está en http://localhost:3050');
 if (!fallo && publico) console.log('Y en internet, por el túnel de Cloudflare.');
 if (!fallo && hayTunel && !pinLargo) console.log('El túnel sigue APAGADO: pon en .env un APP_PIN de 8 caracteres o más y repite npm run docker.');
 process.exit(fallo);

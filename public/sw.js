@@ -2,8 +2,10 @@
 // - Páginas: primero la red (siempre la versión nueva) y, sin conexión, la guardada.
 // - /assets (con hash), /models y /mediapipe: de la caché en cuanto se han descargado una vez.
 // - /api: nunca se guarda nada (conversación, voz, fotos).
-const VERSION = 'ente-v2';
-const SHELL = ['/ente', '/ente.webmanifest', '/ente-icon.svg', '/ente-192.png'];
+const VERSION = 'ente-v3';
+const SHELL = ['/', '/ente.webmanifest', '/ente-icon.svg', '/ente-192.png'];
+
+const esEnte = (c) => /^\/(debug\/?)?$/.test(new URL(c.url).pathname); // no Mark ni la página de privacidad
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -36,7 +38,7 @@ self.addEventListener('push', (e) => {
   }
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      const visible = list.filter((c) => c.visibilityState === 'visible' && new URL(c.url).pathname.startsWith('/ente'));
+      const visible = list.filter((c) => c.visibilityState === 'visible' && esEnte(c));
       if (visible.length && data.aviso) {
         for (const c of visible) c.postMessage({ tipo: 'aviso', id: data.id, aviso: data.aviso });
         return undefined;
@@ -57,13 +59,13 @@ self.addEventListener('notificationclick', (e) => {
   const { id, aviso } = e.notification.data || {};
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      const app = list.find((c) => new URL(c.url).pathname.startsWith('/ente'));
+      const app = list.find((c) => esEnte(c));
       if (app) {
         if (aviso) app.postMessage({ tipo: 'aviso', id, aviso });
         return app.focus();
       }
       // al abrirse, la app pregunta al servidor por lo avisado (y el ente lo cuenta)
-      return self.clients.openWindow('/ente');
+      return self.clients.openWindow('/');
     }),
   );
 });
@@ -84,7 +86,7 @@ self.addEventListener('fetch', (e) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((r) => r || caches.match('/ente'))),
+        .catch(() => caches.match(req).then((r) => r || caches.match('/'))),
     );
     return;
   }
