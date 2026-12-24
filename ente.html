@@ -17,29 +17,38 @@
   <body class="ente">
     <div id="app">
       <main id="stage">
-        <button id="silencio" type="button" aria-pressed="false" aria-label="Silenciar la voz">🔊</button>
-        <button id="audio-aviso" type="button" hidden>🔊 Toca aquí para oírme</button>
-        <button id="conversar" type="button" aria-pressed="false" title="Habla sin pulsar nada">Conversación</button>
-        <button id="mirame" type="button" aria-pressed="false" aria-label="Que me siga con la mirada (cámara)" title="Que te siga con la mirada">👁</button>
-        <button id="foto" type="button" aria-label="Enséñame algo con la cámara" title="Enséñame algo">📷</button>
+        <button id="audio-aviso" type="button" hidden>Toca aquí para oírme</button>
         <div id="ente-panel" aria-live="polite"></div>
         <div id="ente-reloj" hidden></div>
         <div id="ente-anuncio" class="solo-lector" aria-live="polite"></div>
       </main>
       <section id="bottom">
-        <div id="estado" aria-live="polite"></div>
         <p id="tu"></p>
         <p id="subtitulo" aria-live="polite"></p>
-        <form id="controles" autocomplete="off">
-          <button id="microfono" type="button" aria-label="Mantén pulsado para hablar">
-            <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <p id="estado" aria-live="polite"></p>
+        <div id="fichas"></div>
+        <div id="barra">
+          <button id="escribir" type="button" aria-expanded="false" aria-controls="bandeja">Escribir</button>
+          <button id="microfono" type="button" aria-label="Hablar: toca o mantén pulsado">
+            <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor" />
               <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" />
             </svg>
           </button>
-          <input id="texto" type="text" enterkeyhint="send" placeholder="Habla o escribe…" aria-label="Mensaje" maxlength="1000" />
-          <button id="enviar" type="submit" aria-label="Enviar">➤</button>
-        </form>
+        </div>
+        <div id="bandeja" hidden>
+          <form id="controles" autocomplete="off">
+            <input id="texto" type="text" enterkeyhint="send" placeholder="Escríbeme" aria-label="Mensaje" maxlength="1000" />
+            <button id="enviar" type="submit" aria-label="Enviar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </form>
+          <div id="mas">
+            <button id="conversar" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v0M8 8v8M12 5v14M16 8v8M20 12v0"/></svg><span>Conversación</span></button>
+            <button id="foto" type="button"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.5h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg><span>Enséñale algo</span></button>
+            <button id="mirame" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.8"/></svg><span>Que me mire</span></button>
+            <button id="silencio" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="ondas" d="M15.500 9.200a4 4 0 0 1 0 5.600M18 6.800a7.400 7.400 0 0 1 0 10.400"/><path class="tachado" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><span>Con voz</span></button>
+            <button id="ajustes" type="button"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Ajustes</span></button>
+          </div>
+        </div>
       </section>
     </div>
     <div id="pin-screen" hidden>

@@ -1,6 +1,6 @@
 import { test, expect, chromium, type Page } from '@playwright/test';
 import { TEST_PIN } from '../playwright.config';
-import { watchErrors, SHOTS } from './helpers';
+import { abreBandeja, watchErrors, SHOTS } from './helpers';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
@@ -16,6 +16,7 @@ test.describe('Hito 11: más vida en el ente', () => {
   test('asiente mientras le hablas y al terminar', async ({ page }) => {
     const errors = watchErrors(page);
     await loginEnte(page);
+    await page.evaluate(() => window.__ente.talk.setMode('escuchando')); // como al abrir el micrófono
     await page.waitForTimeout(800);
     const n0 = await ente(page, (e) => e.stats.nods);
     // simula tu voz por el micrófono: sílabas (subidas y bajadas de volumen) durante 4 s
@@ -95,6 +96,7 @@ test.describe('Hito 11: más vida en el ente', () => {
       const p = await ctx.newPage();
       const errors = watchErrors(p);
       await loginEnte(p, '/ente');
+      await abreBandeja(p);
       await p.locator('#mirame').click();
       await expect(p.locator('#mirame')).toHaveClass(/activo/, { timeout: 60_000 });
       // el detector analiza imágenes de la cámara (la falsa de Chrome es un dibujo de prueba)
@@ -108,6 +110,7 @@ test.describe('Hito 11: más vida en el ente', () => {
       await p.waitForTimeout(2500);
       await p.locator('#stage').screenshot({ path: `${SHOTS}/h11-mirame-izquierda.png` });
       expect(await ente(p, (e) => e.face.visible)).toBe(true);
+      await abreBandeja(p);
       await p.locator('#mirame').click();
       await expect(p.locator('#mirame')).not.toHaveClass(/activo/);
       expect(await ente(p, (e) => e.face.on)).toBe(false);

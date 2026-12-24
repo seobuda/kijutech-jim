@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { TEST_PIN } from '../playwright.config';
-import { watchErrors, SHOTS } from './helpers';
+import { abreBandeja, watchErrors, SHOTS } from './helpers';
 
 const ente = <T>(page: Page, fn: (e: Window['__ente']) => T) => page.evaluate(`(${fn.toString()})(window.__ente)`) as Promise<T>;
 
@@ -12,17 +12,24 @@ async function loginEnte(page: Page, path = '/ente') {
   await expect.poll(() => page.evaluate(() => window.__ente?.authenticated)).toBe(true);
 }
 
-/** Cuántos píxeles encendidos hay en el lienzo (el ente se ve) */
-const litPixels = (page: Page) =>
-  page.evaluate(() => {
-    const c = document.querySelector('canvas.ente-canvas') as HTMLCanvasElement;
-    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+/** Cuántos píxeles encendidos hay en pantalla (el ente se ve), sea en 3D o en el 2D de respaldo */
+const litPixels = async (page: Page) => {
+  const png = (await page.locator('#stage').screenshot()).toString('base64');
+  return page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const img = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const c = new OffscreenCanvas(img.width, img.height);
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data;
     let n = 0;
     for (let i = 0; i < d.length; i += 16) if (d[i + 1] > 60) n++;
     return n;
-  });
+  }, png);
+};
 
 async function sendAndWait(page: Page, text: string, n: number) {
+  await abreBandeja(page);
   await page.locator('#texto').fill(text);
   await page.locator('#enviar').click();
   await expect.poll(() => ente(page, (e) => e.replies.length), { timeout: 90_000 }).toBe(n);
@@ -119,6 +126,7 @@ test.describe('Hito 9: el ente de código', () => {
         if (w.__formas[w.__formas.length - 1] !== s) w.__formas.push(s);
       }, 50);
     });
+    await abreBandeja(page);
     await page.locator('#texto').fill('¿Qué tiempo hace hoy en Madrid?');
     await page.locator('#enviar').click();
     await expect.poll(() => ente(page, (e) => e.panel.kind), { timeout: 60_000 }).toMatch(/busqueda|fuentes/);

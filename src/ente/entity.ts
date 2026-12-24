@@ -855,7 +855,7 @@ export class Entity {
         this.nextSaccade = t + 0.7 + Math.random() * 0.7;
       }
       this.lookTarget = spots[this.reduced ? 0 : this.thinkSpot];
-    } else if (this.mode === 'trabajando') {
+    } else if (this.mode === 'trabajando' && !this.satelites.activos) {
       // mira "el trabajo": arriba, donde aparecen la búsqueda y las fuentes
       this.lookTarget = { x: Math.sin(t * 1.7) * 0.5, y: -0.75 };
     } else if (t > this.nextSaccade) {

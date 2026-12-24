@@ -1,8 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
-export const TEST_PORT = 3100;
+// TEST_PORT distinto por proceso = varias tandas de pruebas a la vez, cada una con su servidor
+export const TEST_PORT = Number(process.env.TEST_PORT) || 3100;
 // PIN de prueba: dotenv no sobrescribe variables ya definidas, así que no choca con .env
 export const TEST_PIN = '4321';
+
+// El cuerpo del ente es WebGL. En Windows, con la gráfica real (por software satura el equipo y falsea los tiempos)
+const GL = process.platform === 'win32' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 
 export default defineConfig({
   testDir: './tests',
@@ -10,6 +14,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],
+  outputDir: `test-results/${TEST_PORT}`,
   globalSetup: './tests/global-setup.ts',
   use: {
     baseURL: `http://localhost:${TEST_PORT}`,
@@ -19,5 +24,5 @@ export default defineConfig({
     hasTouch: true,
     userAgent: devices['iPhone 13'].userAgent,
   },
-  projects: [{ name: 'movil-chromium', use: { browserName: 'chromium' } }],
+  projects: [{ name: 'movil-chromium', use: { browserName: 'chromium', launchOptions: { args: GL } } }],
 });

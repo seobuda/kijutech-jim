@@ -105,7 +105,7 @@ export class Panel {
       const li = document.createElement('li');
       const n = document.createElement('span');
       n.className = 'n';
-      n.textContent = String(i + 1).padStart(2, '0');
+      n.textContent = String(i + 1);
       const s = document.createElement('span');
       li.append(n, s);
       li.addEventListener('click', () => this.toggle(i));
@@ -120,7 +120,7 @@ export class Panel {
     this.kind = 'busqueda';
     this.el.className = 'arriba';
     const h = document.createElement('h2');
-    h.textContent = 'buscando';
+    h.textContent = 'Buscando';
     const q = document.createElement('div');
     q.className = 'consulta';
     this.el.append(h, q);
@@ -132,7 +132,7 @@ export class Panel {
     this.kind = 'fuentes';
     this.el.classList.add('hecho');
     const h = this.el.querySelector('h2');
-    if (h) h.textContent = titles.length ? `${titles.length} fuentes` : 'sin resultados';
+    if (h) h.textContent = titles.length ? `${titles.length} fuentes` : 'Sin resultados';
     const ul = document.createElement('ul');
     ul.className = 'fuentes';
     titles.forEach((t, i) => {
@@ -162,7 +162,7 @@ export class Panel {
       const s = document.createElement('span');
       li.append(s);
       ul.append(li);
-      decode(s, `→ ${t}`, i * 180, 420);
+      decode(s, t, i * 180, 420);
     });
     this.el.append(h, q, ul);
   }
