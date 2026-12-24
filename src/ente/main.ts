@@ -16,6 +16,7 @@ import { Panel } from './panel';
 import { Gallery } from './gallery';
 import { Favorites, PriceWatch, Sheet } from './becario';
 import { Avisos } from './avisos';
+import { Cuaderno, mideFluidez } from './cuaderno';
 import { FocusTimer } from './timer';
 import { EnteTalk } from './talk';
 import { Corro } from './corro';
@@ -39,7 +40,11 @@ const timer = new FocusTimer(document.getElementById('ente-reloj')!);
 const speaker = new VoiceSpeaker(entity);
 speaker.cuerpo = 'ente';
 // si la sesión caduca, se vuelve a pedir el PIN y se repite lo que fallaba
-onSessionExpired(() => showPinScreen());
+// la sesión nueva no sabe nada del permiso: se le repite antes de reintentar la petición
+onSessionExpired(async () => {
+  await showPinScreen();
+  await cuaderno.sincroniza();
+});
 const talk = new EnteTalk(entity, speaker, panel, timer);
 const gallery = new Gallery(stage);
 talk.gallery = gallery;
@@ -522,7 +527,9 @@ showPinScreen().then(() => {
   // recordatorios: temporizadores y sincronización con el servidor (lo avisado con la app cerrada)
   if (!navigator.webdriver) setTimeout(() => watch.start(), 4000);
   setTimeout(() => avisos.start(), navigator.webdriver ? 0 : 1500);
-  enableDiag();
+  // el servidor tiene que saber si hay permiso antes de que le llegue nada
+  void cuaderno.sincroniza().then(enableDiag);
+  mideFluidez();
   diag('inicio', { cuerpo: 'ente', ua: navigator.userAgent.slice(0, 160), audio: getAudioContext().state, sesionAudio: audioSessionType(), silencio: speaker.muted });
   talk.setMode('reposo');
   renderFichas();
@@ -532,11 +539,19 @@ showPinScreen().then(() => {
   restoreState();
   // la primera vez: qué es y por dónde empezar
   // (las pruebas automáticas no la ven salvo que la pidan con ?bienvenida)
-  if (!isDebug && (!navigator.webdriver || new URLSearchParams(location.search).has('bienvenida'))) product.showWelcome();
+  // y, antes, si se puede guardar lo que se habla (en las pruebas, con ?permiso)
+  const pide = (q: string) => !isDebug && (!navigator.webdriver || new URLSearchParams(location.search).has(q));
+  const bienvenida = () => {
+    if (pide('bienvenida')) product.showWelcome();
+  };
+  if (pide('permiso') && !cuaderno.preguntado) product.askNotebook(bienvenida);
+  else bienvenida();
 });
 
 // --- Producto: bienvenida, ajustes y aviso sin conexión ---
+const cuaderno = new Cuaderno();
 const product = new Product(stage, {
+  cuaderno,
   send: (texto) => void sendMaybeWithPhoto(texto),
   avisos: {
     supported: () => avisos.supported,

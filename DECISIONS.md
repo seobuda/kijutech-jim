@@ -449,3 +449,13 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **«Vamos a pensar»** (`mapa_ideas`): Claude manda el mapa completo cada vez (hasta 8 temas) y la app
   dibuja la diferencia. Se guarda en el móvil y viaja en el contexto; «Recoger» lo borra.
 - **Hitos 17 a 19 en una sola entrega (v0.19)**: comparten los mismos archivos y por separado no compilaban.
+
+## Hito 20: cuaderno de uso
+- **El texto solo se guarda con permiso**, preguntado una vez por móvil y con las dos respuestas igual de
+  visibles: la política prometía no guardar conversaciones y lo va a usar más gente. Sin permiso queda lo
+  técnico, sin texto ni persona.
+- **Archivos de una línea por suceso** en `data/uso/` (sin base de datos, fuera de git), 90 días.
+- **No se guardan** audio, fotos, PIN ni la línea de contexto (lleva listas y favoritos).
+- **Apagar el permiso no borra lo anterior**: hay un botón aparte, para no perderlo por un toque.
+- **Fluidez**: el móvil manda cada minuto sus imágenes por segundo y el peor tirón.
+- El análisis no es automático: `npm run uso` resume y las ideas se sacan leyéndolo.

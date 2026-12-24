@@ -202,7 +202,7 @@ body.ente #pin-error { color: var(--coral); }
 #ente-camara.flash::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0.6; }
 
 /* ---------- bienvenida y ajustes ---------- */
-.ente-bienvenida, .ente-ajustes {
+.ente-bienvenida, .ente-ajustes, .ente-permiso {
   position: fixed;
   left: 0;
   right: 0;
@@ -218,14 +218,16 @@ body.ente #pin-error { color: var(--coral); }
   gap: 10px;
   animation: ente-sube 0.28s var(--sube);
 }
-:is(.ente-bienvenida, .ente-ajustes)[hidden] { display: none; }
-:is(.ente-bienvenida, .ente-ajustes) h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
-.ente-bienvenida p { margin: 0; font-size: 16px; line-height: 1.45; }
-.ente-bienvenida p.consejo { font-size: 15px; color: var(--suave); }
+:is(.ente-bienvenida, .ente-ajustes, .ente-permiso)[hidden] { display: none; }
+:is(.ente-bienvenida, .ente-ajustes, .ente-permiso) h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+:is(.ente-bienvenida, .ente-permiso) p { margin: 0; font-size: 16px; line-height: 1.45; }
+:is(.ente-bienvenida, .ente-permiso) p.consejo { font-size: 15px; color: var(--suave); }
 .ente-bienvenida .ideas { display: flex; flex-direction: column; margin: 2px 0; }
 .ente-bienvenida .idea { min-height: 48px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--linea); background: none; color: var(--ink); font-size: 17px; text-align: left; }
 .ente-ajustes .accion { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 10px 16px; border: 0; border-radius: 14px; background: var(--boton); color: var(--ink); font: inherit; font-size: 16px; text-align: left; text-decoration: none; }
 .ente-bienvenida .cerrar, .ente-ajustes .accion.cerrar { min-height: 50px; justify-content: center; border: 0; border-radius: 999px; background: var(--ink); color: #000; font-size: 17px; font-weight: 600; text-align: center; }
+.ente-permiso .opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.ente-permiso .opciones button { min-height: 50px; border: 0; border-radius: 999px; background: var(--ink); color: #000; font: inherit; font-size: 17px; font-weight: 600; }
 .ente-ajustes .accion.tenue { background: none; color: var(--suave); }
 .ente-ajustes .fila { display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-size: 16px; }
 .ente-ajustes .fila input { width: 24px; height: 24px; accent-color: var(--ente); }
@@ -302,7 +304,7 @@ body.ente #pin-error { color: var(--coral); }
 #ente-debug button { padding: 5px 8px; border-radius: 8px; border: 0; background: var(--boton); color: var(--ink); font-size: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
-  body.ente :is(#bandeja, .corro-cuerpo, .corro-dicho, .ente-bienvenida, .ente-ajustes, .gal-foto, .gal-marco, #ente-hoja, #microfono) { animation: none !important; }
+  body.ente :is(#bandeja, .corro-cuerpo, .corro-dicho, .ente-bienvenida, .ente-ajustes, .ente-permiso, .gal-foto, .gal-marco, #ente-hoja, #microfono) { animation: none !important; }
 }
 /* pantallas bajas: antes se encoge el texto que el ente */
 @media (max-height: 700px) {

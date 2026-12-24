@@ -16,6 +16,8 @@
 - Hitos 17, 18 y 19 cerrados juntos (`v0.19`, 24-dic-2026): voz nueva (la anterior se apaga el
   6-ene-2027), cuerpo 3D con interfaz nueva y estado honesto, y ayudantes que trabajan y se hablan en
   pantalla, representaciones y mapa de «vamos a pensar». Pendiente de probar en un iPhone.
+- Hito 20 cerrado (`v0.20`, 24-dic-2026): cuaderno de uso con permiso (`server/cuaderno.js`,
+  `src/ente/cuaderno.ts`, `npm run uso`). Siguiente paso: cuando haya unos días de uso, leerlo y sacar mejoras.
 - Por tandas en paralelo, cada una con su servidor: `TEST_PORT=3111 npx playwright test hito18`.
 - Siguiente: más encargos del becario (`docs/becario/encargos.md`): horarios (trenes), sitios para
   comer, PDFs. Y despliegue fijo (la URL del túnel cambia en cada arranque y rompe la app instalada).
