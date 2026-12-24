@@ -7,7 +7,8 @@
     "start": "node server/index.js",
     "test": "vite build && playwright test",
     "typecheck": "tsc --noEmit",
-    "movil": "node scripts/movil.mjs"
+    "movil": "node scripts/movil.mjs",
+    "uso": "node scripts/uso.mjs"
   },
   "repository": {
     "type": "git",

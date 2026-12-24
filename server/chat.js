@@ -6,6 +6,7 @@ import { ENTE_TOOLS, ENTE_TOOL_NAMES, newEnteState, runEnteTool, entePrompt } fr
 import { SEARCH_BLOCKED } from './fichas.js';
 import { prepararVoz } from './voice.js';
 import { desplegar } from './ayudantes.js';
+import { sigueTurno } from './cuaderno.js';
 
 export const CONFIG = {
   model: process.env.CLAUDE_MODEL || 'claude-haiku-5-5',
@@ -173,6 +174,7 @@ function runToolBlock(chat, block, send, ctx) {
   const fail = (err) => {
     if (!(err instanceof ToolInputError)) console.error(`[chat] herramienta ${block.name}:`, err?.message ?? err);
     const msg = err instanceof ToolInputError ? err.message : 'Error al ejecutar la herramienta';
+    ctx?.turno?.fallo(block.name, msg);
     return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: msg };
   };
   try {
@@ -248,7 +250,9 @@ export async function chatHandler(req, res) {
   });
   res.flushHeaders?.();
   let closed = false;
+  const turno = sigueTurno(req.markSession, { cuerpo: profile.key === 'chatEnte' ? 'ente' : 'mark', texto, foto: !!imagen });
   const send = (obj) => {
+    turno.evento(obj);
     if (!closed) res.write(`data: ${JSON.stringify(obj)}\n\n`);
   };
   const abort = new AbortController();
@@ -292,6 +296,7 @@ export async function chatHandler(req, res) {
     buscar: () => webSearchTool(profile).map((t) => ({ ...t, max_uses: 2 })),
     signal: abort.signal,
     session: req.markSession,
+    turno,
   };
   recordChat(req.markSession);
   recordFeature(`chat:${profile.key}${imagen ? ':foto' : ''}`);
@@ -374,6 +379,7 @@ export async function chatHandler(req, res) {
   }
 
   let refused = false;
+  let fin = 'ok';
   try {
     for (let attempt = 0; ; attempt++) {
       try {
@@ -393,19 +399,23 @@ export async function chatHandler(req, res) {
     // combina mensajes consecutivos del mismo rol con el siguiente mensaje del usuario
     chat.messages = trimHistory(messages);
     if (!refused) chat.turns++;
+    else fin = 'rechazado';
     send({ type: 'done' });
   } catch (err) {
     if (closed && abort.signal.aborted) {
       // interrumpido por el usuario: se guarda lo que ya dijo e hizo, para que no pierda el hilo
+      fin = 'interrumpido';
       chat.messages = trimHistory(withInterruption(messages, partial));
       chat.turns++;
     } else {
+      fin = 'error';
       chat.scene = sceneBefore;
       console.error('[chat] error:', err?.status ?? '', err?.message ?? err);
       send({ type: 'error', message: errorMessage(err) });
     }
   } finally {
     chat.busy = false;
+    turno.fin(fin);
     res.end();
   }
 }

@@ -174,6 +174,15 @@ el silencio funcionan igual que con Mark; su conversación es independiente.
 
 Detalle y lo que falta para cobrar: `docs/investigacion/10-auditoria-producto.md`.
 
+### Cuaderno de uso (hito 20)
+
+- La primera vez, el ente pregunta en cada móvil si puede guardar lo que se habla. Con un sí se guarda lo
+  que se dice, lo que contesta, las funciones y los tiempos. Con un no, solo datos técnicos sin texto
+  ni persona. Nunca se guardan la voz, las fotos ni el PIN.
+- Está en `data/uso/` de este ordenador (fuera de git), un archivo por día, 90 días como mucho.
+- `npm run uso` enseña el resumen de los últimos 7 días; `npm run uso -- 30`, el de 30.
+- En Ajustes se cambia el permiso y se borra lo guardado de ese móvil.
+
 ### El becario (hito 14)
 
 - **"Búscame una caja de PC con cristal y madera"**: busca, abre las fichas de producto en el
