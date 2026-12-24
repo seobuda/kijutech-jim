@@ -30,6 +30,12 @@ const app = express();
 app.set('trust proxy', process.env.TRUST_PROXY || 'loopback');
 app.disable('x-powered-by');
 
+// Desde internet, siempre cifrado: el PIN no puede viajar por http. (En local no hay proxy ni cabecera.)
+app.use((req, res, next) => {
+  if (req.get('x-forwarded-proto') !== 'http') return next();
+  res.redirect(308, `https://${req.get('host')}${req.originalUrl}`);
+});
+
 // Cabeceras de seguridad. La cámara y el micrófono solo para esta web; sin recursos de terceros.
 const CSP = [
   "default-src 'self'",
