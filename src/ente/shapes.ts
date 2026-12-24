@@ -2,6 +2,8 @@
 // con un brillo por punto y el sitio donde van los ojos. Las formas "de dibujo" (emoji, texto)
 // se obtienen pintándolas en un lienzo oculto y muestreando sus píxeles.
 
+import { reparte, type EscenaOrbital } from './escenas';
+
 export interface ShapePoint {
   x: number;
   y: number;
@@ -14,7 +16,10 @@ export interface ShapePoint {
 
 export type ShapeSpec =
   | { kind: 'orbe' }
-  | { kind: 'emoji'; emoji: string }
+  /** `color` (#rrggbb) solo si piden uno concreto: si no, los suyos */
+  | { kind: 'emoji'; emoji: string; color?: string }
+  /** un centro y cuerpos que giran a su alrededor */
+  | { kind: 'escena'; escena: EscenaOrbital }
   | { kind: 'texto'; texto: string }
   | { kind: 'objetos'; emoji: string; cantidad: number }
   | { kind: 'reloj' }
@@ -28,12 +33,12 @@ export type ShapeSpec =
   /** el marco de lo que enseña: rectángulo en px del escenario */
   | { kind: 'marco'; x: number; y: number; w: number; h: number };
 
-/** Silueta muestreada (para darle volumen en 3D): qué píxeles ocupa, su luz y su rojo. */
+/** Silueta muestreada (para darle volumen en 3D): qué píxeles ocupa, su luz y su color. */
 export interface Rejilla {
   res: number;
   lleno: Uint8Array;
   luz: Float32Array;
-  rojo: Float32Array;
+  rgb: Uint8Array;
   /** px de pantalla por px de muestreo, centro y caja */
   f: number;
   cx: number;
@@ -183,15 +188,15 @@ function rasterize(draw: (ctx: CanvasRenderingContext2D) => void, size: number, 
   };
   const lleno = new Uint8Array(RES * RES);
   const luz = new Float32Array(RES * RES);
-  const rojo = new Float32Array(RES * RES);
+  const rgb = new Uint8Array(RES * RES * 3);
   for (let i = 0; i < RES * RES; i++) {
     if (img[i * 4 + 3] <= 110) continue;
     const [r, g, b] = [img[i * 4], img[i * 4 + 1], img[i * 4 + 2]];
     lleno[i] = 1;
     luz[i] = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    rojo[i] = Math.max(0, Math.min(1, ((r - Math.max(g, b)) / 255) * 1.3));
+    rgb.set([r, g, b], i * 3);
   }
-  const rejilla: Rejilla = { res: RES, lleno, luz, rojo, f, cx, cy, x0, y0, x1, y1, sitios: [{ x: 0, y: 0 }] };
+  const rejilla: Rejilla = { res: RES, lleno, luz, rgb, f, cx, cy, x0, y0, x1, y1, sitios: [{ x: 0, y: 0 }] };
   return { rejilla, points: pts, box: { x0: (x0 - cx) * f, y0: (y0 - cy) * f, x1: (x1 - cx) * f, y1: (y1 - cy) * f }, rowCenter };
 }
 
@@ -247,6 +252,23 @@ export function buildShape(spec: ShapeSpec, w: number, h: number, max: number): 
       const ey = r.box.y0 + (r.box.y1 - r.box.y0) * 0.36;
       const ex = r.rowCenter(ey) ?? 0;
       return { spec, points: shuffle(polar(r.points)), eyes: { x: ex, y: ey, scale: 0.95 }, fy: 0.44, organic: 0.12, glyph: 0.95, radius: S * 0.45, rejilla: r.rejilla };
+    }
+    case 'escena': {
+      const R = S * 0.49;
+      const { centro, r, orbitas } = reparte(spec.escena, R);
+      const pts = orbPoints(centro, sp * 0.8, max * 0.4);
+      orbitas.forEach((o, i) => {
+        const a = i * 2.4 + 0.6;
+        pts.push(...orbPoints(r[i], 5, 60, Math.cos(a) * o, Math.sin(a) * o * 0.8));
+        for (let q = 0; q < 40; q++) pts.push({ x: Math.cos((q / 40) * 6.283) * o, y: Math.sin((q / 40) * 6.283) * o * 0.8, b: 0.3, a: 0, r: 1 });
+      });
+      if (spec.escena.tipo === 'galaxia')
+        for (let q = 0; q < max * 0.5; q++) {
+          const u = Math.random();
+          const h = (q % 2) * Math.PI + u * 4.4 + (Math.random() - 0.5);
+          pts.push({ x: Math.cos(h) * (centro + u * (R - centro)), y: Math.sin(h) * (centro + u * (R - centro)) * 0.8, b: 0.7 - 0.4 * u, a: h, r: u });
+        }
+      return { spec, points: shuffle(pts.slice(0, max)), eyes: { x: 0, y: -centro * 0.08, scale: Math.min(0.9, centro / 62) }, fy: 0.45, organic: 0, glyph: 0.8, radius: R };
     }
     case 'texto': {
       const t = spec.texto;

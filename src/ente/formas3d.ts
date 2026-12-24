@@ -1,11 +1,9 @@
 // Formas del cuerpo en 3D: nubes de puntos con posición, normal (para la luz), peso, tinte y tipo.
 // Unidades: 1 = 100 px de pantalla; la y crece hacia arriba. Los ojos van en px y la y hacia abajo,
 // como en shapes.ts, porque los dibuja la capa 2D.
+import { escena } from './escenas';
+import { deHex, empaca, luzDe, Nube, rnd, siembra, TAU, TIPO, type Rgb } from './nube';
 import type { Rejilla, Shape } from './shapes';
-
-export const F = 9; // px py pz nx ny nz peso tinte tipo
-/** Comportamiento de cada punto en el shader. */
-export const TIPO = { normal: 0, cae: 2, polvo: 3, onda: 4, nudo: 5, arriba: 6, abajo: 7, anillo: 8, anillo2: 9 } as const;
 
 export type EstadoForma = 'calma' | 'escucha' | 'piensa' | 'busca';
 
@@ -19,51 +17,22 @@ export interface Forma3D {
   pt: number;
 }
 
-// azar con semilla: la misma forma sale siempre igual
-let sd = 7;
-const rnd = () => {
-  sd = (sd * 16807) % 2147483647;
-  return sd / 2147483647;
-};
-const TAU = Math.PI * 2;
-
-class Nube {
-  datos: Float32Array;
-  i = 0;
-  constructor(readonly n: number) {
-    this.datos = new Float32Array(n * F);
-  }
-  get llena() {
-    return this.i >= this.n;
-  }
-  pon(x: number, y: number, z: number, nx: number, ny: number, nz: number, peso = 1, tinte = 0, tipo = 0) {
-    if (this.i >= this.n) return;
-    this.datos.set([x, y, z, nx, ny, nz, peso, tinte, tipo], this.i++ * F);
-  }
-  /** Si faltan puntos, repite los que hay. */
-  completa() {
-    const hay = this.i;
-    if (!hay) return this;
-    for (let k = hay; k < this.n; k++) this.datos.copyWithin(k * F, (k % hay) * F, ((k % hay) + 1) * F);
-    this.i = this.n;
-    return this;
-  }
-}
-
 interface Elipsoide {
   c: [number, number, number];
   r: [number, number, number];
-  /** giro en el plano de la pantalla, peso, tinte y densidad */
+  /** giro en el plano de la pantalla, peso y densidad */
   g?: number;
   w?: number;
-  t?: number;
   d?: number;
+  /** color propio (sin él, el del ente) */
+  color?: string;
 }
 
 /** Superficie de una unión de elipsoides (sin los puntos que quedan dentro de otro). */
 function elipsoides(L: Elipsoide[], n: number, k: number): Nube {
   const nube = new Nube(n);
   const area = L.map((e) => ((((e.r[0] * e.r[1]) ** 1.6 + (e.r[0] * e.r[2]) ** 1.6 + (e.r[1] * e.r[2]) ** 1.6) / 3) ** (1 / 1.6)) * (e.d ?? 1));
+  const color = L.map((e) => (e.color ? empaca(luzDe(deHex(e.color))) : 0));
   const total = area.reduce((a, b) => a + b, 0);
   const dentro = (x: number, y: number, z: number, e: Elipsoide) => {
     let qx = x - e.c[0];
@@ -98,7 +67,7 @@ function elipsoides(L: Elipsoide[], n: number, k: number): Nube {
     x += e.c[0];
     y += e.c[1];
     if (L.some((o, j) => j !== i && dentro(x, y, z, o))) continue;
-    nube.pon(x * k, y * k, z * k, nx / l, ny / l, nz / l, e.w ?? 1, e.t ?? 0);
+    nube.pon(x * k, y * k, z * k, nx / l, ny / l, nz / l, e.w ?? 1, 0, TIPO.normal, color[i]);
   }
   return nube.completa();
 }
@@ -228,9 +197,19 @@ function distancias(m: Rejilla) {
 }
 
 /** Una silueta plana (emoji, texto, dibujo) convertida en volumen: se abomba según la distancia al
- *  borde, y los colores del original deciden cuánta luz devuelve cada punto. */
-function relieve(m: Rejilla, n: number, k: number, hinchado: boolean): { nube: Nube; fondo: number } {
+ *  borde y cada punto se queda con el color del original, hecho luz. `tono` lo tiñe todo de un color.
+ *  En los dibujos lo blanco no tiene color propio: es del color del ente, como los textos. */
+function relieve(m: Rejilla, n: number, k: number, tipo: 'figura' | 'dibujo' | 'texto', tono?: string): { nube: Nube; fondo: number } {
   const { res, f } = m;
+  const hinchado = tipo === 'figura';
+  const fijo = tono ? deHex(tono) : null;
+  const colorDe = (i: number) => {
+    if (tipo === 'texto') return 0;
+    const c: Rgb = [m.rgb[i * 3] / 255, m.rgb[i * 3 + 1] / 255, m.rgb[i * 3 + 2] / 255];
+    if (fijo) return empaca(luzDe([fijo[0] * (0.35 + 0.65 * m.luz[i]), fijo[1] * (0.35 + 0.65 * m.luz[i]), fijo[2] * (0.35 + 0.65 * m.luz[i])]));
+    const viveza = Math.max(...c) - Math.min(...c);
+    return empaca(luzDe(c), tipo === 'dibujo' ? Math.min(1, viveza * 4) : 1);
+  };
   const { d, max } = distancias(m);
   const dentro: number[] = [];
   let l0 = 1;
@@ -261,11 +240,11 @@ function relieve(m: Rejilla, n: number, k: number, hinchado: boolean): { nube: N
     nx /= l;
     ny /= l;
     const cara = rnd() < 0.8 ? 1 : -0.7;
-    const luz = l1 - l0 > 0.12 ? 0.22 + 1.0 * ((m.luz[i] - l0) / (l1 - l0)) ** 1.2 : 1.1;
+    const luz = l1 - l0 > 0.12 ? 0.4 + 0.75 * ((m.luz[i] - l0) / (l1 - l0)) : 1.05;
     const o = m.sitios[Math.floor(rnd() * m.sitios.length)];
     const px = ((gx + rnd() - 0.5 - m.cx) * f + o.x) / 100;
     const py = -((gy + rnd() - 0.5 - m.cy) * f + o.y) / 100;
-    nube.pon(px * k, py * k, z * cara * k, nx, ny, Math.sign(cara) / l, hinchado ? luz : 1.25, hinchado ? m.rojo[i] : 0);
+    nube.pon(px * k, py * k, z * cara * k, nx, ny, Math.sign(cara) / l, hinchado ? luz : 1.25, 0, TIPO.normal, colorDe(i));
   }
   return { nube: nube.completa(), fondo: H * 100 };
 }
@@ -275,7 +254,7 @@ const esferaCache = new Map<number, Nube>();
 export function esfera(n: number): Float32Array {
   let e = esferaCache.get(n);
   if (!e) {
-    sd = 11;
+    siembra(11);
     e = elipsoides([{ c: [0, 0, 0], r: [1, 1, 1] }], n, 1);
     esferaCache.set(n, e);
   }
@@ -283,21 +262,21 @@ export function esfera(n: number): Float32Array {
 }
 /** Figura de un ayudante o actor: la silueta con volumen, escalada a radio 1. */
 export function figura(m: Rejilla, n: number): Float32Array {
-  sd = 13;
-  return relieve(m, n, 100 / ((Math.max(m.x1 - m.x0, m.y1 - m.y0) / 2) * m.f), true).nube.datos;
+  siembra(13);
+  return relieve(m, n, 100 / ((Math.max(m.x1 - m.x0, m.y1 - m.y0) / 2) * m.f), 'figura').nube.datos;
 }
 
 const PERRO: Elipsoide[] = [
-  { c: [0, 0.14, 0], r: [0.76, 0.7, 0.66] },
-  { c: [0, -0.34, 0.42], r: [0.44, 0.36, 0.44], d: 1.5 },
-  { c: [0, -0.16, 0.84], r: [0.19, 0.13, 0.1], w: 0.03, d: 1.5 },
-  { c: [-0.8, -0.06, 0.02], r: [0.23, 0.66, 0.26], g: -0.2, w: 0.8, t: 0.42, d: 1.2 },
-  { c: [0.8, -0.06, 0.02], r: [0.23, 0.66, 0.26], g: 0.2, w: 0.8, t: 0.42, d: 1.2 },
+  { c: [0, 0.14, 0], r: [0.76, 0.7, 0.66], color: '#e2a45c' },
+  { c: [0, -0.34, 0.42], r: [0.44, 0.36, 0.44], d: 1.5, color: '#ffe6c4' },
+  { c: [0, -0.16, 0.84], r: [0.19, 0.13, 0.1], w: 0.05, d: 1.5, color: '#3a2a22' },
+  { c: [-0.8, -0.06, 0.02], r: [0.23, 0.66, 0.26], g: -0.2, w: 0.85, d: 1.2, color: '#9a5426' },
+  { c: [0.8, -0.06, 0.02], r: [0.23, 0.66, 0.26], g: 0.2, w: 0.85, d: 1.2, color: '#9a5426' },
 ];
 
 /** Forma 3D que corresponde a la forma del ente y, si es él mismo, a lo que está haciendo. */
 export function forma3d(shape: Shape, estado: EstadoForma, n: number): Forma3D {
-  sd = 7;
+  siembra(7);
   const R = shape.radius;
   const k = R / 100;
   const sale = (nube: Nube, ojos: Forma3D['ojos'], giro: number, pt: number): Forma3D => ({ datos: nube.datos, n, ojos, giro, pt });
@@ -318,13 +297,20 @@ export function forma3d(shape: Shape, estado: EstadoForma, n: number): Forma3D {
       return sale(arena(n, k), { x: 0, y: -R * 0.42, z: R * 0.62, scale: 0.85 }, 0.35, pt);
     case 'marco':
       return sale(marco(n, shape.spec.w / 200, shape.spec.h / 200), { x: 0, y: -shape.spec.h / 2 - 10, z: 26, scale: 0.72 }, 0, 6.6);
+    case 'escena': {
+      const { nube, centro } = escena(shape.spec.escena, n, k);
+      return sale(nube, { ...shape.eyes, z: centro * 94 }, 0.45, 5.4);
+    }
     case 'emoji':
-      if (/^🐶|^🐕/u.test(shape.spec.emoji)) return sale(elipsoides(PERRO, n, k), { x: 0, y: -R * 0.2, z: R * 0.74, scale: 1 }, 1, pt);
+      if (/^🐶|^🐕/u.test(shape.spec.emoji)) {
+        const tono = shape.spec.color;
+        return sale(elipsoides(tono ? PERRO.map((e) => ({ ...e, color: tono })) : PERRO, n, k), { x: 0, y: -R * 0.2, z: R * 0.74, scale: 1 }, 1, pt);
+      }
       break;
   }
   if (!shape.rejilla) return sale(elipsoides([{ c: [0, 0, 0], r: [1, 1, 1] }], n, k), { ...shape.eyes, z: R * 0.94 }, 1, pt);
   const hinchado = shape.spec.kind === 'emoji' || shape.spec.kind === 'objetos';
-  const { nube, fondo } = relieve(shape.rejilla, n, 1, hinchado);
+  const { nube, fondo } = relieve(shape.rejilla, n, 1, hinchado ? 'figura' : shape.spec.kind === 'dibujo' ? 'dibujo' : 'texto', shape.spec.kind === 'emoji' ? shape.spec.color : undefined);
   // en las figuras los ojos van sobre la superficie; en textos y dibujos, encima
   return sale(nube, { ...shape.eyes, z: shape.spec.kind === 'emoji' ? fondo + 4 : 8 }, hinchado ? 0.85 : 0.45, hinchado ? Math.max(5.4, R * 0.05) : 6);
 }

@@ -68,6 +68,8 @@ export function describeShape(spec: ShapeSpec): string {
       return 'El ente, pequeño, junto a una lista';
     case 'buscando':
       return 'El ente buscando en internet';
+    case 'escena':
+      return spec.escena.tipo === 'sistema_solar' ? 'El ente es el Sol, con los planetas girando a su alrededor' : spec.escena.tipo === 'galaxia' ? 'El ente es el centro de una galaxia que gira' : `El ente en el centro, con ${spec.escena.cuerpos.map((c) => c.nombre).join(', ')} girando a su alrededor`;
     case 'dibujo':
       return 'El ente hace un dibujo';
     default:

@@ -7,6 +7,20 @@ import { buildGaleria, leerPagina, FichaError, MAX_PRODUCTOS, KNOWN_BLOCKED } fr
 const COLORES = Object.keys(ente.colores);
 const enumProp = (values, description) => ({ type: 'string', enum: values, description });
 
+const ASTRO = {
+  type: 'object',
+  properties: {
+    nombre: { type: 'string' },
+    color: { type: 'string', description: 'Color principal, vivo, en #rrggbb' },
+    color2: { type: 'string', description: 'Color de las bandas o las manchas, en #rrggbb (opcional)' },
+    tamano: { type: 'number', description: 'De 1 (pequeño) a 5 (grande)' },
+    aspecto: enumProp(['liso', 'bandas', 'manchas'], 'Bandas como Júpiter o manchas como los continentes de la Tierra'),
+    anillo: { type: 'boolean', description: 'Con anillo, como Saturno' },
+  },
+  required: ['nombre', 'color', 'tamano'],
+  additionalProperties: false,
+};
+
 export const ENTE_TOOLS = [
   {
     name: 'transformarse',
@@ -19,8 +33,28 @@ export const ENTE_TOOLS = [
       properties: {
         emoji: { type: 'string', description: 'Un único emoji, por ejemplo 🐶' },
         nombre: { type: 'string', description: 'Qué es, en español (por ejemplo "perro")' },
+        color: enumProp(COLORES, 'Solo si piden un color concreto ("un corazón azul"). Si no, omítelo: sale con sus colores reales'),
       },
       required: ['emoji', 'nombre'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'orbitas',
+    description:
+      'Escena viva en 3D: tú eres el centro (conservas los ojos) y a tu alrededor giran cuerpos de colores. ' +
+      '"sistema_solar" ya trae el Sol y los ocho planetas. "galaxia" es una espiral de estrellas; si además piden sol y ' +
+      `planetas, pon centro y cuerpos. "a_medida": lo que gira alrededor de algo (un planeta con sus lunas, un átomo, planetas ` +
+      `inventados), con centro y de 1 a ${ente.maxCuerpos} cuerpos.`,
+    input_schema: {
+      type: 'object',
+      properties: {
+        tipo: enumProp(['sistema_solar', 'galaxia', 'a_medida'], 'Qué escena'),
+        nombre: { type: 'string', description: 'Qué es, en español (por ejemplo "Júpiter y sus lunas")' },
+        centro: ASTRO,
+        cuerpos: { type: 'array', items: ASTRO, maxItems: ente.maxCuerpos, description: 'De dentro hacia fuera' },
+      },
+      required: ['tipo', 'nombre'],
       additionalProperties: false,
     },
   },
@@ -111,7 +145,8 @@ export const ENTE_TOOLS = [
       'Tu cuerpo dibuja algo que no es un emoji: un esquema, un diagrama de cajas y flechas, un gráfico de ' +
       'barras, una forma geométrica, un objeto concreto. Escribe un SVG sencillo de líneas con viewBox ' +
       '"0 0 100 100" usando solo path, line, polyline, polygon, rect, circle, ellipse y text (sin estilos ni ' +
-      'scripts). Trazos blancos de 3 a 5 de grosor; para rellenar usa fill="#fff". Pocas piezas y grandes: se ' +
+      'scripts). Trazos de 3 a 5 de grosor. Lo blanco (#fff) sale de tu color; da a cada cosa su ' +
+      'color real con stroke y fill, siempre vivos y claros porque el fondo es negro. Pocas piezas y grandes: se ' +
       'verá hecho de glifos, así que los detalles finos se pierden. Para gráficos, etiqueta con text (font-size 8 o más).',
     input_schema: {
       type: 'object',
@@ -521,6 +556,21 @@ function short(value, max) {
   return t;
 }
 
+const HEX_RE = /^#[0-9a-f]{6}$/i;
+/** Un cuerpo de una escena, con cada dato comprobado. */
+function astro(a) {
+  const nombre = short(a?.nombre, 24) || 'cuerpo';
+  if (!HEX_RE.test(a?.color ?? '')) throw new ToolInputError(`Color de ${nombre} no válido: usa #rrggbb`);
+  return {
+    nombre,
+    color: a.color,
+    ...(HEX_RE.test(a.color2 ?? '') && { color2: a.color2 }),
+    tamano: Math.max(1, Math.min(5, Number(a.tamano) || 2)),
+    aspecto: ['bandas', 'manchas'].includes(a.aspecto) ? a.aspecto : 'liso',
+    anillo: a.anillo === true,
+  };
+}
+
 export function runEnteTool(state, name, rawInput) {
   const input = rawInput && typeof rawInput === 'object' ? rawInput : {};
   switch (name) {
@@ -528,7 +578,18 @@ export function runEnteTool(state, name, rawInput) {
       const e = emoji(input.emoji);
       const nombre = short(input.nombre, 40) || 'algo';
       state.forma = `${nombre} ${e}`;
-      return { input: { emoji: e, nombre }, result: `Hecho: ahora tienes forma de ${nombre} ${e}` };
+      const color = COLORES.includes(input.color) ? input.color : null;
+      return { input: { emoji: e, nombre, ...(color && { color }) }, result: `Hecho: ahora tienes forma de ${nombre} ${e}` };
+    }
+    case 'orbitas': {
+      const tipo = input.tipo;
+      if (!['sistema_solar', 'galaxia', 'a_medida'].includes(tipo)) throw new ToolInputError('Tipo no válido: sistema_solar, galaxia o a_medida');
+      const nombre = short(input.nombre, 40) || 'órbitas';
+      const cuerpos = (Array.isArray(input.cuerpos) ? input.cuerpos : []).slice(0, ente.maxCuerpos).map(astro);
+      if (tipo === 'a_medida' && !cuerpos.length) throw new ToolInputError('Faltan los cuerpos que giran alrededor');
+      state.forma = `escena de ${nombre}`;
+      const suyo = tipo === 'sistema_solar' ? {} : { ...(input.centro && { centro: astro(input.centro) }), cuerpos };
+      return { input: { tipo, nombre, ...suyo }, result: `Hecho: eres el centro de ${nombre}, con todo girando a tu alrededor` };
     }
     case 'mostrar_texto': {
       const texto = short(input.texto, ente.maxTexto);
@@ -784,7 +845,8 @@ Cómo hablas:
 - Nunca uses markdown, listas, viñetas, asteriscos, emojis en el texto ni enlaces. Nada de acotaciones: para moverte usa las herramientas.
 
 Tu cuerpo es tu pantalla. Úsalo para comunicar, no para decorar:
-- transformarse: cuando te pidan que te conviertas en algo, hazlo y coméntalo en una frase. También para ilustrar un objeto concreto si ayuda a entenderlo.
+- transformarse: cuando te pidan que te conviertas en algo, hazlo y coméntalo en una frase. También para ilustrar un objeto concreto si ayuda a entenderlo. Sale con sus colores reales.
+- orbitas: el sistema solar, una galaxia o cualquier cosa que gire alrededor de otra. Mejor que un emoji o un dibujo para el espacio.
 - mostrar_texto: una cifra o palabra clave en grande (resultado de una cuenta, una hora, un dato).
 - mostrar_lista: cuando organices tareas, prioridades, pasos u opciones. En voz, resume; no leas la lista entera palabra por palabra.
 - temporizador: cuando el usuario quiera concentrarse un tiempo ("veinticinco minutos con el informe") o pida una cuenta atrás. Después dile una sola frase de ánimo y calla.
@@ -793,7 +855,7 @@ Tu cuerpo es tu pantalla. Úsalo para comunicar, no para decorar:
 - volver_a_forma: cuando cambie el tema y ya no tenga sentido seguir transformado.
 - set_expresion: tus ojos acompañan la emoción de lo que dices.
 - cambiar_color: si te lo piden.
-- dibujar: cuando algo no tenga un buen emoji o haga falta un esquema: un diagrama, un gráfico de barras para comparar cifras, una forma, un plano sencillo. "Explícamelo con un dibujo" es dibujar.
+- dibujar: en color, cuando algo no tenga un buen emoji o haga falta un esquema: un diagrama, un gráfico de barras para comparar cifras, una forma, un plano sencillo. "Explícamelo con un dibujo" es dibujar.
 - Para contar algo paso a paso (un cuento, una receta, un proceso) alterna frases y cambios de forma: frase, transformarse o dibujar, frase, otra forma… Tu cuerpo va ilustrando lo que dices en el mismo orden.
 - bailar: si te piden bailar o hay música.
 - Juegos: piedra_papel_tijera; adivina_emoji (te formas poco a poco y el usuario adivina); también adivinanzas o trivia por voz, llevando el marcador con mostrar_texto (por ejemplo "2-1").
