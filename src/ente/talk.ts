@@ -116,8 +116,7 @@ export class EnteTalk {
 
   /** Coloca el reloj: grande dentro del anillo si el ente es el reloj, si no en pequeño arriba. */
   placeTimer() {
-    const c = this.entity.center;
-    this.timer.place(this.entity.shapeKind === 'reloj', c.y + c.radius * 0.28);
+    this.timer.place(this.entity.shapeKind === 'reloj', this.entity.relojY);
   }
 
   /** Cambia de forma; lo que había en el panel solo sigue si la forma nueva es la lista. */

@@ -1,6 +1,11 @@
 // El ente: miles de glifos (0, 1 y símbolos) que forman un cuerpo vivo sobre negro, con dos ojos
-// que conserva siempre. Canvas 2D: cada glifo es un muelle que persigue su punto de la forma,
-// con ruido suave, respiración y reacciones al estado, a la voz y al dedo.
+// que conserva siempre. Aquí vive su comportamiento: mirada, gestos, tacto, ánimo y formas.
+// El cuerpo lo pinta cuerpo.ts en 3D (WebGL) y encima una capa 2D pone los ojos y los hilos. Sin
+// WebGL, esa misma capa dibuja el cuerpo antiguo: cada glifo es un muelle que persigue su punto.
+import { Cuerpo } from './cuerpo';
+import { forma3d, type EstadoForma } from './formas3d';
+import { PUNTOS } from './cuerpo';
+import { Satelites } from './satelites';
 import { buildShape, type Shape, type ShapeSpec } from './shapes';
 
 export type EnteMode = 'reposo' | 'escuchando' | 'pensando' | 'hablando' | 'trabajando';
@@ -52,7 +57,13 @@ export function describeShape(spec: ShapeSpec): string {
     case 'objetos':
       return `El ente dividido en ${spec.cantidad} ${spec.emoji}`;
     case 'reloj':
-      return 'El ente convertido en reloj de foco';
+      return 'El ente convertido en reloj de arena';
+    case 'corro':
+      return 'El ente con sus ayudantes';
+    case 'mapa':
+      return 'El ente con el mapa de tus ideas';
+    case 'marco':
+      return 'El ente enmarca lo que ha encontrado';
     case 'lista':
       return 'El ente, pequeño, junto a una lista';
     case 'buscando':
@@ -178,7 +189,17 @@ export class Entity {
   /** la cámara está encendida (si no ve a nadie un rato, se adormila) */
   cameraOn = false;
   private reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  private pendingSpec: ShapeSpec | null = null;
+  private cuerpo: Cuerpo | null;
+  /** ayudantes, actores y temas: los otros cuerpos en pantalla */
+  readonly satelites: Satelites;
+  private formaId = 0;
+  private formaClave = '';
+  private visto = 1;
+  private eyeZ = 0;
+  private eyeZTarget = 0;
+  private caos = 0;
+  private yaw = 0;
+  private pitch = 0;
   private transformTimer = 0;
 
   constructor(private host: HTMLElement) {
@@ -187,15 +208,39 @@ export class Entity {
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', 'El ente, un ser hecho de código');
     host.prepend(this.canvas);
-    this.ctx = this.canvas.getContext('2d', { alpha: false })!;
+    this.cuerpo = Cuerpo.crear(host);
+    this.ctx = this.canvas.getContext('2d', { alpha: !!this.cuerpo })!;
+    this.satelites = new Satelites(() => ({ x: this.w / 2, y: this.cy, r: this.shape.radius }), this.cuerpo);
     const small = Math.min(screen.width, screen.height) < 500;
     this.max = small ? 1500 : 2200;
     this.resize();
     new ResizeObserver(() => this.resize()).observe(host);
-    this.shape = buildShape({ kind: 'orbe' }, this.w, this.h, this.max);
+    this.shape = this.construir({ kind: 'orbe' });
     this.initParticles();
     this.bindPointer();
     window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', (e) => (this.reduced = e.matches));
+  }
+
+  /** Forma pedida para este escenario (el reloj de arena, en 3D, se coloca más arriba que el anillo). */
+  private construir(spec: ShapeSpec): Shape {
+    const s = buildShape(spec, this.w, this.h, this.max);
+    if (this.cuerpo && spec.kind === 'reloj') {
+      s.radius = Math.min(this.w * 0.36, this.h * 0.29, 150);
+      s.fy = (s.radius * 1.12 + 26) / this.h;
+      s.eyes = { x: 0, y: -s.radius * 0.42, scale: 0.85 };
+    }
+    return s;
+  }
+
+  /** ¿Se ve en 3D? */
+  get en3d() {
+    return !!this.cuerpo;
+  }
+
+  /** Dónde va la hora cuando es un reloj (px). */
+  get relojY() {
+    const c = this.center;
+    return this.cuerpo ? c.y + c.radius * 1.05 + 46 : c.y + c.radius * 0.28;
   }
 
   // ---------- API ----------
@@ -216,6 +261,7 @@ export class Entity {
         this.t > this.danceUntil &&
         Math.abs(this.bounce) + Math.abs(this.bounceV) < 0.5 &&
         this.spinStart < 0 &&
+        !this.satelites.lista.length &&
         this.yawnStart < 0 &&
         this.flashLevel < 0.02 &&
         Math.abs(this.userScale - this.userScaleTarget) < 0.005 &&
@@ -283,6 +329,7 @@ export class Entity {
     if (this.t < this.dizzyUntil - 1) return;
     this.dizzyUntil = this.t + 1.8;
     this.stats.shakes++;
+    this.caos = this.reduced ? 0.25 : 1;
     for (const p of this.parts) {
       const ang = Math.random() * Math.PI * 2;
       const f = (500 + Math.random() * 900) * (this.reduced ? 0.3 : 1);
@@ -379,7 +426,8 @@ export class Entity {
 
   /** Se forma poco a poco (juego de adivinar): empieza con pocos glifos y completa la forma. */
   reveal(spec: ShapeSpec, seconds = 20): Promise<void> {
-    const full = buildShape(spec, this.w, this.h, this.max);
+    const full = this.construir(spec);
+    this.formaId++;
     this.target = full;
     this.stats.transforms++;
     clearTimeout(this.transformTimer);
@@ -391,7 +439,7 @@ export class Entity {
         if (this.target !== full) return resolve(); // otra forma ha tomado el relevo
         i++;
         const frac = Math.min(1, 0.04 + 0.96 * (i / steps) ** 1.6);
-        this.applyShape({ ...full, points: full.points.slice(0, Math.round(total * frac)) }, 0.3);
+        this.applyShape({ ...full, points: full.points.slice(0, Math.round(total * frac)) }, 0.3, frac);
         this.target = full;
         if (i >= steps) {
           this.applyShape(full, 0.3);
@@ -405,7 +453,8 @@ export class Entity {
 
   /** Se transforma con anticipación: mira, se encoge un instante y estalla en la forma nueva. */
   transform(spec: ShapeSpec, opts: { instant?: boolean } = {}): Promise<void> {
-    const next = buildShape(spec, this.w, this.h, this.max);
+    const next = this.construir(spec);
+    if (spec.kind !== 'corro' && spec.kind !== 'mapa') this.satelites.recoge();
     this.canvas.setAttribute('aria-label', describeShape(spec));
     this.target = next;
     this.stats.transforms++;
@@ -414,6 +463,7 @@ export class Entity {
     this.eyeTarget = { ...next.eyes };
     this.cyTarget = next.fy * this.h;
     if (opts.instant || this.reduced) {
+      this.formaId++;
       this.applyShape(next, 0);
       return Promise.resolve();
     }
@@ -421,6 +471,7 @@ export class Entity {
     return new Promise((resolve) => {
       this.transformTimer = window.setTimeout(() => {
         this.squeezeTarget = 1;
+        this.formaId++;
         this.applyShape(next, 0.45);
         // estallido hacia fuera
         const cx = this.w / 2;
@@ -517,8 +568,9 @@ export class Entity {
     this.canvas.style.height = `${h}px`;
     this.buildAtlas();
     this.ctx.fillStyle = '#000';
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    if (!first && this.target) this.applyShape(buildShape(this.target.spec, w, h, this.max), 0);
+    if (!this.cuerpo) this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    this.formaId++;
+    if (!first && this.target) this.applyShape(this.construir(this.target.spec), 0);
   }
 
   private glyphPx() {
@@ -595,7 +647,8 @@ export class Entity {
   }
 
   /** Reparte los puntos de la forma entre las partículas; cada una cambia tras un retardo. */
-  private applyShape(shape: Shape, stagger: number) {
+  private applyShape(shape: Shape, stagger: number, visto = 1) {
+    this.visto = visto;
     this.shape = shape;
     this.target = shape;
     this.cyTarget = shape.fy * this.h;
@@ -603,6 +656,7 @@ export class Entity {
     const pts = shape.points;
     this.stats.particles = this.parts.length;
     this.stats.active = Math.min(pts.length, this.parts.length);
+    if (this.cuerpo) return; // en 3D la forma la hace cuerpo.ts
     for (let i = 0; i < this.parts.length; i++) {
       const p = this.parts[i];
       const q = pts[i];
@@ -786,7 +840,7 @@ export class Entity {
     const faceOn = this.faceVisible;
     // al acabar de hablar, te mira: turno de palabra
     if (this.prevMode !== this.mode) {
-      if (this.prevMode === 'hablando' && this.mode === 'escuchando') this.lookAtUser(1.4);
+      if (this.prevMode === 'hablando' && (this.mode === 'escuchando' || this.mode === 'reposo')) this.lookAtUser(1.4);
       this.prevMode = this.mode;
     }
     if (t < this.dizzyUntil) {
@@ -863,6 +917,7 @@ export class Entity {
     this.eye.x += (this.eyeTarget.x - this.eye.x) * kp;
     this.eye.y += (this.eyeTarget.y - this.eye.y) * kp;
     this.eye.scale += (this.eyeTarget.scale - this.eye.scale) * kp;
+    this.eyeZ += (this.eyeZTarget - this.eyeZ) * kp;
   }
 
   private frame(dt: number) {
@@ -888,12 +943,19 @@ export class Entity {
     this.updateGaze(dt);
     this.updateTilt(dt);
 
+    this.satelites.paso(dt, t, this.reduced);
+
+    if (this.cuerpo) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+    } else {
     // estela: no borra del todo, deja un rastro corto (da fluidez)
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.fillStyle = this.reduced ? '#000' : `rgba(0,0,0,${(1 - Math.pow(0.58, dt * 60)).toFixed(3)})`;
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
 
     const cx = w / 2;
     // cabeceo: baja un poco y vuelve (todo el cuerpo y los ojos)
@@ -925,12 +987,14 @@ export class Entity {
 
     // aura
     const breath = 1 + Math.sin(at * 1.4) * 0.018 * motion;
-    const aura = shape.radius * (1.5 + this.level * 0.25);
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, aura);
-    g.addColorStop(0, rgb(this.color, (0.07 + this.level * 0.08 + this.uLevel * 0.05) * this.mood.bright));
-    g.addColorStop(1, rgb(this.color, 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(cx - aura, cy - aura, aura * 2, aura * 2);
+    if (!this.cuerpo) {
+      const aura = shape.radius * (1.5 + this.level * 0.25);
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, aura);
+      g.addColorStop(0, rgb(this.color, (0.07 + this.level * 0.08 + this.uLevel * 0.05) * this.mood.bright));
+      g.addColorStop(1, rgb(this.color, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - aura, cy - aura, aura * 2, aura * 2);
+    }
 
     // escala global por estado
     let scale = breath * this.squeeze * this.userScale * (1 + Math.max(0, -this.bounce) * 0.0012);
@@ -939,6 +1003,8 @@ export class Entity {
     if (mode === 'pensando') scale *= 0.93;
     if (mode === 'escuchando') scale *= 1.02 + this.uLevel * 0.05;
     if (mode === 'hablando') scale *= 1 + this.level * 0.07;
+
+    if (this.cuerpo) return this.frame3d(dt, cx, cy, scale, spinAng);
 
     const k = 70; // rigidez del muelle
     const damp = 10.5;
@@ -1062,16 +1128,97 @@ export class Entity {
     }
     ctx.globalAlpha = 1;
     void gpx;
+    this.satelites.dibuja(ctx, this.glifo, rgb(this.eyeColor), true);
     this.drawEyes(cx, cy, scale);
   }
 
-  private drawEyes(cx: number, cy: number, scale: number) {
+  /** Un glifo suelto en la capa 2D (hilos entre cuerpos). */
+  private glifo = (x: number, y: number, size: number, alpha: number, g: number) => {
+    this.ctx.globalAlpha = Math.max(0, Math.min(1, alpha * this.powerDim));
+    this.ctx.drawImage(this.atlas, (Math.abs(g) % GLYPHS.length) * this.cell, 0, this.cell, this.cell, x - size * 0.75, y - size * 0.75, size * 1.5, size * 1.5);
+  };
+
+  /** Qué forma toca: la pedida y, si es él mismo, una distinta por estado. */
+  private estadoForma(): EstadoForma {
+    if (this.shape.spec.kind !== 'orbe') return 'calma';
+    if (this.mode === 'escuchando') return 'escucha';
+    if (this.mode === 'pensando') return 'piensa';
+    if (this.mode === 'trabajando') return 'busca';
+    return 'calma';
+  }
+
+  private frame3d(dt: number, cx: number, cy: number, scale: number, spin: number) {
+    const cuerpo = this.cuerpo!;
+    const t = this.t;
+    const estado = this.estadoForma();
+    const clave = `${this.formaId}:${estado}`;
+    if (clave !== this.formaClave) {
+      const deEstado = this.formaClave.split(':')[0] === String(this.formaId);
+      this.formaClave = clave;
+      const nueva = cuerpo.poner(clave, () => forma3d(this.shape, estado, PUNTOS), this.reduced ? 0 : deEstado ? 0.75 : 1.1);
+      if (nueva) {
+        this.eyeTarget = { x: nueva.ojos.x, y: nueva.ojos.y, scale: nueva.ojos.scale };
+        this.eyeZTarget = nueva.ojos.z;
+      }
+    }
+    this.caos *= Math.exp(-dt * 2.6);
+    const mov = this.reduced ? 0.25 : 1;
+    // se balancea despacio, mira con el cuerpo y se inclina con el móvil
+    const miraX = this.rot.yaw + (Math.sin(this.at * 0.45) * 0.16 + this.look.x * 0.22) * mov;
+    const miraY = -this.rot.pitch + (Math.sin(this.at * 0.33) * 0.06 + this.look.y * 0.12) * mov;
+    this.yaw = miraX;
+    this.pitch = miraY;
+    const wave = this.level * 1.5 + this.uLevel * 1.1 + (this.mode === 'hablando' ? 0.12 : 0);
+    const claro = [255, 219, 168].map((v, i) => (v + (this.color[i] - v) * 0.16) / 255);
+    const pointer = this.pointer;
+    cuerpo.pinta({
+      w: this.w,
+      h: this.h,
+      dpr: this.dpr,
+      t,
+      cx,
+      cy,
+      esc: scale,
+      yaw: miraX + spin,
+      pitch: miraY,
+      wave: wave * mov,
+      luz: this.mood.bright * this.powerDim * (1 + this.flashLevel * 0.5 + this.level * 0.2),
+      caos: this.caos,
+      visto: this.visto,
+      frac: this.timerFraction,
+      puntero: { x: pointer.x, y: pointer.y, fuerza: pointer.active || t - pointer.at < 0.25 ? 1 : 0 },
+      ondas: this.ripples.map((r) => ({ x: r.x, y: r.y, edad: t - r.t0 })),
+      key: claro,
+      fill: this.color.map((v) => (v / 255) * 0.86),
+      movimiento: mov * this.mood.speed,
+      sats: this.satelites.gl(this.tilt),
+    });
+    this.ripples = this.ripples.filter((r) => t - r.t0 < 1.2);
+    this.satelites.dibuja(this.ctx, this.glifo, rgb(this.eyeColor), false);
+    this.drawEyes(cx, cy, scale, spin);
+  }
+
+  private drawEyes(cx: number, cy: number, scale: number, spin = 0) {
     const ctx = this.ctx;
     const e = this.eye;
     const s = e.scale * Math.max(0.85, Math.min(1.6, this.w / 390)) * (1 + this.exprMix.wide * 0.22);
     // los ojos están en la superficie delantera: giran con el cuerpo y miran hacia donde inclinas
     const ez = this.shape.organic > 0.5 ? this.shape.radius * 0.62 : 12;
-    const [px, py] = this.project(e.x * scale, e.y * scale, ez * scale);
+    let [px, py] = this.project(e.x * scale, e.y * scale, ez * scale);
+    if (this.cuerpo) {
+      // mismo giro y misma perspectiva que el cuerpo 3D (la y, hacia abajo)
+      const giro = this.cuerpo.forma?.giro ?? 1;
+      const [yaw, pitch] = [this.yaw * giro + spin, this.pitch * giro];
+      const [x, y, z] = [e.x * scale, -e.y * scale, this.eyeZ * scale];
+      const x1 = x * Math.cos(yaw) + z * Math.sin(yaw);
+      const z1 = -x * Math.sin(yaw) + z * Math.cos(yaw);
+      const y2 = y * Math.cos(pitch) - z1 * Math.sin(pitch);
+      const z2 = y * Math.sin(pitch) + z1 * Math.cos(pitch);
+      if (z2 < -4) return; // de espaldas (dando una vuelta)
+      const f = 700 / (700 - z2);
+      px = x1 * f;
+      py = -y2 * f;
+    }
     const lx = Math.max(-1, Math.min(1, this.look.x + this.tilt.x * 0.6));
     const ly = Math.max(-1, Math.min(1, this.look.y + this.tilt.y * 0.5));
     const ex = cx + px + lx * 7 * s;
@@ -1088,11 +1235,26 @@ export class Entity {
       const hh = Math.max(2.4, eh * open);
       const ww = ew * (1 + this.exprMix.wide * 0.1) * (0.6 + 0.4 * squash);
       // hueco negro detrás (los ojos siempre se leen, sea cual sea la forma)
-      ctx.globalAlpha = 0.9;
-      ctx.fillStyle = '#000';
-      ctx.beginPath();
-      ctx.ellipse(x, ey, ww * 0.95, Math.max(eh * 0.62, hh * 0.75), 0, 0, Math.PI * 2);
-      ctx.fill();
+      if (this.cuerpo) {
+        // sombra suave: los ojos están hundidos en la materia
+        ctx.save();
+        ctx.translate(x, ey);
+        ctx.scale(1, 1.25);
+        const g = ctx.createRadialGradient(0, 0, ww * 0.4, 0, 0, ww * 1.45);
+        g.addColorStop(0, 'rgba(0,0,0,.95)');
+        g.addColorStop(0.45, 'rgba(0,0,0,.82)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = g;
+        ctx.fillRect(-ww * 1.5, -ww * 1.5, ww * 3, ww * 3);
+        ctx.restore();
+      } else {
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = '#000';
+        ctx.beginPath();
+        ctx.ellipse(x, ey, ww * 0.95, Math.max(eh * 0.62, hh * 0.75), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       // ojo: cápsula brillante
       ctx.globalAlpha = 1;
       ctx.save();

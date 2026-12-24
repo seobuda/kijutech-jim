@@ -9,7 +9,7 @@ body.ente {
 }
 body.ente #app { background: #000; }
 body.ente #stage { overflow: hidden; }
-.ente-canvas { position: absolute; inset: 0; display: block; }
+.ente-canvas, .ente-cuerpo { position: absolute; inset: 0; display: block; }
 
 body.ente #estado {
   background: transparent;
