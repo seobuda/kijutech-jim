@@ -53,4 +53,12 @@ test.describe('Hito 21: base de datos', () => {
       await bd.end();
     }
   });
+
+  test('desde internet, http salta a https; en local no', async () => {
+    const pide = (h: Record<string, string>) => fetch(`http://localhost:${TEST_PORT}/ente?x=1`, { headers: h, redirect: 'manual' });
+    const r = await pide({ 'X-Forwarded-Proto': 'http' });
+    expect([r.status, r.headers.get('location')]).toEqual([308, `https://localhost:${TEST_PORT}/ente?x=1`]);
+    expect((await pide({ 'X-Forwarded-Proto': 'https' })).status).toBe(200);
+    expect((await pide({})).status).toBe(200);
+  });
 });

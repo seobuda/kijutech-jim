@@ -19,8 +19,9 @@
 - Hito 20 cerrado (`v0.20`, 24-dic-2026): cuaderno de uso con permiso (`server/cuaderno.js`,
   `src/ente/cuaderno.ts`, `npm run uso`). Siguiente paso: cuando haya unos días de uso, leerlo y sacar mejoras.
 - Hito 21 cerrado (`v0.21`, 24-dic-2026): datos en PostgreSQL (`server/db.js`), imagen Docker y
-  `despliegue/compose.yaml`, ensayado entero en el PC. Siguiente: publicarlo en el NAS QNAP del usuario con
-  `ente.kijutech.com` (falta Container Station y el túnel); después, memoria y perfiles.
+  `despliegue/compose.yaml`, ensayado entero en el PC. Publicado en https://ente.kijutech.com/ente desde el Docker
+  del PC (`npm run docker`; túnel «ente» de Cloudflare). Siguiente: memoria y perfiles, y pasarlo al NAS QNAP
+  (falta Container Station): mismo túnel, se apaga aquí y se enciende allí.
   La wiki Outline de la agencia NO es de este proyecto: la monta el usuario y luego se conecta.
 - No lanzar a la vez en tandas distintas hito14, 15 y 16: comparten el puerto 3198.
 - Por tandas en paralelo, cada una con su servidor: `TEST_PORT=3111 npx playwright test hito18`.
