@@ -107,4 +107,20 @@ test.describe('Hito 18: cuerpo 3D, estado honesto e interfaz nueva', () => {
     await page.screenshot({ path: `${SHOTS}/h18-tienda.png` });
     expect(errors).toEqual([]);
   });
+
+  test('un fotograma con la hora atrasada no rompe el dibujo', async ({ page }) => {
+    const errors = watchErrors(page);
+    await loginEnte(page);
+    // al cargar con el equipo ocupado, un fotograma puede llegar con una hora anterior a la apuntada
+    await page.evaluate(async () => {
+      const e = window.__ente.entity as unknown as { last: number };
+      window.__ente.talkCtl.setMode('pensando'); // en reposo ese fotograma se salta
+      for (let i = 0; i < 20; i++) {
+        e.last = performance.now() + 1500;
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+    });
+    await page.waitForTimeout(500);
+    expect(errors).toEqual([]);
+  });
 });

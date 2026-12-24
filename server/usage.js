@@ -1,9 +1,13 @@
 // Uso y coste: lo que gasta cada sesión (Claude, voz) y límites para que un usuario —o un abuso—
-// no dispare la factura. Todo en memoria; los precios son estimaciones configurables en .env.
+// no dispare la factura. Los precios son estimaciones configurables en .env.
+// Se cuenta en memoria y se guarda en la base de datos: reiniciar no pone el gasto del día a cero.
 //
 // - Ritmo: ventana deslizante de 1 minuto por sesión y tipo de petición.
 // - Presupuesto diario por sesión (en dólares estimados) y global del servidor.
 // - Métricas de producto sin contenido: qué herramientas y funciones se usan.
+
+import { guardaSesion } from './auth.js';
+import { guardaEstado, leeEstado } from './db.js';
 
 const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : d);
 
@@ -70,6 +74,19 @@ function add(session, fields) {
     global[k] = (global[k] ?? 0) + v;
   }
   global.sessions.add(session.id);
+  guardaUso();
+  if (session.created) guardaSesion(session);
+}
+
+const guardaUso = () => guardaEstado('uso', () => ({ ...global, sessions: [...global.sessions], funciones: [...features] }), 1000);
+
+/** Al arrancar: sigue contando donde se quedó. */
+export async function cargaUso() {
+  const g = await leeEstado('uso');
+  if (!g) return;
+  const { funciones = [], sessions = [], ...dia } = g;
+  for (const [k, n] of funciones) features.set(k, n);
+  if (dia.day === today()) Object.assign(global, dia, { sessions: new Set(sessions) });
 }
 
 export function recordClaude(session, usage = {}) {
@@ -102,6 +119,7 @@ export function recordChat(session) {
 export function recordFeature(name) {
   const k = String(name).slice(0, 40);
   features.set(k, (features.get(k) ?? 0) + 1);
+  guardaUso();
 }
 
 /** ¿Puede esta sesión gastar más hoy? Devuelve el motivo si no. */

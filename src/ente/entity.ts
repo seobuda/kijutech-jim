@@ -249,7 +249,7 @@ export class Entity {
     this.last = performance.now();
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
-      const dt = Math.min(0.1, (now - this.last) / 1000);
+      const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000)); // el primer fotograma puede venir con hora anterior
       // en calma (escuchando sin voz, sin transición) dibuja a 30 fps: menos batería
       const calm =
         (this.mode === 'reposo' || this.mode === 'escuchando') &&

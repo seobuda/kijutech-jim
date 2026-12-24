@@ -459,3 +459,17 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Apagar el permiso no borra lo anterior**: hay un botón aparte, para no perderlo por un toque.
 - **Fluidez**: el móvil manda cada minuto sus imágenes por segundo y el peor tirón.
 - El análisis no es automático: `npm run uso` resume y las ideas se sacan leyéndolo.
+
+## Hito 21: base de datos y contenedores
+- **PostgreSQL y no SQLite**: lo usará más gente y puede acabar en un servidor. Misma imagen que la
+  herramienta de la agencia (`pgvector/pgvector:pg16`), que sirve para la memoria que viene después.
+- **Un solo motor en todas partes**: en el PC también es PostgreSQL (Docker, puerto 5434). Sin
+  `DATABASE_URL` el servidor funciona solo en memoria y lo avisa.
+- **Las conversaciones no se guardan**: lo promete la política. Cambiará con la memoria, y con permiso.
+- **La cookie de sesión se guarda como resumen**: leer la base no permite entrar.
+- **Cambios de esquema** por pasos numerados en `server/db.js`; un paso publicado no se edita.
+- **Un corte de golpe puede perder el último segundo** de contadores (se guardan agrupados).
+- **La imagen se hace con una lista cerrada** (`.dockerignore`): no puede llevarse `.env` ni datos.
+- **Contenedor del ente** sin escritura en disco, sin privilegios y con tope de 512 MB; la base no sale a internet.
+- **Tope de gasto de 5 $ al día** en el despliegue (20 $ en el PC), porque la dirección será pública.
+- **Arreglo**: un primer fotograma con hora anterior dejaba los ojos con radio negativo y rompía ese dibujo.

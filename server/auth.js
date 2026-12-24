@@ -1,5 +1,7 @@
-// Autenticación por PIN con sesiones en memoria (cookie httpOnly).
+// Autenticación por PIN (cookie httpOnly). Las sesiones están en memoria y, sin la conversación, en la
+// base de datos, para que un reinicio no eche a nadie.
 import crypto from 'node:crypto';
+import { consulta, guardaPronto, hayBD, olvidaPendiente } from './db.js';
 
 const COOKIE = 'mark_sid';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 días
@@ -10,8 +12,32 @@ const GLOBAL_MAX_FAILS = Number(process.env.PIN_GLOBAL_MAX_FAILS) || 30;
 const GLOBAL_WINDOW_MS = 10 * 60 * 1000;
 const MAX_SESSIONS = Number(process.env.MAX_SESSIONS) || 5000;
 
-/** Sesiones activas: id -> { id, created, data } (data guarda la conversación y el uso). */
+/** Sesiones activas: id -> { id, created, data } (data guarda la conversación y el uso).
+ *  El id es el resumen (sha256) de la cookie: quien lea la base de datos no puede entrar con él. */
 export const sessions = new Map();
+const idDe = (sid) => crypto.createHash('sha256').update(sid).digest('hex');
+
+/** Guarda la sesión: solo el uso del día y el permiso, nunca lo hablado. */
+export function guardaSesion(s) {
+  guardaPronto(`sesion:${s.id}`, async () => {
+    if (!sessions.has(s.id)) return; // se cerró mientras tanto
+    await consulta('insert into sesiones (id, creada, datos) values ($1, $2, $3) on conflict (id) do update set datos = excluded.datos', [
+      s.id, new Date(s.created), JSON.stringify({ usage: s.data.usage, cuaderno: s.data.cuaderno }),
+    ]);
+  });
+}
+async function olvidaSesion(id) {
+  sessions.delete(id);
+  olvidaPendiente(`sesion:${id}`);
+  if (hayBD) await consulta('delete from sesiones where id = $1', [id]).catch((err) => console.error('[bd] sesión:', err.message));
+}
+export async function cargaSesiones() {
+  if (!hayBD) return;
+  await consulta('delete from sesiones where creada < $1', [new Date(Date.now() - SESSION_TTL_MS)]);
+  for (const f of await consulta('select id, creada, datos from sesiones order by creada desc limit $1', [MAX_SESSIONS]).then((r) => r.reverse())) {
+    sessions.set(f.id, { id: f.id, created: f.creada.getTime(), data: f.datos });
+  }
+}
 
 function parseCookies(header = '') {
   const out = {};
@@ -36,10 +62,10 @@ function safeEqual(a, b) {
 export function getSession(req) {
   const sid = parseCookies(req.headers.cookie)[COOKIE];
   if (!sid) return null;
-  const s = sessions.get(sid);
+  const s = sessions.get(idDe(sid));
   if (!s) return null;
   if (Date.now() - s.created > SESSION_TTL_MS) {
-    sessions.delete(sid);
+    void olvidaSesion(s.id);
     return null;
   }
   return s;
@@ -50,14 +76,14 @@ export function sweepSessions(now = Date.now()) {
   let removed = 0;
   for (const [sid, s] of sessions) {
     if (now - s.created > SESSION_TTL_MS) {
-      sessions.delete(sid);
+      void olvidaSesion(sid);
       removed++;
     }
   }
   // Map conserva el orden de inserción: las primeras son las más antiguas
   for (const sid of sessions.keys()) {
     if (sessions.size <= MAX_SESSIONS) break;
-    sessions.delete(sid);
+    void olvidaSesion(sid);
     removed++;
   }
   return removed;
@@ -96,7 +122,9 @@ export function createAuth(pin) {
     }
     fails.delete(ip);
     const sid = crypto.randomBytes(24).toString('hex');
-    sessions.set(sid, { id: sid, created: Date.now(), data: {} });
+    const s = { id: idDe(sid), created: Date.now(), data: {} };
+    sessions.set(s.id, s);
+    guardaSesion(s);
     if (sessions.size > MAX_SESSIONS) sweepSessions();
     const secure = req.secure ? '; Secure' : '';
     res.setHeader(
@@ -118,9 +146,9 @@ export function createAuth(pin) {
   }
 
   /** Cierra la sesión y borra su conversación de la memoria del servidor. */
-  function logout(req, res) {
+  async function logout(req, res) {
     const sid = parseCookies(req.headers.cookie)[COOKIE];
-    if (sid) sessions.delete(sid);
+    if (sid) await olvidaSesion(idDe(sid));
     res.setHeader('Set-Cookie', `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
     res.json({ ok: true });
   }
