@@ -495,3 +495,13 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
   Las dos cifras no se comparan limpiamente: entre medias se corrigieron fallos reales (freno, temas mezclados,
   contestar de más), pero también se afinó al corrector (se le dieron las fechas y una definición más
   justa de «fuera de lugar») y se cambió una frase de la prueba (lo del celíaco pasa a pedirse expresamente).
+
+## Hito 25: formas en color y escenas con órbitas
+- **El color es luz, no pintura**: cada punto guarda el color del original (`src/ente/nube.ts`), un poco más vivo, con lo
+  oscuro aclarado y un toque del color del ente. El contorno sigue mezclando el suyo.
+- **Solo en las formas**: su cuerpo, los textos, las listas y el reloj siguen de su color. En los dibujos, lo blanco también.
+- **«Un corazón azul»**: `transformarse` admite un color, solo cuando lo piden.
+- **Escenas** (`src/ente/escenas.ts`, herramienta `orbitas`): el ente es el centro y conserva los ojos. El sistema solar está
+  hecho a mano; tamaños y distancias no van a escala (no se verían). El plano va muy abierto para que ningún planeta tape los ojos.
+- **Sin WebGL** (móviles raros) las formas siguen de un solo color; la escena se dibuja quieta.
+- **Pruebas**: el puerto 3198 lo usan hito15 y hito16 para sus propios servidores; no vale como `TEST_PORT`.

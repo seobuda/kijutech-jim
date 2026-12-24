@@ -9,6 +9,7 @@ import type { Panel } from './panel';
 import type { Gallery, Producto } from './gallery';
 import { offerNotifications, type Comparativa, type Favorites, type PriceWatch, type Sheet } from './becario';
 import type { Avisos } from './avisos';
+import { escenaDe } from './escenas';
 import { loadSvg } from './shapes';
 import type { Sfx } from './sfx';
 import type { FocusTimer } from './timer';
@@ -168,7 +169,9 @@ export class EnteTalk {
     this.acciones.push(name);
     switch (name) {
       case 'transformarse':
-        return () => this.shape({ kind: 'emoji', emoji: String(input.emoji) });
+        return () => this.shape({ kind: 'emoji', emoji: String(input.emoji), ...(input.color ? { color: ente.colores[input.color as keyof typeof ente.colores] } : {}) });
+      case 'orbitas':
+        return () => this.shape({ kind: 'escena', escena: escenaDe(input) });
       case 'mostrar_texto':
         return () => this.shape({ kind: 'texto', texto: String(input.texto) });
       case 'mostrar_objetos':

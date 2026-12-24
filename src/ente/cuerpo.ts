@@ -1,7 +1,9 @@
 // El cuerpo del ente en 3D: miles de glifos con volumen, iluminados (WebGL, sin librerías). La luz
 // está en la materia: lo que mira a la luz brilla en cálido y el contorno recoge el color del ente.
+// Si un punto trae color propio, esa luz se vuelve de su color y el contorno sigue siendo del ente.
 // Aquí solo se dibuja; quién es, qué mira y qué hace lo decide entity.ts.
-import { esfera, F, TIPO, type Forma3D } from './formas3d';
+import { esfera, type Forma3D } from './formas3d';
+import { F, mezclaColor, PLANO, situa, TIPO } from './nube';
 
 export const PUNTOS = 12000;
 const POLVO = 240;
@@ -47,8 +49,8 @@ export interface Escena {
 }
 
 const VS = `precision highp float;
-attribute vec3 a0,n0,e0,a1,n1,e1;attribute vec2 s;
-uniform vec2 res,cen;uniform float esc,pt,dpr,t,mx,wave,yaw,pitch,luz,caos,visto,frac,tg,mov;
+attribute vec3 a0,n0,a1,n1;attribute vec4 e0,e1;attribute vec2 s;
+uniform vec2 res,cen;uniform float esc,pt,dpr,t,mx,wave,yaw,pitch,luz,caos,visto,frac,tg,mov,ot;
 uniform vec3 key,fill,alerta,ptr;uniform vec3 onda[3];
 varying vec3 vc;varying float vg;
 bool es(float k,float v){return abs(k-v)<.5;}
@@ -56,11 +58,22 @@ vec3 rot(vec3 p){float c=cos(yaw),q=sin(yaw);p=vec3(p.x*c+p.z*q,p.y,-p.x*q+p.z*c
 vec3 girax(vec3 p,float a){float c=cos(a),q=sin(a);return vec3(p.x,p.y*c-p.z*q,p.y*q+p.z*c);}
 vec3 giray(vec3 p,float a){float c=cos(a),q=sin(a);return vec3(p.x*c+p.z*q,p.y,-p.x*q+p.z*c);}
 vec3 giraz(vec3 p,float a){float c=cos(a),q=sin(a);return vec3(p.x*c-p.y*q,p.x*q+p.y*c,p.z);}
+vec4 suelta(float v){return vec4(floor(v/262144.),mod(floor(v/4096.),64.),mod(floor(v/64.),64.),mod(v,64.))/63.;}
+// puntos que orbitan (igual que situa() en nube.ts): de sus datos de órbita a posición y normal
+void situa(inout vec3 a,inout vec3 n,float k){
+ if(k<9.5)return;
+ if(es(k,12.)){a=girax(giray(a,ot*.12),${PLANO});n=vec3(0.,0.,1.);return;}
+ if(es(k,10.))a=giray(a,ot*.6);
+ float h=n.y+ot*n.z,r=n.x;n=es(k,11.)?vec3(0.,.5,.87):girax(normalize(a+1e-5),${PLANO});
+ a=girax(a+vec3(cos(h),0.,sin(h))*r,${PLANO});
+}
 void main(){
+ vec3 A0=a0,N0=n0,A1=a1,N1=n1;situa(A0,N0,e0.z);situa(A1,N1,e1.z);
  float m=smoothstep(s.x*.45,s.x*.45+.55,mx);
- vec3 p=mix(a0,a1,m),n=normalize(mix(n0,n1,m)+1e-4),e=mix(e0,e1,m);
+ vec3 p=mix(A0,A1,m),n=normalize(mix(N0,N1,m)+1e-4);vec4 e=mix(e0,e1,m);
+ vec4 c0=suelta(e0.w),c1=suelta(e1.w);float ca=mix(c0.a,c1.a,m);vec3 cc=(c0.rgb*c0.a*(1.-m)+c1.rgb*c1.a*m)/max(ca,.001);
  float k=m<.5?e0.z:e1.z;float b=sin(m*3.1416);
- vec2 px;float f=1.;float vis=1.;float peso=e.x;float tin=e.y;
+ vec2 px;float f=1.;float vis=1.;float peso=e.x;float tin=max(e.y,0.);
  bool polvo=es(k,3.);
  if(polvo){
   px=vec2(fract(p.x+sin(t*.05+s.x*20.)*.02-yaw*.05*s.y),fract(p.y-t*.006*(.5+s.x)-pitch*.05*s.y))*res;
@@ -85,8 +98,9 @@ void main(){
  for(int i=0;i<3;i++){if(onda[i].z<1.2){vec2 q=px-onda[i].xy;float r=length(q)+.01;float g=(r-onda[i].z*420.*dpr)/(28.*dpr);px+=q/r*exp(-g*g)*15.*dpr*(1.-onda[i].z/1.2);}}
  gl_Position=vec4(px/res*2.-1.,0.,1.);gl_Position.y*=-1.;
  float dl=max(dot(n,normalize(vec3(-.55,.75,.62))),0.);float fr=pow(1.-max(n.z,0.),2.5);
- vec3 K=mix(key,alerta,max(tin,tg));
- vec3 c=K*pow(dl,1.25)*.82+mix(fill,alerta,tg*.6)*(.13+.75*fr*(.5+.5*max(dot(n,normalize(vec3(.8,-.5,.1))),0.)));
+ vec3 K=mix(mix(key,mix(cc,fill,.07)*(.8+.25*key),ca),alerta,max(tin,tg));vec3 L=mix(fill,mix(cc,fill,.5),ca);
+ vec3 c=K*pow(dl,1.25)*.82+mix(L,alerta,tg*.6)*(.13+.1*ca+.75*fr*(.5+.5*max(dot(n,normalize(vec3(.8,-.5,.1))),0.)));
+ c+=cc*ca*max(-e.y,0.)*(.35+.65*max(n.z,0.));
  if(polvo)c=fill*.55;
  vc=c*peso*vis*luz*(1.+b*.6);
  vg=floor(mod(s.y*97.+floor(t*(.15+s.x*.5)+s.x*9.),12.));
@@ -116,6 +130,8 @@ export class Cuerpo {
   private t0 = -99;
   private dur = 1;
   private t = 0;
+  /** tiempo de las órbitas: se acumula, para que cambiar de ritmo no las haga saltar */
+  private ot = 0;
   private vivo = false;
 
   /** null si el navegador no tiene WebGL (entonces el ente se dibuja en 2D). */
@@ -171,7 +187,7 @@ export class Cuerpo {
     if (!g.getProgramParameter(p, g.LINK_STATUS) && !g.isContextLost()) throw new Error(g.getProgramInfoLog(p) ?? 'programa');
     this.p = p;
     g.useProgram(p);
-    for (const n of ['res', 'cen', 'esc', 'pt', 'dpr', 't', 'mx', 'wave', 'yaw', 'pitch', 'luz', 'caos', 'visto', 'frac', 'tg', 'mov', 'key', 'fill', 'alerta', 'ptr', 'onda']) this.u[n] = g.getUniformLocation(p, n);
+    for (const n of ['res', 'cen', 'esc', 'pt', 'dpr', 't', 'mx', 'wave', 'yaw', 'pitch', 'luz', 'caos', 'visto', 'frac', 'tg', 'mov', 'ot', 'key', 'fill', 'alerta', 'ptr', 'onda']) this.u[n] = g.getUniformLocation(p, n);
     for (const n of ['a0', 'n0', 'e0', 'a1', 'n1', 'e1', 's']) {
       this.a[n] = g.getAttribLocation(p, n);
       g.enableVertexAttribArray(this.a[n]);
@@ -200,7 +216,7 @@ export class Cuerpo {
     this.bufPolvo = g.createBuffer()!;
     this.subir(this.bufS, this.semillas);
     const polvo = new Float32Array(POLVO * F);
-    for (let i = 0; i < POLVO; i++) polvo.set([Math.random(), Math.random(), 0, 0, 0, 1, 0.3, 0, TIPO.polvo], i * F);
+    for (let i = 0; i < POLVO; i++) polvo.set([Math.random(), Math.random(), 0, 0, 0, 1, 0.3, 0, TIPO.polvo, 0], i * F);
     this.subir(this.bufPolvo, polvo);
     this.sats.clear();
     g.enable(g.BLEND);
@@ -250,8 +266,12 @@ export class Cuerpo {
       const x = Math.min(1, Math.max(0, (mx - sx * 0.45) / 0.55));
       const m = x * x * (3 - 2 * x);
       const o = i * F;
-      for (let j = 0; j < F - 1; j++) out[o + j] = a.datos[o + j] + (z.datos[o + j] - a.datos[o + j]) * m;
-      out[o + 8] = m < 0.5 ? a.datos[o + 8] : z.datos[o + 8];
+      for (let j = 0; j < 8; j++) out[o + j] = a.datos[o + j] + (z.datos[o + j] - a.datos[o + j]) * m;
+      const [pa, pz] = [situa(a.datos, o, this.ot), situa(z.datos, o, this.ot)];
+      if (pa || pz) for (let j = 0; j < 6; j++) out[o + j] = (pa?.[j] ?? a.datos[o + j]) * (1 - m) + (pz?.[j] ?? z.datos[o + j]) * m;
+      const tipo = m < 0.5 ? a.datos[o + 8] : z.datos[o + 8];
+      out[o + 8] = tipo >= TIPO.orbita ? TIPO.normal : tipo;
+      out[o + 9] = mezclaColor(a.datos[o + 9], z.datos[o + 9], m);
       const q = [out[o] + sx - 0.5, out[o + 1] + sy - 0.5, out[o + 2] + 0.1];
       const l = Math.hypot(q[0], q[1], q[2]) || 1;
       const b = Math.sin(m * Math.PI) * (0.25 + 0.7 * sy * sy);
@@ -270,10 +290,11 @@ export class Cuerpo {
     g.bindBuffer(g.ARRAY_BUFFER, b);
     g.vertexAttribPointer(this.a[`a${sufijo}`], 3, g.FLOAT, false, F * 4, 0);
     g.vertexAttribPointer(this.a[`n${sufijo}`], 3, g.FLOAT, false, F * 4, 12);
-    g.vertexAttribPointer(this.a[`e${sufijo}`], 3, g.FLOAT, false, F * 4, 24);
+    g.vertexAttribPointer(this.a[`e${sufijo}`], 4, g.FLOAT, false, F * 4, 24);
   }
 
   pinta(o: Escena) {
+    this.ot += Math.min(0.1, Math.max(0, o.t - this.t)) * o.movimiento;
     this.t = o.t;
     if (!this.vivo || !this.A || !this.Z) return;
     const { g, u } = this;
@@ -293,6 +314,7 @@ export class Cuerpo {
     g.uniform1f(u.dpr, o.dpr);
     g.uniform1f(u.t, o.t % 3600);
     g.uniform1f(u.mov, o.movimiento);
+    g.uniform1f(u.ot, this.ot);
     g.uniform3fv(u.key, o.key);
     g.uniform3fv(u.fill, o.fill);
     g.uniform3f(u.alerta, 1, 0.36, 0.2);

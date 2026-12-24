@@ -13,6 +13,7 @@
     "blanco": "#e9f1ff"
   },
   "maxObjetos": 12,
+  "maxCuerpos": 8,
   "maxTexto": 12,
   "maxElementos": 5,
   "maxElemento": 34,

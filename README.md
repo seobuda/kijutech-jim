@@ -103,6 +103,9 @@ Un ser hecho de miles de glifos de código sobre fondo negro, con dos ojos que c
 - **Estados**: escuchando (se abre y ondula con tu voz), pensando (se encoge y gira por dentro,
   mira arriba), hablando (late con el volumen de su voz, sin boca), trabajando (anillos que giran).
 - **Se transforma** (anticipa: se encoge, estalla y se recompone en ~1 s):
+  - Las formas salen **con sus colores**, hechos de luz. "Un corazón azul" manda sobre el suyo.
+  - "Enséñame el sistema solar", "una galaxia con un sol y planetas distintos", "la Tierra con la Luna": escenas en
+    3D que giran, con el ente en el centro.
   - "Transfórmate en un perro / un cohete / una casa…": toma la forma de un emoji.
   - Cifras y palabras cortas en grande ("¿cuánto es 6 por 7?").
   - Copias de un emoji para contar ("enséñame cinco estrellas").

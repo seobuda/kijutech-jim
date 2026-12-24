@@ -29,6 +29,8 @@
   Vuelta atrás: imagen `ente:v0.23` y copia `antes-v0.24.dump` en el volumen de copias (borrarla cuando ya no
   haga falta: no caduca sola).
 - No lanzar a la vez en tandas distintas hito14, 15 y 16: comparten el puerto 3198.
+- Hito 25 cerrado (`v0.25`, 24-dic-2026): formas en color y escenas con órbitas (`src/ente/nube.ts`,
+  `src/ente/escenas.ts`, `tests/hito25-color.spec.ts`). SIN publicar: espera el visto bueno del usuario (`npm run docker`).
 - Por tandas en paralelo, cada una con su servidor: `TEST_PORT=3111 npx playwright test hito18`.
 - Siguiente: más encargos del becario (`docs/becario/encargos.md`): horarios (trenes), sitios para
   comer, PDFs. Y pasar al NAS.

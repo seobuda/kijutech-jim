@@ -26,6 +26,7 @@ import { Corro } from './corro';
 import { setupMotion } from './motion';
 import { setupMood } from './mood';
 import { FaceTracker, type HandGesture } from './face';
+import { escenaDe } from './escenas';
 import { loadSvg, type ShapeSpec } from './shapes';
 import { Sfx } from './sfx';
 import { Ambient } from './ambient';
@@ -946,6 +947,8 @@ function mountDebug() {
   const shape = (s: ShapeSpec) => () => void talk.shape(s);
   add('ente', shape({ kind: 'orbe' }));
   for (const e of ['🐶', '🐱', '🚀', '🏠', '❤️', '🌍', '☕']) add(e, shape({ kind: 'emoji', emoji: e }));
+  add('🪐 solar', shape({ kind: 'escena', escena: escenaDe({ tipo: 'sistema_solar' }) }));
+  add('🌌 galaxia', shape({ kind: 'escena', escena: escenaDe({ tipo: 'galaxia' }) }));
   add('42', shape({ kind: 'texto', texto: '42' }));
   add('14:30', shape({ kind: 'texto', texto: '14:30' }));
   add('3×🍎', shape({ kind: 'objetos', emoji: '🍎', cantidad: 3 }));
