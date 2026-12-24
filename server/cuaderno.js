@@ -1,24 +1,20 @@
-// Cuaderno de uso: lo que pasa al usar el ente, guardado en este ordenador para sacar mejoras.
+// Cuaderno de uso: lo que pasa al usar el ente, guardado en nuestra base de datos para sacar mejoras.
 //
 // - Con permiso de la persona: lo que dice, lo que contesta el ente, qué herramientas usa y cuánto tarda.
 // - Sin permiso (o sin haber contestado): solo lo técnico, sin texto y sin saber de quién es.
 // - Nunca: audio, fotos, PIN, claves ni la línea de contexto (listas, favoritos…).
 //
-// Un archivo por día en data/uso/AAAA-MM-DD.jsonl (una línea = un suceso). Se borra solo a los 90 días.
+// Una fila por suceso en la tabla `sucesos`. Se borra solo a los 90 días.
 // Se lee con `npm run uso`.
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { guardaSesion } from './auth.js';
+import { consulta, hayBD } from './db.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-export const USO_DIR = path.resolve(process.env.USO_DIR || path.resolve(__dirname, '..', 'data', 'uso'));
 const DIAS = Number(process.env.USO_DIAS) || 90;
-const ACTIVO = process.env.USO_REGISTRO !== 'off';
-const ES_DIA = /^\d{4}-\d{2}-\d{2}\.jsonl$/;
+const ACTIVO = process.env.USO_REGISTRO !== 'off' && hayBD;
 
 const corta = (v, n) => String(v ?? '').slice(0, n);
 
-// escrituras y borrados, de uno en uno: borrar no puede pisar una línea que se esté añadiendo
+// escrituras y borrados, de uno en uno: borrar no puede cruzarse con un suceso que se esté apuntando
 let cola = Promise.resolve();
 function enCola(fn) {
   const p = cola.then(fn);
@@ -31,12 +27,9 @@ export const conPermiso = (session) => !!quien(session);
 
 function apunta(session, tipo, datos) {
   if (!ACTIVO) return;
-  const ahora = new Date().toISOString();
-  const linea = JSON.stringify({ t: ahora, tipo, persona: quien(session), ...datos }) + '\n';
-  void enCola(async () => {
-    await fs.promises.mkdir(USO_DIR, { recursive: true });
-    await fs.promises.appendFile(path.join(USO_DIR, `${ahora.slice(0, 10)}.jsonl`), linea);
-  }).catch(() => undefined);
+  const t = new Date();
+  const persona = quien(session) ?? null;
+  void enCola(() => consulta('insert into sucesos (t, tipo, persona, datos) values ($1, $2, $3, $4)', [t, tipo, persona, JSON.stringify(datos)])).catch(() => undefined);
 }
 
 /** Sigue un turno de chat: se le pasan los eventos que van al navegador y al final se apunta. */
@@ -103,6 +96,7 @@ export function permisoHandler(req, res) {
   const id = String(req.body?.id ?? '');
   if (!/^[a-f0-9]{32}$/.test(id) || typeof req.body?.permiso !== 'boolean') return res.status(400).json({ error: 'Petición no válida' });
   req.markSession.data.cuaderno = { id, permiso: req.body.permiso };
+  guardaSesion(req.markSession);
   res.json({ ok: true, permiso: req.body.permiso });
 }
 
@@ -111,44 +105,22 @@ export async function borrarHandler(req, res) {
   const id = String(req.body?.id ?? '');
   if (!/^[a-f0-9]{32}$/.test(id)) return res.status(400).json({ error: 'Petición no válida' });
   try {
-    res.json({ ok: true, borradas: await enCola(() => borraDe(id)) });
+    res.json({ ok: true, borradas: ACTIVO ? await enCola(() => borraDe(id)) : 0 });
   } catch {
     res.status(500).json({ error: 'No se ha podido borrar' });
   }
 }
 
-async function archivos() {
-  try {
-    return (await fs.promises.readdir(USO_DIR)).filter((f) => ES_DIA.test(f)).sort();
-  } catch (err) {
-    if (err.code === 'ENOENT') return [];
-    throw err;
-  }
-}
-
 async function borraDe(id) {
-  let borradas = 0;
-  for (const f of await archivos()) {
-    const ruta = path.join(USO_DIR, f);
-    const lineas = (await fs.promises.readFile(ruta, 'utf8')).split('\n').filter(Boolean);
-    const quedan = lineas.filter((l) => !l.includes(`"persona":"${id}"`));
-    if (quedan.length === lineas.length) continue;
-    borradas += lineas.length - quedan.length;
-    if (quedan.length) {
-      await fs.promises.writeFile(`${ruta}.tmp`, quedan.join('\n') + '\n');
-      await fs.promises.rename(`${ruta}.tmp`, ruta);
-    } else await fs.promises.unlink(ruta);
-  }
-  return borradas;
+  return (await consulta('with b as (delete from sucesos where persona = $1 returning 1) select count(*)::int as n from b', [id]))[0].n;
 }
 
-/** Borra los días que ya han caducado: al arrancar y cada 12 horas. */
+/** Borra los sucesos caducados: al arrancar y cada 12 horas. */
 export function limpiaCuaderno(ahora = Date.now()) {
-  const limite = new Date(ahora - DIAS * 86_400_000).toISOString().slice(0, 10);
-  return enCola(async () => {
-    for (const f of await archivos()) if (f.slice(0, 10) < limite) await fs.promises.unlink(path.join(USO_DIR, f));
-  });
+  return enCola(() => consulta('delete from sucesos where t < $1', [new Date(ahora - DIAS * 86_400_000)]));
 }
+/** Al apagar: espera a lo que se esté apuntando. */
+export const terminaCuaderno = () => cola;
 export function startCuaderno() {
   if (!ACTIVO) return;
   void limpiaCuaderno().catch(() => undefined);

@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { expect, type Page, type ConsoleMessage } from '@playwright/test';
 import { TEST_PIN } from '../playwright.config';
 
@@ -11,6 +12,13 @@ export function watchErrors(page: Page): string[] {
   });
   page.on('pageerror', (e) => errors.push(String(e)));
   return errors;
+}
+
+/** Un servidor aparte con su base de datos (para probar reinicios). */
+export async function servidor(port: number, bd: string, env: Record<string, string> = {}) {
+  const srv = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(port), APP_PIN: TEST_PIN, FICHAS_LOCAL_OK: '1', AVISOS_TICK_MS: '3600000', DATABASE_URL: bd, ...env }, stdio: 'ignore' });
+  await expect.poll(() => fetch(`http://localhost:${port}/api/health`).then((r) => r.status, () => 0), { timeout: 20_000 }).toBe(200);
+  return { srv, base: `http://localhost:${port}`, parar: () => srv.kill() };
 }
 
 /** En el ente, el teclado, la cámara, la voz y los ajustes salen del botón «Escribir». */

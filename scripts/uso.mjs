@@ -1,23 +1,20 @@
-// npm run uso [-- días]: resume lo que hay en el cuaderno de uso (data/uso), por defecto los últimos 7 días.
-import fs from 'node:fs';
-import path from 'node:path';
-import { USO_DIR } from '../server/cuaderno.js';
-import { ENTE_TOOL_NAMES } from '../server/ente.js';
+// npm run uso [-- días]: resume lo que hay en el cuaderno de uso, por defecto los últimos 7 días.
+import 'dotenv/config';
 
 const dias = Number(process.argv[2]) || 7;
-const desde = new Date(Date.now() - (dias - 1) * 86_400_000).toISOString().slice(0, 10);
-const archivos = fs.existsSync(USO_DIR) ? fs.readdirSync(USO_DIR).filter((f) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f) && f.slice(0, 10) >= desde).sort() : [];
-const sucesos = archivos.flatMap((f) =>
-  fs.readFileSync(path.join(USO_DIR, f), 'utf8').split('\n').filter(Boolean).flatMap((l) => {
-    try {
-      return [JSON.parse(l)];
-    } catch {
-      return []; // línea a medias por un corte
-    }
-  }),
-);
+if (process.env.DATABASE_URL === undefined) process.env.DATABASE_URL = (await import('./bd.mjs')).urlBD(); // la de este PC
+const { abreBD, cierraBD, consulta } = await import('../server/db.js');
+const { ENTE_TOOL_NAMES } = await import('../server/ente.js');
+try {
+  if (!(await abreBD({ esperaMs: 3000 }))) throw new Error('falta DATABASE_URL');
+} catch (err) {
+  console.error(`${err.message}. En este PC se arranca con: npm run bd`);
+  process.exit(1);
+}
+const sucesos = (await consulta('select t, tipo, persona, datos from sucesos where t >= $1 order by id', [new Date(Date.now() - dias * 86_400_000)])).map(({ datos, ...s }) => ({ ...datos, ...s }));
+await cierraBD();
 if (!sucesos.length) {
-  console.log(`Todavía no hay nada apuntado en los últimos ${dias} días (${USO_DIR}).`);
+  console.log(`Todavía no hay nada apuntado en los últimos ${dias} días.`);
   process.exit(0);
 }
 

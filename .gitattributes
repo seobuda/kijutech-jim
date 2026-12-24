@@ -1,0 +1,4 @@
+# Estos archivos se usan en Linux: siempre con finales de línea de Linux
+despliegue/** text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf

@@ -1,0 +1,77 @@
+# El ente en el NAS (o en cualquier servidor con Docker). Variables: ver despliegue/ejemplo.env
+# No abre ningún puerto: solo se llega al ente por el túnel de Cloudflare.
+name: ente
+services:
+  ente:
+    image: ${IMAGEN:-ente:local}
+    restart: unless-stopped
+    depends_on:
+      bd: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://ente:${CLAVE_BD:?falta}@bd:5432/ente
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?falta}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?falta}
+      APP_PIN: ${APP_PIN:?falta}
+      # el túnel llega desde otro contenedor de esta red privada
+      TRUST_PROXY: uniquelocal
+      BUDGET_GLOBAL_DAILY: ${GASTO_DIARIO:-5}
+      TZ: Europe/Madrid
+    networks: [web, datos]
+    mem_limit: 512m
+    cpus: 1
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: &registro { driver: json-file, options: { max-size: 5m, max-file: "3" } }
+  bd:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ente
+      POSTGRES_PASSWORD: ${CLAVE_BD:?falta}
+      POSTGRES_DB: ente
+    volumes: ["${CARPETA:?falta}/bd:/var/lib/postgresql/data"]
+    networks: [datos]
+    mem_limit: 512m
+    healthcheck:
+      # por red (-h): mientras se crea por primera vez, la base aún no acepta conexiones así
+      test: ["CMD-SHELL", "pg_isready -U ente -d ente -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    logging: *registro
+  copias:
+    # una copia al día; se guardan 14
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    depends_on:
+      # espera al ente: la primera copia ya lleva sus tablas
+      ente: { condition: service_healthy }
+    environment: { PGPASSWORD: "${CLAVE_BD:?falta}" }
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        trap 'exit 0' TERM
+        while true; do
+          f=/copias/ente-$$(date +%F).dump
+          if pg_dump -h bd -U ente -Fc ente > "$$f.tmp"; then mv "$$f.tmp" "$$f" && echo "copia hecha: $$f"; else rm -f "$$f.tmp"; echo "LA COPIA HA FALLADO"; fi
+          find /copias -name 'ente-*.dump' -mtime +13 -delete
+          sleep 86400 & wait $$!
+        done
+    volumes: ["${CARPETA:?falta}/copias:/copias"]
+    networks: [datos]
+    mem_limit: 256m
+    logging: *registro
+  tunel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    profiles: [tunel]
+    command: tunnel --no-autoupdate run
+    environment: { TUNNEL_TOKEN: "${TUNEL:-}" }
+    networks: [web]
+    mem_limit: 128m
+    logging: *registro
+networks:
+  web:
+  datos: { internal: true }

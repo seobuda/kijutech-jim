@@ -179,9 +179,21 @@ Detalle y lo que falta para cobrar: `docs/investigacion/10-auditoria-producto.md
 - La primera vez, el ente pregunta en cada móvil si puede guardar lo que se habla. Con un sí se guarda lo
   que se dice, lo que contesta, las funciones y los tiempos. Con un no, solo datos técnicos sin texto
   ni persona. Nunca se guardan la voz, las fotos ni el PIN.
-- Está en `data/uso/` de este ordenador (fuera de git), un archivo por día, 90 días como mucho.
+- Está en la base de datos (tabla `sucesos`), 90 días como mucho.
 - `npm run uso` enseña el resumen de los últimos 7 días; `npm run uso -- 30`, el de 30.
 - En Ajustes se cambia el permiso y se borra lo guardado de ese móvil.
+
+### Base de datos y contenedores (hito 21)
+
+- PostgreSQL guarda lo que sobrevive a un reinicio: sesiones abiertas, gasto del día, recordatorios y
+  cuaderno de uso. Las conversaciones siguen solo en memoria, salvo el cuaderno con permiso.
+- **En este PC**: `npm run movil` arranca la base sola (hace falta Docker abierto; `npm run bd` la arranca a mano).
+  Sin Docker el ente funciona, pero no guarda nada. Las pruebas sí lo necesitan.
+- **En el NAS o un servidor**: `docker build -t ente:local .` y `despliegue/compose.yaml` con las variables de
+  `despliegue/ejemplo.env`. Incluye el ente, la base, una copia diaria (se guardan 14) y el túnel de
+  Cloudflare. No abre ningún puerto.
+- **Recuperar una copia**: `pg_restore -h bd -U ente -d ente --clean --if-exists /copias/ente-AAAA-MM-DD.dump`
+  desde el contenedor `copias`, con el ente parado.
 
 ### El becario (hito 14)
 
