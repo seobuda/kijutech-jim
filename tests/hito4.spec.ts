@@ -25,7 +25,7 @@ test.describe('Hito 4: voz de salida con sincronización de boca', () => {
     });
     console.log('TTS:', res);
     expect(res.status).toBe(200);
-    expect(res.type).toContain('audio/mpeg');
+    expect(res.type).toContain('audio/wav'); // voz nueva (Realtime API); mp3 sería el respaldo antiguo
     expect(res.bytes).toBeGreaterThan(2000);
     expect(res.seconds).toBeGreaterThan(0.5);
   });

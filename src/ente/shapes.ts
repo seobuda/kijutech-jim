@@ -20,7 +20,31 @@ export type ShapeSpec =
   | { kind: 'reloj' }
   | { kind: 'lista' }
   | { kind: 'buscando' }
-  | { kind: 'dibujo'; svg: string };
+  | { kind: 'dibujo'; svg: string }
+  /** pequeño y arriba, con sus ayudantes (o actores) debajo */
+  | { kind: 'corro' }
+  /** pequeño y arriba, con los temas de «vamos a pensar» debajo */
+  | { kind: 'mapa' }
+  /** el marco de lo que enseña: rectángulo en px del escenario */
+  | { kind: 'marco'; x: number; y: number; w: number; h: number };
+
+/** Silueta muestreada (para darle volumen en 3D): qué píxeles ocupa, su luz y su rojo. */
+export interface Rejilla {
+  res: number;
+  lleno: Uint8Array;
+  luz: Float32Array;
+  rojo: Float32Array;
+  /** px de pantalla por px de muestreo, centro y caja */
+  f: number;
+  cx: number;
+  cy: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** dónde se repite (px de pantalla) */
+  sitios: { x: number; y: number }[];
+}
 
 export interface Shape {
   spec: ShapeSpec;
@@ -35,6 +59,7 @@ export interface Shape {
   glyph: number;
   /** radio aproximado (para el aura) */
   radius: number;
+  rejilla?: Rejilla;
 }
 
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Segoe UI Symbol",sans-serif';
@@ -87,6 +112,7 @@ interface Raster {
   box: { x0: number; y0: number; x1: number; y1: number };
   /** para cada fila local (cada 1 px de muestreo), centro horizontal de lo pintado */
   rowCenter: (yLocal: number) => number | null;
+  rejilla: Rejilla;
 }
 
 /** Pinta algo en el lienzo oculto y lo convierte en puntos de tamaño `size` px. */
@@ -155,7 +181,18 @@ function rasterize(draw: (ctx: CanvasRenderingContext2D) => void, size: number, 
       }
     return n ? (sum / n - cx) * f : null;
   };
-  return { points: pts, box: { x0: (x0 - cx) * f, y0: (y0 - cy) * f, x1: (x1 - cx) * f, y1: (y1 - cy) * f }, rowCenter };
+  const lleno = new Uint8Array(RES * RES);
+  const luz = new Float32Array(RES * RES);
+  const rojo = new Float32Array(RES * RES);
+  for (let i = 0; i < RES * RES; i++) {
+    if (img[i * 4 + 3] <= 110) continue;
+    const [r, g, b] = [img[i * 4], img[i * 4 + 1], img[i * 4 + 2]];
+    lleno[i] = 1;
+    luz[i] = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    rojo[i] = Math.max(0, Math.min(1, ((r - Math.max(g, b)) / 255) * 1.3));
+  }
+  const rejilla: Rejilla = { res: RES, lleno, luz, rojo, f, cx, cy, x0, y0, x1, y1, sitios: [{ x: 0, y: 0 }] };
+  return { rejilla, points: pts, box: { x0: (x0 - cx) * f, y0: (y0 - cy) * f, x1: (x1 - cx) * f, y1: (y1 - cy) * f }, rowCenter };
 }
 
 // Dibujos SVG (herramienta "dibujar"): se cargan como imagen antes de construir la forma.
@@ -194,6 +231,11 @@ function drawEmoji(emoji: string) {
   };
 }
 
+/** Silueta de un emoji (para los cuerpos pequeños); null si el móvil no lo sabe pintar. */
+export function rejillaEmoji(emoji: string): Rejilla | null {
+  return rasterize(drawEmoji(emoji), 200, 6, 2000)?.rejilla ?? null;
+}
+
 /** Construye la forma pedida para un escenario de `w`×`h` px y como mucho `max` partículas. */
 export function buildShape(spec: ShapeSpec, w: number, h: number, max: number): Shape {
   const S = Math.min(w * 0.82, h * 0.6, 380); // tamaño de referencia
@@ -204,7 +246,7 @@ export function buildShape(spec: ShapeSpec, w: number, h: number, max: number): 
       if (!r || r.points.length < 30) return buildShape({ kind: 'orbe' }, w, h, max);
       const ey = r.box.y0 + (r.box.y1 - r.box.y0) * 0.36;
       const ex = r.rowCenter(ey) ?? 0;
-      return { spec, points: shuffle(polar(r.points)), eyes: { x: ex, y: ey, scale: 0.95 }, fy: 0.44, organic: 0.12, glyph: 0.95, radius: S * 0.45 };
+      return { spec, points: shuffle(polar(r.points)), eyes: { x: ex, y: ey, scale: 0.95 }, fy: 0.44, organic: 0.12, glyph: 0.95, radius: S * 0.45, rejilla: r.rejilla };
     }
     case 'texto': {
       const t = spec.texto;
@@ -222,7 +264,7 @@ export function buildShape(spec: ShapeSpec, w: number, h: number, max: number): 
         max,
       );
       if (!r) return buildShape({ kind: 'orbe' }, w, h, max);
-      return { spec, points: shuffle(polar(r.points)), eyes: { x: 0, y: r.box.y0 - 34, scale: 0.75 }, fy: 0.47, organic: 0.04, glyph: 0.78, radius: S * 0.5 };
+      return { spec, points: shuffle(polar(r.points)), eyes: { x: 0, y: r.box.y0 - 34, scale: 0.75 }, fy: 0.47, organic: 0.04, glyph: 0.78, radius: S * 0.5, rejilla: r.rejilla };
     }
     case 'dibujo': {
       const img = svgCache.get(spec.svg);
@@ -240,7 +282,7 @@ export function buildShape(spec: ShapeSpec, w: number, h: number, max: number): 
         max,
       );
       if (!r || r.points.length < 20) return buildShape({ kind: 'orbe' }, w, h, max);
-      return { spec, points: shuffle(polar(r.points)), eyes: { x: 0, y: r.box.y0 - 32, scale: 0.72 }, fy: 0.5, organic: 0.04, glyph: 0.8, radius: S * 0.5 };
+      return { spec, points: shuffle(polar(r.points)), eyes: { x: 0, y: r.box.y0 - 32, scale: 0.72 }, fy: 0.5, organic: 0.04, glyph: 0.8, radius: S * 0.5, rejilla: r.rejilla };
     }
     case 'objetos': {
       const n = Math.max(1, Math.min(12, spec.cantidad));
@@ -250,15 +292,17 @@ export function buildShape(spec: ShapeSpec, w: number, h: number, max: number): 
       const one = rasterize(drawEmoji(spec.emoji), cell * 0.8, Math.max(4.2, sp * 0.7), Math.floor(max / n));
       if (!one) return buildShape({ kind: 'orbe' }, w, h, max);
       const pts: { x: number; y: number; b: number }[] = [];
+      const sitios: { x: number; y: number }[] = [];
       for (let i = 0; i < n; i++) {
         const row = Math.floor(i / cols);
         const inRow = Math.min(cols, n - row * cols);
         const ox = (i % cols - (inRow - 1) / 2) * cell;
         const oy = (row - (rows - 1) / 2) * cell;
+        sitios.push({ x: ox, y: oy });
         for (const p of one.points) pts.push({ x: p.x + ox, y: p.y + oy, b: p.b });
       }
       const top = -((rows - 1) / 2) * cell + one.box.y0;
-      return { spec, points: shuffle(polar(pts)), eyes: { x: 0, y: top - 30, scale: 0.7 }, fy: 0.5, organic: 0.05, glyph: 0.8, radius: S * 0.5 };
+      return { spec, points: shuffle(polar(pts)), eyes: { x: 0, y: top - 30, scale: 0.7 }, fy: 0.5, organic: 0.05, glyph: 0.8, radius: S * 0.5, rejilla: { ...one.rejilla, sitios } };
     }
     case 'reloj': {
       // anillo: el ángulo (desde arriba, en sentido horario) dice qué parte del tiempo queda
@@ -279,6 +323,25 @@ export function buildShape(spec: ShapeSpec, w: number, h: number, max: number): 
       const R = Math.min(S * 0.17, 58);
       return { spec, points: orbPoints(R, sp * 0.8, max), eyes: { x: 0, y: -R * 0.1, scale: 0.62 }, fy: 0.14, organic: 1, glyph: 0.8, radius: R };
     }
+    case 'corro':
+    case 'mapa': {
+      const R = Math.min(S * 0.17, 54);
+      return { spec, points: orbPoints(R, sp * 0.8, max), eyes: { x: 0, y: -R * 0.1, scale: 0.62 }, fy: Math.max(0.12, (R + 22) / h), organic: 1, glyph: 0.8, radius: R };
+    }
+    case 'marco': {
+      const { w: mw, h: mh } = spec;
+      const pts: { x: number; y: number; b: number }[] = [];
+      const n = Math.min(max, 700);
+      for (let i = 0; i < n; i++) {
+        let q = (i / n) * 2 * (mw + mh);
+        const j = () => (Math.random() - 0.5) * 14;
+        if (q < mw) pts.push({ x: q - mw / 2, y: -mh / 2 + j(), b: 0.9 });
+        else if ((q -= mw) < mh) pts.push({ x: mw / 2 + j(), y: q - mh / 2, b: 0.9 });
+        else if ((q -= mh) < mw) pts.push({ x: mw / 2 - q, y: mh / 2 + j(), b: 0.9 });
+        else pts.push({ x: -mw / 2 + j(), y: mh / 2 - (q - mw), b: 0.9 });
+      }
+      return { spec, points: shuffle(polar(pts)), eyes: { x: 0, y: -mh / 2 - 12, scale: 0.7 }, fy: (spec.y + mh / 2) / h, organic: 0, glyph: 0.8, radius: Math.max(mw, mh) / 2 };
+    }
     case 'buscando': {
       // dos anillos que giran en sentidos opuestos y un núcleo: "trabajando"
       const R = S * 0.3;
@@ -298,7 +361,7 @@ export function buildShape(spec: ShapeSpec, w: number, h: number, max: number): 
     }
     case 'orbe':
     default: {
-      const R = S * 0.36;
+      const R = S * 0.39;
       return { spec: { kind: 'orbe' }, points: orbPoints(R, sp, max), eyes: { x: 0, y: -R * 0.12, scale: 1 }, fy: 0.45, organic: 1, glyph: 1, radius: R };
     }
   }

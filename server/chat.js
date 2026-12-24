@@ -4,6 +4,8 @@ import { TOOL_DEFINITIONS, CLIENT_TOOL_NAMES, newSceneState, runTool, ToolInputE
 import { recordClaude, recordChat, recordFeature } from './usage.js';
 import { ENTE_TOOLS, ENTE_TOOL_NAMES, newEnteState, runEnteTool, entePrompt } from './ente.js';
 import { SEARCH_BLOCKED } from './fichas.js';
+import { prepararVoz } from './voice.js';
+import { desplegar } from './ayudantes.js';
 
 export const CONFIG = {
   model: process.env.CLAUDE_MODEL || 'claude-haiku-5-5',
@@ -159,7 +161,7 @@ function getChatSession(markSession, profile) {
 
 /** Ejecuta una herramienta del cliente en cuanto se cierra su bloque (así llega al navegador en
  *  orden con el texto: frase, forma, frase…) y devuelve su tool_result. */
-function runToolBlock(chat, block, send) {
+function runToolBlock(chat, block, send, ctx) {
   if (!chat.profile.names.has(block.name)) {
     return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: `Herramienta desconocida: ${block.name}` };
   }
@@ -174,6 +176,15 @@ function runToolBlock(chat, block, send) {
     return { type: 'tool_result', tool_use_id: block.id, is_error: true, content: msg };
   };
   try {
+    if (block.name === 'desplegar_ayudantes') {
+      // cuenta su propio progreso (eventos "corro"); uno por mensaje, que cada uno son varias llamadas
+      if (!ctx || ctx.desplegado) throw new ToolInputError('Ya has desplegado ayudantes en este mensaje: usa lo que han traído');
+      ctx.desplegado = true;
+      return desplegar(block.input ?? {}, { ...ctx, send }).then(({ input, result }) => {
+        chat.scene.forma = `con ${input.ayudantes.length} ayudantes alrededor`;
+        return ok({ input, result });
+      }).catch(fail);
+    }
     const out = chat.profile.run(chat.scene, block.name, block.input);
     // herramientas que trabajan en el servidor (abrir páginas…): el navegador enseña que está en ello
     if (typeof out?.then === 'function') {
@@ -202,11 +213,11 @@ function workingDetail(block) {
 }
 
 /** Ejecuta (o espera) las herramientas de un mensaje y devuelve los tool_result (uno por tool_use). */
-async function toolResults(chat, message, send, done = new Map()) {
+async function toolResults(chat, message, send, done = new Map(), ctx) {
   const results = [];
   for (const block of message.content) {
     if (block.type !== 'tool_use') continue;
-    results.push(await (done.get(block.id) ?? runToolBlock(chat, block, send)));
+    results.push(await (done.get(block.id) ?? runToolBlock(chat, block, send, ctx)));
   }
   return results;
 }
@@ -221,12 +232,13 @@ export async function chatHandler(req, res) {
   const imagen = typeof req.body?.imagen === 'string' ? req.body.imagen.replace(/^data:image\/jpeg;base64,/, '') : '';
   if (imagen && (imagen.length > 3_000_000 || !/^[A-Za-z0-9+/]+=*$/.test(imagen))) return res.status(400).json({ error: 'La foto no es válida' });
   // contexto de la app (hora, cámara, temporizador…): una línea corta delante del mensaje
-  const contexto = typeof req.body?.contexto === 'string' ? req.body.contexto.replace(/[\r\n[\]]+/g, ' ').trim().slice(0, 400) : '';
+  const contexto = typeof req.body?.contexto === 'string' ? req.body.contexto.replace(/[\r\n[\]]+/g, ' ').trim().slice(0, 1400) : '';
   const chat = getChatSession(req.markSession, profile);
   // al interrumpir, el turno anterior tarda unos milisegundos en cerrarse: se le espera un poco
   for (let i = 0; i < 20 && chat.busy; i++) await new Promise((r) => setTimeout(r, 100));
   if (chat.busy) return res.status(409).json({ error: 'Todavía estoy respondiendo' });
   chat.busy = true;
+  if (!req.body?.mudo) prepararVoz(profile.key === 'chatEnte');
 
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -274,6 +286,13 @@ export async function chatHandler(req, res) {
   // lo que va llegando de la vuelta en curso, por si el usuario interrumpe a medias
   let partial = { blocks: [], text: '', ran: null };
   let searches = 0;
+  const ctx = {
+    client: getClient(),
+    model: CONFIG.model,
+    buscar: () => webSearchTool(profile).map((t) => ({ ...t, max_uses: 2 })),
+    signal: abort.signal,
+    session: req.markSession,
+  };
   recordChat(req.markSession);
   recordFeature(`chat:${profile.key}${imagen ? ':foto' : ''}`);
 
@@ -305,7 +324,7 @@ export async function chatHandler(req, res) {
           partial.text = '';
         } else if (block.type === 'tool_use') {
           partial.blocks.push(block);
-          ran.set(block.id, runToolBlock(chat, block, emit));
+          ran.set(block.id, runToolBlock(chat, block, emit, ctx));
         } else if (block.type === 'server_tool_use' && block.name === 'web_search') {
           send({ type: 'search', query: String(block.input?.query ?? '') });
         } else if (block.type === 'web_search_tool_result') {
@@ -345,7 +364,7 @@ export async function chatHandler(req, res) {
       const hasToolUse = message.content.some((b) => b.type === 'tool_use');
       if (!hasToolUse) return; // end_turn u otra parada final
       if (message.stop_reason === 'max_tokens') throw new Error('Respuesta cortada (max_tokens) con una herramienta a medias');
-      messages.push({ role: 'user', content: await toolResults(chat, message, emit, ran) });
+      messages.push({ role: 'user', content: await toolResults(chat, message, emit, ran, ctx) });
       if (closed) {
         // interrumpido mientras trabajaba una herramienta: lo de esta vuelta ya está en messages
         partial = { blocks: [], text: '', ran: null };

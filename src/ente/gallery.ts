@@ -34,6 +34,8 @@ export class Gallery {
   stats = { cargadas: 0, fallidas: 0 };
   /** al tocar una tarjeta o cerrar la ficha (para el contexto de Claude) */
   onChange: () => void = () => {};
+  /** Ha pasado a otro producto. */
+  onPase: () => void = () => {};
   /** 'productos' (lo que ha traído el ente) o 'favoritos' */
   modo: 'productos' | 'favoritos' = 'productos';
   /** favoritos y vigilados (los conecta main.ts) */
@@ -70,12 +72,23 @@ export class Gallery {
     if (this.visible) this.render();
   }
 
+  /** Dónde está la foto que se ve (px del escenario): ahí se pone el ente de marco. */
+  get hueco(): { x: number; y: number; w: number; h: number } | null {
+    const pista = this.root.querySelector<HTMLElement>('.gal-pista');
+    const i = pista ? Math.round(pista.scrollLeft / Math.max(1, pista.clientWidth)) : 0;
+    const f = this.root.querySelectorAll<HTMLElement>(this.abierto ? '.gal-marco' : '.gal-ficha > .gal-foto')[this.abierto ? 0 : i];
+    const p = this.root.parentElement;
+    if (!f || !p || this.root.hidden) return null;
+    const [a, b] = [f.getBoundingClientRect(), p.getBoundingClientRect()];
+    return { x: (b.width - f.offsetWidth) / 2, y: a.top - b.top, w: f.offsetWidth, h: f.offsetHeight };
+  }
+
   private heart(p: Producto) {
     const b = el('button', 'gal-fav') as HTMLButtonElement;
     b.type = 'button';
     const paint = () => {
       const on = this.isFav(p.url);
-      b.textContent = on ? '♥' : '♡';
+      b.textContent = on ? 'Guardado' : 'Guardar';
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
       b.setAttribute('aria-label', on ? 'Quitar de favoritos' : 'Guardar en favoritos');
@@ -134,7 +147,7 @@ export class Gallery {
       box.replaceChildren();
       if (k >= p.fotos.length) {
         box.classList.add('vacia');
-        box.append(el('span', '', '{ sin foto }'));
+        box.append(el('span', '', 'Sin foto'));
         return;
       }
       box.append(this.img(p.fotos[k], p.nombre, () => tryAt(k + 1)));
@@ -167,9 +180,10 @@ export class Gallery {
     if (this.abierto) return this.renderDetail(this.items[this.abierto - 1], this.abierto);
 
     const head = el('div', 'gal-cabecera');
-    head.append(el('h2', '', this.titulo || 'Lo que he encontrado'), el('span', 'gal-cuenta', `${this.items.length}`));
+    const cuenta = el('span', 'gal-cuenta', this.items.length ? `1 de ${this.items.length}` : '0');
+    head.append(el('h2', '', this.titulo || 'Lo que he encontrado'), cuenta);
     if (!this.items.length) {
-      this.root.append(head, el('p', 'gal-vacia', this.modo === 'favoritos' ? 'Aún no hay favoritos. Toca ♡ en una ficha para guardarla.' : 'No hay nada que enseñar.'));
+      this.root.append(head, el('p', 'gal-vacia', this.modo === 'favoritos' ? 'Aún no hay favoritos. Toca «Guardar» en una ficha.' : 'No hay nada que enseñar.'));
       return;
     }
     const pista = el('div', 'gal-pista');
@@ -178,18 +192,27 @@ export class Gallery {
       card.tabIndex = 0;
       card.setAttribute('role', 'button');
       card.setAttribute('aria-label', `${i + 1}. ${p.nombre}${p.precio ? `, ${p.precio}` : ''}. Toca para ver sus fotos`);
-      card.style.animationDelay = `${i * 90}ms`;
       const foto = this.photoBox(p);
-      foto.append(el('span', 'gal-n', String(i + 1)));
       if (p.fotos.length > 1) foto.append(el('span', 'gal-nfotos', `${p.fotos.length} fotos`));
-      foto.append(this.heart(p));
-      if (this.isWatched(p.url)) foto.append(el('span', 'gal-vigila', '🔔 vigilando'));
+      if (this.isWatched(p.url)) foto.append(el('span', 'gal-vigila', 'Vigilo su precio'));
       const datos = el('div', 'gal-datos');
       if (p.nota) datos.append(el('span', 'gal-nota', p.nota));
       datos.append(el('div', 'gal-nombre', p.nombre));
       const fila = el('div', 'gal-fila');
-      fila.append(el('span', 'gal-precio', p.precio || (p.esProducto === false ? 'página' : 'sin precio')), this.shopLink(p, 'Abrir ↗'));
-      datos.append(fila, this.meta(p));
+      fila.append(el('span', 'gal-precio', p.precio || (p.esProducto === false ? 'página' : 'sin precio')), this.shopLink(p, 'Ver tienda'));
+      const botones = el('div', 'gal-botones');
+      if (this.items.length > 1) {
+        const otra = el('button', 'gal-otra', 'Otra') as HTMLButtonElement;
+        otra.type = 'button';
+        otra.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const k = (i + 1) % this.items.length;
+          pista.scrollTo({ left: k * pista.clientWidth, behavior: 'smooth' });
+        });
+        botones.append(otra);
+      }
+      botones.append(this.heart(p));
+      datos.append(fila, this.meta(p), botones);
       card.append(foto, datos);
       const go = () => this.open(i + 1);
       card.addEventListener('click', go);
@@ -201,6 +224,18 @@ export class Gallery {
       });
       pista.append(card);
     });
+    let visto = 0;
+    pista.addEventListener(
+      'scroll',
+      () => {
+        const i = Math.round(pista.scrollLeft / Math.max(1, pista.clientWidth));
+        if (i === visto) return;
+        visto = i;
+        cuenta.textContent = `${i + 1} de ${this.items.length}`;
+        this.onPase(); // cada foto tiene su alto: el marco la sigue
+      },
+      { passive: true },
+    );
     this.root.append(head, pista);
   }
 
@@ -210,13 +245,13 @@ export class Gallery {
     back.type = 'button';
     back.setAttribute('aria-label', 'Volver a la galería');
     back.addEventListener('click', () => this.open(0));
-    const counter = el('span', 'gal-cuenta', `${n} / ${this.items.length}`);
+    const counter = el('span', 'gal-cuenta', `${n} de ${this.items.length}`);
     top.append(back, counter);
 
     const fotos = el('div', 'gal-fotos');
     const contador = el('span', 'gal-contador');
     const fotosOk = p.fotos.slice();
-    const setCount = () => (contador.textContent = fotosOk.length > 1 ? `${this.fotoActual + 1} / ${fotosOk.length}` : '');
+    const setCount = () => (contador.textContent = fotosOk.length > 1 ? `${this.fotoActual + 1} de ${fotosOk.length}` : '');
     p.fotos.forEach((src) => {
       const slide = el('div', 'gal-foto grande');
       slide.append(
@@ -225,7 +260,7 @@ export class Gallery {
           fotosOk.splice(fotosOk.indexOf(src), 1);
           if (!fotosOk.length) {
             const vacia = el('div', 'gal-foto grande vacia');
-            vacia.append(el('span', '', '{ sin foto }'));
+            vacia.append(el('span', '', 'Sin foto'));
             fotos.append(vacia);
           }
           setCount();
@@ -246,14 +281,16 @@ export class Gallery {
     );
     setCount();
     const marco = el('div', 'gal-marco');
-    marco.append(fotos, contador, this.heart(p));
+    marco.append(fotos, contador);
 
     const datos = el('div', 'gal-datos');
     if (p.nota) datos.append(el('span', 'gal-nota', p.nota));
     datos.append(el('div', 'gal-nombre grande', p.nombre));
     const fila = el('div', 'gal-fila');
-    fila.append(el('span', 'gal-precio', p.precio || 'sin precio'), this.shopLink(p, 'Ver en la tienda ↗'));
-    datos.append(fila, this.meta(p));
+    fila.append(el('span', 'gal-precio', p.precio || 'sin precio'), this.shopLink(p, 'Ver en la tienda'));
+    const botones = el('div', 'gal-botones');
+    botones.append(this.heart(p));
+    datos.append(fila, this.meta(p), botones);
     this.root.append(top, marco, datos);
   }
 

@@ -5,13 +5,13 @@ import { apiFetch } from '../chat/session';
 const WELCOME_KEY = 'ente-bienvenida';
 
 /** Ideas que enseñan lo que sabe hacer (una por función). */
-export const IDEAS: { texto: string; icono: string }[] = [
-  { icono: '🐉', texto: 'Transfórmate en un dragón' },
-  { icono: '⏱', texto: 'Ayúdame a concentrarme 25 minutos' },
-  { icono: '📝', texto: 'Hazme una lista para organizar mi día' },
-  { icono: '✏️', texto: 'Dibuja una casa' },
-  { icono: '✊', texto: 'Juguemos a piedra, papel o tijera' },
-  { icono: '🔎', texto: '¿Qué noticias hay hoy?' },
+export const IDEAS: { texto: string }[] = [
+  { texto: 'Vamos a pensar' },
+  { texto: 'Prepárame un fin de semana en Oporto con tus ayudantes' },
+  { texto: 'Represéntame cómo una vacuna enseña al cuerpo' },
+  { texto: 'Ayúdame a concentrarme 25 minutos' },
+  { texto: 'Búscame unos auriculares por menos de 100 euros' },
+  { texto: 'Transfórmate en un dragón' },
 ];
 
 function readFlag(key: string) {
@@ -64,20 +64,14 @@ export class Product {
     this.offline = this.make('div', 'ente-offline');
     this.offline.hidden = navigator.onLine !== false;
     this.offline.setAttribute('role', 'status');
-    this.offline.textContent = 'sin conexión · lo que digas no me llegará';
+    this.offline.textContent = 'Sin conexión: lo que digas no me llegará';
     // las hojas, sobre toda la app (y por debajo de la pantalla del PIN); el aviso, dentro del escenario
     document.body.append(this.welcome, this.sheet);
     root.append(this.offline);
     window.addEventListener('online', () => (this.offline.hidden = true));
     window.addEventListener('offline', () => (this.offline.hidden = false));
 
-    const btn = this.make('button', 'ente-ajustes-btn') as HTMLButtonElement;
-    btn.id = 'ajustes';
-    btn.type = 'button';
-    btn.textContent = '⚙';
-    btn.setAttribute('aria-label', 'Ajustes');
-    btn.addEventListener('click', () => this.openSettings());
-    root.append(btn);
+    document.getElementById('ajustes')!.addEventListener('click', () => void this.openSettings());
   }
 
   private make(tag: string, cls: string) {
@@ -100,12 +94,12 @@ export class Product {
     const p = this.make('p', '');
     p.textContent = force
       ? 'Toca una o dímelo con tus palabras.'
-      : 'Hablas conmigo por voz o escribiendo. Me transformo, te ayudo a concentrarte y a organizarte, busco cosas y juego. Soy una inteligencia artificial: puedo equivocarme.';
+      : 'Háblame o escríbeme. Pienso contigo, busco cosas y, si el trabajo es grande, saco ayudantes que lo hacen por partes. Soy una inteligencia artificial: puedo equivocarme.';
     const ul = this.make('div', 'ideas');
     for (const idea of IDEAS) {
       const b = this.make('button', 'idea') as HTMLButtonElement;
       b.type = 'button';
-      b.textContent = `${idea.icono}  ${idea.texto}`;
+      b.textContent = idea.texto;
       b.addEventListener('click', () => {
         this.stats.ideas++;
         this.closeWelcome();
@@ -114,7 +108,7 @@ export class Product {
       ul.append(b);
     }
     const tip = this.make('p', 'consejo');
-    tip.textContent = 'Mantén pulsado el micro para hablar, o toca «Conversación» para hablar sin tocar nada.';
+    tip.textContent = 'El micrófono está cerrado hasta que lo tocas. En «Escribir» tienes el teclado, la cámara y los ajustes.';
     const close = this.make('button', 'cerrar') as HTMLButtonElement;
     close.type = 'button';
     close.textContent = 'Empezar';
@@ -134,7 +128,7 @@ export class Product {
     const s = this.sheet;
     s.replaceChildren();
     const h = this.make('h2', '');
-    h.textContent = 'ajustes';
+    h.textContent = 'Ajustes';
 
     const toggle = (label: string, get: () => boolean, set: (on: boolean) => void) => {
       const row = this.make('label', 'fila');
@@ -150,7 +144,7 @@ export class Product {
     };
 
     const uso = this.make('div', 'uso');
-    uso.textContent = 'uso de hoy: …';
+    uso.textContent = 'Uso de hoy: …';
     void this.loadUsage(uso);
 
     const action = (label: string, fn: () => void, cls = '') => {
@@ -226,14 +220,14 @@ export class Product {
       const pct = Math.round((1 - u.restante) * 100);
       el.replaceChildren();
       const t = this.make('div', '');
-      t.textContent = u.limite > 0 ? `uso de hoy: ${pct}% · ${u.mensajes} mensajes` : `uso de hoy: ${u.mensajes} mensajes`;
+      t.textContent = u.limite > 0 ? `Uso de hoy: ${pct}% · ${u.mensajes} mensajes` : `Uso de hoy: ${u.mensajes} mensajes`;
       const bar = this.make('div', 'barra');
       const fill = this.make('i', '');
       fill.style.width = `${Math.min(100, pct)}%`;
       bar.append(fill);
       el.append(t, bar);
     } catch {
-      el.textContent = 'uso de hoy: no disponible';
+      el.textContent = 'Uso de hoy: no disponible';
     }
   }
 }
