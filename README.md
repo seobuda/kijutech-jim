@@ -189,6 +189,8 @@ Detalle y lo que falta para cobrar: `docs/investigacion/10-auditoria-producto.md
   cuaderno de uso. Las conversaciones siguen solo en memoria, salvo el cuaderno con permiso.
 - **En este PC**: `npm run movil` arranca la base sola (hace falta Docker abierto; `npm run bd` la arranca a mano).
   Sin Docker el ente funciona, pero no guarda nada. Las pruebas sí lo necesitan.
+- **Como en el NAS, pero en este PC**: `npm run docker` lo monta entero en http://localhost:3050/ente y lo deja en
+  marcha. `npm run docker -- stop` lo para; después de cambiar el código, `npm run docker` lo actualiza.
 - **En el NAS o un servidor**: `docker build -t ente:local .` y `despliegue/compose.yaml` con las variables de
   `despliegue/ejemplo.env`. Incluye el ente, la base, una copia diaria (se guardan 14) y el túnel de
   Cloudflare. No abre ningún puerto.
