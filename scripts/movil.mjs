@@ -147,7 +147,7 @@ async function main() {
   console.log('\n\x1b[1m\x1b[32m  ✅ El ente está listo. Ábrelo en el móvil:\x1b[0m\n');
   console.log(`     \x1b[1m${url}\x1b[0m\n`);
   qrcode.generate(url, { small: true }, (qr) => console.log(qr.replace(/^/gm, '     ')));
-  console.log('  El PIN es el de APP_PIN en tu .env. Pulsa Ctrl+C para parar.\n');
+  console.log('  Entra con tu cuenta (la primera vez se crea con el APP_PIN de tu .env). Pulsa Ctrl+C para parar.\n');
   fs.writeFileSync('.movil-url', url + '\n');
 }
 

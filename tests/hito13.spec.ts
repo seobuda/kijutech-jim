@@ -123,8 +123,9 @@ test.describe('Hito 13: producto', () => {
       for (let i = 0; i < 7; i++) codes.push((await prueba('00000000', `10.0.0.${i}`)).status);
       expect(codes.slice(0, 5)).toEqual([401, 401, 401, 401, 401]);
       expect(codes[5]).toBe(429); // cambiar la IP inventada no sirve
+      // (con el intento de entrar antes de que hubiera cuentas, van 6)
       // ataque repartido entre muchas IP reales: a los 30 fallos en 10 min se cierra para todos
-      for (let i = 0; i < 25; i++) expect((await prueba('00000000', 'x', `198.51.100.${i}`, `nadie${i}`)).status).toBe(401);
+      for (let i = 0; i < 24; i++) expect((await prueba('00000000', 'x', `198.51.100.${i}`, `nadie${i}`)).status).toBe(401);
       expect((await prueba(CLAVE, 'x', '192.0.2.1', 'jefa')).status).toBe(429);
       // admin: con el token correcto da el resumen (sin contenido)
       const adm = await fetch(`${base}/api/admin/uso`, { headers: { 'x-admin-token': 'token-de-prueba-123' } });
@@ -184,7 +185,7 @@ test.describe('Hito 13: producto', () => {
     await loginEnte(page);
     await abreBandeja(page);
     await page.locator('#ajustes').click();
-    const sheet = page.locator('.ente-ajustes');
+    const sheet = page.getByRole('dialog', { name: 'Ajustes' });
     await expect(sheet).toBeVisible();
     await expect(sheet.locator('.uso')).toContainText('% ·');
     await page.waitForTimeout(400); // fin de la animación de entrada

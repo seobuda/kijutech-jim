@@ -11,7 +11,8 @@
     "bd": "node scripts/bd.mjs",
     "docker": "node scripts/docker.mjs",
     "uso": "node scripts/uso.mjs",
-    "clave": "node scripts/clave.mjs"
+    "clave": "node scripts/clave.mjs",
+    "medir-memoria": "node scripts/medir-memoria.mjs"
   },
   "repository": {
     "type": "git",

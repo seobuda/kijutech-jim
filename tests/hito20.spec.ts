@@ -89,7 +89,7 @@ test.describe('Hito 20: cuaderno de uso', () => {
 
     await abreBandeja(page);
     await page.locator('#ajustes').click();
-    const hoja = page.locator('.ente-ajustes');
+    const hoja = page.getByRole('dialog', { name: 'Ajustes' });
     const sw = hoja.locator('label', { hasText: 'Ayudar a mejorarme' }).locator('input');
     await expect(sw).toBeChecked();
     await sw.click();

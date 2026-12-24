@@ -130,6 +130,15 @@ test.describe('Hito 24: cuentas', () => {
     for (const t of ['recuerdos', 'mensajes', 'temas', 'retratos', 'cosas', 'sucesos', 'sesiones']) expect((await bd.query(`select 1 from ${t} where persona_id = $1`, [ana.id])).rows, t).toEqual([]);
   });
 
+  test('una oficina entera puede entrar a la vez; y muchos intentos a la vez sobre una cuenta se frenan', async () => {
+    const gente = await Promise.all(Array.from({ length: 8 }, (_, i) => persona(`P${i}`)));
+    const prueba = async (usuario: string, clave: string) => (await fetch(`${BASE}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.77' }, body: JSON.stringify({ usuario, clave }) })).status;
+    expect(await Promise.all(gente.map((p) => prueba(p.usuario, CLAVE)))).toEqual(gente.map(() => 200));
+    const codigos = await Promise.all(Array.from({ length: 20 }, (_, i) => prueba(gente[0].usuario, `mala-clave-${i}`)));
+    expect(codigos.filter((c) => c === 401).length).toBeLessThanOrEqual(7); // cinco, más los dos que ya se estaban calculando
+    expect(codigos.filter((c) => c === 429).length).toBeGreaterThanOrEqual(13);
+  });
+
   test('la persona borra su cuenta con su clave', async () => {
     const ana = await persona('Ana');
     await siembra(ana.id, 'vanadio');

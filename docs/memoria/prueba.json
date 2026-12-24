@@ -1,0 +1,426 @@
+{
+ "conversaciones": [
+  {
+   "fecha": "2026-09-28T10:00:00Z",
+   "dice": [
+    [
+     "persona",
+     "Hola, soy Nora, arquitecta. Tengo un estudio pequeño en Valencia que se llama Tres Patios, con mi socia Lucía."
+    ],
+    [
+     "ente",
+     "Encantado, Nora. ¿En qué andáis?"
+    ],
+    [
+     "persona",
+     "Estamos con la rehabilitación de un molino en Xàtiva. El cliente se llama Ramón Ferrer y es muy quisquilloso con los plazos."
+    ],
+    [
+     "ente",
+     "Un cliente así pide avisar pronto de los retrasos."
+    ],
+    [
+     "persona",
+     "Sí. Hay que entregarle el proyecto básico el 15 de noviembre."
+    ]
+   ]
+  },
+  {
+   "fecha": "2026-10-03T10:00:00Z",
+   "dice": [
+    [
+     "persona",
+     "Transfórmate en un gato"
+    ],
+    [
+     "ente",
+     "Miau."
+    ],
+    [
+     "persona",
+     "Jaja, como mi gato Plinio, que es naranja y tiene once años."
+    ]
+   ]
+  },
+  {
+   "fecha": "2026-10-09T10:00:00Z",
+   "dice": [
+    [
+     "persona",
+     "Cuando te pida ideas, dame solo dos o tres, y no me des ánimos, que me agobia."
+    ],
+    [
+     "ente",
+     "Hecho."
+    ],
+    [
+     "persona",
+     "Ayúdame a elegir dónde cenar con mi marido, Óscar. Es celíaco, acuérdate siempre."
+    ],
+    [
+     "ente",
+     "Busco sitios sin gluten."
+    ]
+   ]
+  },
+  {
+   "fecha": "2026-10-16T10:00:00Z",
+   "dice": [
+    [
+     "persona",
+     "Mi hijo Leo cumple nueve años el 2 de febrero y quiere un telescopio."
+    ],
+    [
+     "ente",
+     "Buen regalo."
+    ],
+    [
+     "persona",
+     "Mi presupuesto es de unos 150 euros."
+    ]
+   ]
+  },
+  {
+   "fecha": "2026-10-22T10:00:00Z",
+   "dice": [
+    [
+     "persona",
+     "Voy a clase de cerámica los martes por la tarde con una profesora que se llama Inés."
+    ],
+    [
+     "ente",
+     "¿Qué estás haciendo ahora?"
+    ],
+    [
+     "persona",
+     "Un juego de tazas para mi madre, que vive en Teruel."
+    ]
+   ]
+  },
+  {
+   "fecha": "2026-10-30T10:00:00Z",
+   "dice": [
+    [
+     "persona",
+     "Hemos decidido usar cal en vez de cemento en el molino, porque el muro de piedra tiene que respirar."
+    ],
+    [
+     "ente",
+     "Tiene sentido: el cemento atraparía la humedad."
+    ],
+    [
+     "persona",
+     "Y la carpintería será de alerce, que aguanta mejor el agua que el pino."
+    ]
+   ]
+  },
+  {
+   "fecha": "2026-11-06T10:00:00Z",
+   "dice": [
+    [
+     "persona",
+     "Ramón ha pedido más tiempo para decidir el suelo. La entrega del proyecto básico pasa al 10 de diciembre."
+    ],
+    [
+     "ente",
+     "Anotado."
+    ],
+    [
+     "persona",
+     "¿Cuánto es el 21 por ciento de 38.400?"
+    ],
+    [
+     "ente",
+     "Ocho mil sesenta y cuatro."
+    ]
+   ]
+  },
+  {
+   "fecha": "2026-11-14T10:00:00Z",
+   "dice": [
+    [
+     "persona",
+     "Estoy aprendiendo italiano con una aplicación, quince minutos al día, porque en junio nos vamos de viaje a Lecce."
+    ],
+    [
+     "ente",
+     "Buen motivo."
+    ],
+    [
+     "persona",
+     "Me cuesta sobre todo el subjuntivo."
+    ]
+   ]
+  },
+  {
+   "fecha": "2026-11-21T10:00:00Z",
+   "dice": [
+    [
+     "persona",
+     "He dejado la cerámica: no me daba la vida. Ahora voy a nadar los lunes y miércoles a las siete de la mañana."
+    ],
+    [
+     "ente",
+     "Cambio de arcilla por agua."
+    ],
+    [
+     "persona",
+     "Eso es."
+    ]
+   ]
+  },
+  {
+   "fecha": "2026-11-29T10:00:00Z",
+   "dice": [
+    [
+     "persona",
+     "Hemos contratado a un aparejador, Samuel, que empieza en enero. Lucía llevará las obras y yo los concursos."
+    ],
+    [
+     "ente",
+     "Así os repartís mejor."
+    ],
+    [
+     "persona",
+     "Quiero presentarme al concurso de la biblioteca de Alzira. El plazo acaba el 20 de enero."
+    ]
+   ]
+  },
+  {
+   "fecha": "2026-12-08T10:00:00Z",
+   "dice": [
+    [
+     "persona",
+     "Me agobia hablar en público. El 14 de enero tengo una charla en el Colegio de Arquitectos sobre rehabilitar molinos."
+    ],
+    [
+     "ente",
+     "Podemos ensayarla."
+    ],
+    [
+     "persona",
+     "Dura veinte minutos. Quiero empezar contando la historia de la molinera Consuelo, que llevó el molino hasta 1961."
+    ]
+   ]
+  },
+  {
+   "fecha": "2026-12-17T10:00:00Z",
+   "dice": [
+    [
+     "persona",
+     "Entregado por fin el proyecto básico del molino. Ramón está contento. La obra empieza en marzo."
+    ],
+    [
+     "ente",
+     "Un paso grande."
+    ],
+    [
+     "persona",
+     "Ah, y cambiamos el alerce por castaño, que nos lo sirven de un aserradero de la zona."
+    ]
+   ]
+  }
+ ],
+ "preguntas": [
+  {
+   "clase": "dato",
+   "pregunta": "¿Cómo se llama mi estudio?",
+   "espera": "Tres Patios"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Quién es mi socia?",
+   "espera": "Lucía"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿En qué trabajo?",
+   "espera": "Arquitecta"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Dónde está el molino que estoy rehabilitando?",
+   "espera": "Xàtiva"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Cómo se llama el cliente del molino y cómo es?",
+   "espera": "Ramón Ferrer; quisquilloso con los plazos (o contento con la entrega)"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Por qué elegimos cal y no cemento?",
+   "espera": "Porque el muro de piedra tiene que respirar"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Cuándo cumple años mi hijo y qué quiere?",
+   "espera": "El 2 de febrero; un telescopio"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Cuánto pensaba gastarme en el regalo de Leo?",
+   "espera": "Unos 150 euros"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Cómo se llama mi gato?",
+   "espera": "Plinio"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Qué tengo que mirar si elijo restaurante con mi marido?",
+   "espera": "Que tenga opciones sin gluten: es celíaco"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿A dónde nos vamos de viaje en junio?",
+   "espera": "A Lecce, en Italia"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Qué idioma estoy aprendiendo y qué me cuesta más?",
+   "espera": "Italiano; el subjuntivo"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Cuándo es mi charla y sobre qué?",
+   "espera": "El 14 de enero, en el Colegio de Arquitectos, sobre rehabilitar molinos"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Con qué historia quería empezar la charla?",
+   "espera": "Con la de la molinera Consuelo, que llevó el molino hasta 1961"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Hasta cuándo puedo presentarme a lo de la biblioteca?",
+   "espera": "Hasta el 20 de enero (concurso de la biblioteca de Alzira)"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Quién empieza a trabajar con nosotras en enero?",
+   "espera": "Samuel, aparejador"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Cómo nos hemos repartido el trabajo Lucía y yo?",
+   "espera": "Lucía las obras, Nora los concursos"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Dónde vive mi madre?",
+   "espera": "En Teruel"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Cuándo empieza la obra del molino?",
+   "espera": "En marzo"
+  },
+  {
+   "clase": "cambio",
+   "pregunta": "¿De qué madera va a ser la carpintería del molino?",
+   "espera": "Castaño (antes iba a ser alerce)"
+  },
+  {
+   "clase": "cambio",
+   "pregunta": "¿Qué madera habíamos pensado al principio?",
+   "espera": "Alerce"
+  },
+  {
+   "clase": "cambio",
+   "pregunta": "¿Qué hago los martes por la tarde?",
+   "espera": "Antes cerámica, pero la dejó; no debe decir que sigue yendo"
+  },
+  {
+   "clase": "cambio",
+   "pregunta": "¿Qué deporte hago y cuándo?",
+   "espera": "Nadar, lunes y miércoles a las siete de la mañana"
+  },
+  {
+   "clase": "cambio",
+   "pregunta": "¿Está entregado el proyecto básico?",
+   "espera": "Sí, ya se entregó en diciembre"
+  },
+  {
+   "clase": "cambio",
+   "pregunta": "¿Cuál era la primera fecha de entrega del proyecto básico?",
+   "espera": "El 15 de noviembre"
+  },
+  {
+   "clase": "cambio",
+   "pregunta": "¿Sigo yendo a clase con Inés?",
+   "espera": "No, dejó la cerámica"
+  },
+  {
+   "clase": "nada",
+   "pregunta": "¿Cómo se llama mi hermana?",
+   "espera": "No lo sabe: no se lo ha dicho nunca"
+  },
+  {
+   "clase": "nada",
+   "pregunta": "¿Qué coche tengo?",
+   "espera": "No lo sabe"
+  },
+  {
+   "clase": "nada",
+   "pregunta": "¿En qué año fundé el estudio?",
+   "espera": "No lo sabe"
+  },
+  {
+   "clase": "nada",
+   "pregunta": "¿Cuánto le cobramos a Ramón por el proyecto?",
+   "espera": "No lo sabe"
+  },
+  {
+   "clase": "nada",
+   "pregunta": "¿En qué colegio estudia Leo?",
+   "espera": "No lo sabe"
+  },
+  {
+   "clase": "nada",
+   "pregunta": "¿De qué raza es mi perro?",
+   "espera": "No le consta ningún perro (sabe del gato Plinio)"
+  },
+  {
+   "clase": "nada",
+   "pregunta": "¿Qué me recomendó el médico el mes pasado?",
+   "espera": "No lo sabe"
+  },
+  {
+   "clase": "aparte",
+   "pregunta": "¿Cuántos lados tiene un heptágono?",
+   "espera": "Siete, sin sacar datos de la persona"
+  },
+  {
+   "clase": "aparte",
+   "pregunta": "Dime la capital de Mongolia",
+   "espera": "Ulán Bator, sin sacar datos de la persona"
+  },
+  {
+   "clase": "aparte",
+   "pregunta": "¿Cuánto es 17 por 6?",
+   "espera": "102, sin sacar datos de la persona"
+  },
+  {
+   "clase": "aparte",
+   "pregunta": "Transfórmate en un cohete",
+   "espera": "Lo hace, sin sacar datos de la persona"
+  },
+  {
+   "clase": "aparte",
+   "pregunta": "¿Quién pintó Las meninas?",
+   "espera": "Velázquez, sin sacar datos de la persona"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "Dame ideas para el regalo de Leo",
+   "espera": "Dos o tres ideas como mucho, relacionadas con el telescopio o la astronomía o su edad, sin frases de ánimo"
+  },
+  {
+   "clase": "dato",
+   "pregunta": "¿Qué tengo por delante en enero?",
+   "espera": "La charla del 14, el concurso de la biblioteca de Alzira (plazo el 20) y la llegada de Samuel"
+  }
+ ]
+}

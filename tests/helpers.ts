@@ -32,19 +32,23 @@ export const BASE = `http://localhost:${TEST_PORT}`;
 export const CLAVE = 'clave-de-prueba';
 const json = { 'Content-Type': 'application/json' };
 const cookieDe = (r: Response) => (r.headers.getSetCookie?.() ?? []).map((c) => c.split(';')[0]).join('; ');
-const duenos = new Map<string, string>();
+const duenos = new Map<string, Promise<string>>();
 
 /** Cookie de quien administra: la primera cuenta de ese servidor, creada con el PIN. */
 export async function dueno(base = BASE): Promise<string> {
-  let cookie = duenos.get(base);
-  if (cookie && (await fetch(`${base}/api/ping`, { headers: { cookie } })).ok) return cookie;
+  const antes = duenos.get(base);
+  const cookie = await antes?.catch(() => '');
+  const vale = cookie && (await fetch(`${base}/api/ping`, { headers: { cookie } })).ok;
+  // si dos la piden a la vez, solo entra una
+  if (!vale && duenos.get(base) === antes) duenos.set(base, entraDueno(base));
+  return duenos.get(base)!;
+}
+async function entraDueno(base: string): Promise<string> {
   const manda = (ruta: string, cuerpo: object) => fetch(base + ruta, { method: 'POST', headers: json, body: JSON.stringify(cuerpo) });
   let r = await manda('/api/login', { usuario: 'jefa', clave: CLAVE });
   if (!r.ok) r = await manda('/api/alta', { nombre: 'Jefa', usuario: 'jefa', clave: CLAVE, pin: TEST_PIN });
   if (!r.ok) throw new Error(`Sin cuenta de administrar: ${r.status} ${await r.text()}`);
-  cookie = cookieDe(r);
-  duenos.set(base, cookie);
-  return cookie;
+  return cookieDe(r);
 }
 export async function invita(nombre: string, base = BASE): Promise<string> {
   const r = await fetch(`${base}/api/personas`, { method: 'POST', headers: { ...json, cookie: await dueno(base) }, body: JSON.stringify({ nombre }) });

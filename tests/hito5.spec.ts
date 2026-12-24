@@ -71,7 +71,7 @@ test.describe('Hito 5: voz de entrada con pulsar para hablar', () => {
     test.skip(!ffmpeg || !fs.existsSync(ffmpeg), 'ffmpeg-static no disponible para generar audio/mp4');
     await entraEnte(page);
     const mp3 = await (await page.request.post('/api/tts', { data: { texto: 'Me gustan mucho las pelotas de colores.' } })).body();
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mark-ios-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ente-ios-'));
     const { execFileSync } = await import('node:child_process');
     fs.writeFileSync(path.join(dir, 'in.mp3'), mp3);
     // mismo contenedor y códec que graba MediaRecorder en iOS Safari
@@ -89,7 +89,7 @@ test.describe('Hito 5: voz de entrada con pulsar para hablar', () => {
     test.setTimeout(180_000);
     await entraEnte(page);
     const { wav, seconds } = await ttsAsWav(page, 'Hola, conviértete en un gato, por favor.');
-    const wavPath = path.join(os.tmpdir(), `mark-mic-${Date.now()}.wav`);
+    const wavPath = path.join(os.tmpdir(), `ente-mic-${Date.now()}.wav`);
     fs.writeFileSync(wavPath, wav);
 
     // navegador con micrófono falso que "dice" la frase generada por TTS
@@ -137,7 +137,8 @@ test.describe('Hito 5: voz de entrada con pulsar para hablar', () => {
       await abreBandeja(p);
       await p.locator('#silencio').click(); // silencio para ir rápido
       await expect(btn).toBeEnabled({ timeout: 30_000 });
-      await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      const box2 = (await btn.boundingBox())!; // con la bandeja abierta, el botón está más arriba
+      await p.mouse.move(box2.x + box2.width / 2, box2.y + box2.height / 2);
       await p.mouse.down();
       await p.mouse.up();
       await p.waitForTimeout(600);

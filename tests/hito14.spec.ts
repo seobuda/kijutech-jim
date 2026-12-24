@@ -12,7 +12,7 @@ const loginEnte = entraEnte;
 // --- Una tienda de mentira en localhost: dos fichas con JSON-LD, una con solo Open Graph, fotos PNG ---
 const SHOP_PORT = 3199;
 const SHOP = `http://localhost:${SHOP_PORT}`;
-const PNG_A = fs.readFileSync('public/icon-512.png');
+const PNG_A = fs.readFileSync('public/ente-192.png');
 const PNG_B = fs.readFileSync('public/ente-512.png');
 
 const pagina = (head: string) => `<!doctype html><html><head><meta charset="utf-8">${head}</head><body><h1>Tienda</h1></body></html>`;
