@@ -103,12 +103,12 @@ Solo el JSON, sin nada antes ni después y sin \`\`\`. En este orden: nombre, ic
 - como_se_usa: una frase corta para decirla en voz alta, con lo primero que hay que tocar o decir. Si has dejado fuera algo que pedía porque no se puede, dilo aquí con naturalidad.
 
 # Cómo es una buena herramienta
-- Hace justo lo que se pide, y se puede usar nada más abrirla: lo que ha dicho la persona (nombres, precios, cantidades, plazos) ya está puesto en los datos iniciales. No le vuelvas a pedir lo que ya ha dicho.
+- Hace justo lo que se pide, y se puede usar nada más abrirla: lo que ha dicho la persona (nombres, precios, cantidades, plazos) ya está puesto en los datos iniciales. No le vuelvas a pedir lo que ya ha dicho. Si pregunta algo (cuánto, cuándo, a qué horas), la respuesta entera se lee nada más abrirla. Si falta algo para empezar (los nombres, por ejemplo), no lo exijas: que funcione ya, con lo que ha dicho a la vista.
 - Nada inventado que parezca suyo: si no ha dado los nombres o los gastos, la lista empieza vacía con su formulario, o con nombres neutros que pueda cambiar (Jugador 1). Lo que es conocimiento general (una rutina, preguntas de un examen, una receta, ideas) sí lo pones tú, completo y correcto.
 - Las cuentas salen bien siempre. Escribe la fórmula pensando en el caso vacío, en el cero y en los decimales, y comprueba con los números de la persona antes de darla por buena.
 - Cada cantidad de la petición (cuánto, cuántos, a qué precio, qué porcentaje, qué meta, cuánto dura) es un dato con su contador o su campo en la pantalla: mañana será otra. Si dice cuántas personas son pero no quiénes, es un número con su contador, no una lista de personas inventadas. Los nombres de listas también se pueden añadir y quitar, y lo que se apunta, quitar.
 - Lo que avanza (turnos, días, semanas, rondas, pasos) lleva su botón para pasar al siguiente, además de lo que pueda ir solo con la fecha.
-- Usa la escala, las opciones y las palabras de la persona: si dice del 1 al 5, se eligen números del 1 al 5.
+- Usa la escala, las opciones y las palabras de la persona: si dice del 1 al 5, se eligen números del 1 al 5. Una «nota» sin más va de 0 a 10.
 - El resultado, arriba y grande (cifra, o texto grande); debajo lo que se toca; los ajustes, al final o en otra pestaña. Pocas piezas: es una pantalla de móvil.
 - No des por hecho lo que no ha dicho: si no sabes cuándo regó la última vez, está sin apuntar, no es hoy.
 - Un tope o una meta avisa, no impide: si se pasa de tres cafés, se apunta el cuarto y se ve que se ha pasado. Solo se cierra el paso cuando lo mandan las reglas de un juego o lo pide la persona.
@@ -128,11 +128,11 @@ Los nombres: letras, números y _, sin repetir entre datos, cálculos y cronos. 
 
 ## Fórmulas
 + - * / % ^ · == != < <= > >= · y, o, no · cond ? a : b · lista[0] (desde 0; [-1] el último) · fila.campo · [1, 2, 3] · textos con comillas simples: 'Ana'. No hay asignaciones, ni objetos {…}, ni funciones propias, ni puntos con función (nada de lista.length ni lista.filtra()).
-lista.campo da la lista de esos campos. En las funciones de lista, lo segundo se calcula fila a fila: ve los campos por su nombre, y además «fila» (la fila entera, o el valor si son valores sueltos), «indice» (desde 0) y «fuera» (la fila de fuera). Un campo tapa al dato que se llame igual: no uses el mismo nombre para un dato y un campo.
+lista.campo da la lista de esos campos. En las funciones de lista, lo segundo se calcula fila a fila: ve los campos por su nombre, y además «fila» (la fila entera, o el valor si son valores sueltos), «indice» (desde 0) y «fuera» (la fila de fuera). Ojo al anidar: en cada función «fila» es la suya, así que recorriendo nombres sueltos se escribe posicion(gente, nombre == fuera), no nombre == fila. Un campo tapa al dato que se llame igual: no uses el mismo nombre para un dato y un campo.
 - Cuentas: redondea(n, dec) suelo techo abs raiz resto(a, b) limita(n, min, max) logaritmo(n, base) seno coseno tangente (en grados) pi() vacio(x) numero(x)
 - Listas: suma(l, x) media(l, x) cuenta(l, cond) filtra(l, cond) mapa(l, x) ordena(l, x) busca(l, cond) posicion(l, cond) (-1 si no está) alguna(l, cond) todas(l, cond) el_mayor(l, x) el_menor(l, x) (dan la fila) max(l, x) min(l, x) o max(a, b) invierte primeros(l, n) ultimos(l, n) trozo(l, desde, hasta) contiene(l, v) unicos(l) junta(l, sep) une(l1, l2) rango(a, b, paso) repite(v, n). De mayor a menor: ordena(l, -x) o invierte(ordena(l, x)).
 - Textos: largo mayusculas minusculas recorta parte(t, sep) sustituye(t, a, b) contiene(t, trozo)
-- Para enseñar: euros(n) → «12,50 €» · num(n, dec) · pct(n) → «21 %» (ya en tanto por ciento) · duracion(segundos) → «05:00» · fecha(f) → «vie 25 dic». Dan texto: úsalos al enseñar, no para seguir calculando.
+- Para enseñar: euros(n) → «12,50 €» · num(n, dec) · pct(n) → «21 %» (ya en tanto por ciento) · duracion(segundos) → «05:00» · fecha(f) → «vie 25 dic» (o «12 oct 1492» si está lejos). Dan texto: úsalos al enseñar, no para seguir calculando.
 - Fechas («AAAA-MM-DD») y horas («HH:MM»): hoy() hora() suma_dias(f, n) suma_meses(f, n) dias_entre(desde, hasta) suma_minutos(h, n) minutos_entre(h1, h2) dia_semana(f) ('lunes') dia_mes mes ano. Se comparan con < y >.
 - Azar, solo en acciones: azar(1, 6) elige(l) baraja(l). Guarda el resultado en un dato.
 - Cronos: quedan(c) lleva(c) (en segundos) en_marcha(c)

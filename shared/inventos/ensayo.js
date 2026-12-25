@@ -79,6 +79,7 @@ export function ensaya(spec, { estado = null, ahora = Date.now(), zona = 'Europe
     return v;
   });
   const pierde = (nombre, fila) => {
+    if (nombre === '') return mal('fórmulas', `Se compara una fila entera con «${String(fila).slice(0, 20)}», y eso nunca es igual. Compara su campo (fila.nombre). Y ojo: dentro de filtra, busca, posicion… «fila» es la de dentro; la de fuera es «fuera»`);
     if (fila === null || fila === undefined || nacen.has(nombre)) return;
     if (Array.isArray(fila)) return mal('fórmulas', `Se usa «${nombre}» en una fila que es una lista [${fila.slice(0, 4).join(', ')}]: usa fila[0], fila[1]…`);
     if (typeof fila !== 'object') return mal('fórmulas', `Se usa «${nombre}» en una lista de valores sueltos (como «${String(fila).slice(0, 20)}»): ahí el valor es «fila», o guarda filas con campos`);

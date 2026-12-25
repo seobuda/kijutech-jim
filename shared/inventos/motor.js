@@ -609,6 +609,8 @@ export function ejecuta(inv, estado, que, opciones = {}) {
     }
     return Number.isInteger(i) && i >= -xs.length && i < xs.length ? (i < 0 ? xs.length + i : i) : -1;
   };
+  // -1 escrito tal cual es la última; si sale de una cuenta (posicion(…) que no encuentra nada), ninguna
+  const cual = (xs, formula, v) => (typeof v === 'number' && v < 0 && !/^\s*-\s*\d+\s*$/.test(formula) ? -1 : posicion(xs, v));
   const efectos = [];
   const ctx = contexto(inv, nuevo, ent, { azar: true, extra: opciones.extra });
   let vueltas = 0;
@@ -622,7 +624,7 @@ export function ejecuta(inv, estado, que, opciones = {}) {
         const v = guardable(ev(p.valor));
         const d = nuevo.datos;
         if (p.fila !== undefined) {
-          const i = posicion(d[p.pon], ev(p.fila));
+          const i = cual(d[p.pon], p.fila, ev(p.fila));
           if (i < 0) continue; // una fila que no existe: no hay nada que cambiar
           if (p.campo !== undefined) {
             if (!esObj(d[p.pon][i])) d[p.pon][i] = {};
@@ -651,7 +653,7 @@ export function ejecuta(inv, estado, que, opciones = {}) {
           const ast = analiza(p.donde);
           nuevo.datos[p.quita] = xs.filter((x, i) => !cierto(evalua(ast, ctx, ambito(x, i, filas))));
         } else {
-          const i = posicion(xs, ev(p.fila));
+          const i = cual(xs, p.fila, ev(p.fila));
           if (i >= 0) xs.splice(i, 1);
         }
         cambia();

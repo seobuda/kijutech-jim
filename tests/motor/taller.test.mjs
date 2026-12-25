@@ -46,6 +46,7 @@ test('el ensayo encuentra lo que la comprobación no ve', () => {
   assert.match(con({ datos: { a: [{ x: 1 }], b: [{ w: 2 }] }, pantalla: [{ tipo: 'cifra', valor: 'suma(a, w)' }] }), /«w» en una fila que no lo tiene/);
   assert.match(con({ datos: { a: ['uno'], b: [{ nombre: 'z' }] }, pantalla: [{ tipo: 'lista', de: 'a', texto: '{nombre}' }] }), /valores sueltos/);
   assert.match(con({ datos: { n: 0 }, pantalla: [{ tipo: 'cifra', valor: '10 / n' }] }), /Protégelo/);
+  assert.match(con({ datos: { a: [{ q: 'Ana' }], b: ['Ana'] }, pantalla: [{ tipo: 'lista', de: 'b', texto: '{posicion(a, q == fila)}' }] }), /la de fuera es «fuera»/);
   assert.match(con({ datos: { n: 0 }, acciones: { a: [{ pon: 'n', valor: 'n' }] }, pantalla: [{ tipo: 'boton', texto: 'Suma', haz: 'a' }] }), /«Suma» no hace nada/);
   assert.match(con({ datos: { n: 0 }, pantalla: [{ tipo: 'texto', texto: 'nunca', si: 'n > 0' }] }), /no se ve nada/);
   assert.equal(con(DADO), '');

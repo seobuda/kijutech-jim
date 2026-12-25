@@ -358,10 +358,12 @@ export const FUNCIONES = {
   dia_mes: f(1, 1, ([a]) => new Date(dia(a)).getUTCDate()),
   mes: f(1, 1, ([a]) => new Date(dia(a)).getUTCMonth() + 1),
   ano: f(1, 1, ([a]) => new Date(dia(a)).getUTCFullYear()),
-  fecha: f(1, 1, ([a]) => {
+  // una fecha lejana lleva el año en vez del día de la semana
+  fecha: f(1, 1, ([a], c) => {
     const t = dia(a);
     if (Number.isNaN(t)) return '';
     const d = new Date(t);
+    if (Math.abs(t - dia(reloj(c).fecha)) > 300 * DIA) return `${d.getUTCDate()} ${MESES[d.getUTCMonth()].slice(0, 3)} ${d.getUTCFullYear()}`;
     return `${DIAS[d.getUTCDay()].slice(0, 3)} ${d.getUTCDate()} ${MESES[d.getUTCMonth()].slice(0, 3)}`;
   }),
   // azar: solo dentro de acciones
@@ -385,6 +387,8 @@ export const FUNCIONES = {
 };
 
 // ---------- evaluación ----------
+const suelto = (v) => (typeof v === 'string' && v !== '') || typeof v === 'number';
+const entera = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 /** `ctx`: { busca(nombre) → valor | undefined, crono(nombre, función), ahora, zona, azar?, gasto: {n}, pierde?(nombre, fila) } */
 export function evalua(ast, ctx, filas = null) {
   if (++ctx.gasto.n > MAX_PASOS) throw new FormulaError('La herramienta tarda demasiado en calcularse');
@@ -426,6 +430,8 @@ export function evalua(ast, ctx, filas = null) {
       if (ast.op === '&&') return cierto(a) ? cierto(evalua(ast.b, ctx, filas)) : false;
       if (ast.op === '||') return cierto(a) ? true : cierto(evalua(ast.b, ctx, filas));
       const b = evalua(ast.b, ctx, filas);
+      // comparar una fila entera con un texto o un número nunca sale: casi siempre es «fila» queriendo decir «fuera»
+      if (ctx.pierde && (ast.op === '==' || ast.op === '!=') && ((suelto(a) && entera(b)) || (suelto(b) && entera(a)))) ctx.pierde('', suelto(a) ? a : b);
       switch (ast.op) {
         case '==': return igual(a, b);
         case '!=': return !igual(a, b);

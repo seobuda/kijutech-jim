@@ -24,7 +24,7 @@ test('cuentas', () => {
     ['n > 3 ? \'sí\' : \'no\'', 'sí'], ['n > 3 y n < 5', false], ['n > 3 o n < 5', true], ['no (n > 3)', false], ['si(n == 5, 1, 2)', 1],
     ["'a' + 1", 'a1'], ["'5' + 1", 6], ["contiene('Hola', 'ho')", true], ['rango(1, 4)', [1, 2, 3, 4]], ['rango(3, 1)', [3, 2, 1]], ["junta(g.q, ' y ')", 'Ana y Luis y Ana'], ['cuenta(unicos(g.q))', 2],
     ['euros(1234.5)', '1234,50 €'], ['euros(12345.5)', '12.345,50 €'], ['euros(20)', '20 €'], ['num(3.14159, 2)', '3,14'], ['pct(12.5, 1)', '12,5 %'], ['pct(1.5)', '1,5 %'], ['pct(21)', '21 %'], ['pct(0.35)', '0,35 %'], ['n > 3 and not (n > 5)', true], ['duracion(3725)', '1:02:05'], ['duracion(65)', '01:05'], ['redondea(2.345, 2)', 2.35],
-    ['hoy()', '2026-12-25'], ['hora()', '18:30'], ["dias_entre(hoy(), '2027-01-01')", 7], ["suma_dias('2026-12-31', 1)", '2027-01-01'], ["suma_meses('2027-01-31', 1)", '2027-02-28'], ['dia_semana(hoy())', 'viernes'], ["minutos_entre('23:30', '07:00')", 450], ["suma_minutos('23:50', 15)", '00:05'], ["fecha('2026-12-25')", 'vie 25 dic'],
+    ['hoy()', '2026-12-25'], ['hora()', '18:30'], ["dias_entre(hoy(), '2027-01-01')", 7], ["suma_dias('2026-12-31', 1)", '2027-01-01'], ["suma_meses('2027-01-31', 1)", '2027-02-28'], ['dia_semana(hoy())', 'viernes'], ["minutos_entre('23:30', '07:00')", 450], ["suma_minutos('23:50', 15)", '00:05'], ["fecha('2026-12-25')", 'vie 25 dic'], ["fecha('2027-01-02')", 'sáb 2 ene'], ["fecha('1492-10-12')", '12 oct 1492'],
     ['g[1].q', 'Luis'], ['g[-1].e', 7.5], ['g[99].q', null], ['vacio(filtra(g, e > 100))', true], ['posicion(g, q == \'Luis\')', 1], ["numero('1.234,50')", 1234.5], ['resto(-1, 5)', 4], ['limita(12, 0, 10)', 10], ['baraja([1,2,3])', [2, 3, 1]], ['azar(1, 6)', 1],
   ]) assert.deepEqual(f(src, xs), quiero, src);
 });
@@ -102,6 +102,12 @@ test('dos filas iguales no se confunden, y una fila sigue siendo la suya despué
   s = bien(toca(inv, s, '1', { que: 'quita', i: 0 }, op));
   assert.deepEqual(s.datos.t, [{ m: '' }, { m: '' }]);
   assert.deepEqual(bien(toca(inv, s, '2', { que: 'quita', i: 1 }, op)).datos.sitios, ['Cocina']);
+});
+
+test('una posición que no se encuentra no toca ninguna fila', () => {
+  const { inv, e } = monta({ ...minimo, datos: { xs: [{ q: 'a' }, { q: 'b' }] }, acciones: { mal: [{ pon: 'xs', fila: "posicion(xs, q == 'z')", campo: 'q', valor: "'roto'" }, { quita: 'xs', fila: "posicion(xs, q == 'z')" }], ultima: [{ quita: 'xs', fila: '-1' }] } });
+  assert.deepEqual(bien(ejecuta(inv, e, 'mal', op)).datos, e.datos);
+  assert.deepEqual(bien(ejecuta(inv, e, 'ultima', op)).datos.xs, [{ q: 'a' }]);
 });
 
 test('una lista filtrada u ordenada también se marca, se quita y se cambia', () => {
