@@ -12,3 +12,5 @@ data/
 despliegue/*.env
 !despliegue/ejemplo.env
 despliegue/datos-prueba/
+
+dist-*/

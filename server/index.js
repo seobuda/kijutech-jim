@@ -18,7 +18,8 @@ import { cierraOido, ponOido } from './oido.js';
 import { clave, olvidaMovil, olvidaMovilesDe, suscribir, sincronizar, probar, tickHandler, cargaAvisos, startAvisos } from './avisos.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DIST = path.resolve(__dirname, '..', 'dist');
+// DIST_DIR: varias tandas de pruebas a la vez, cada una con lo suyo compilado
+const DIST = path.resolve(__dirname, '..', process.env.DIST_DIR || 'dist');
 const PORT = Number(process.env.PORT) || 3000;
 const STARTED = Date.now();
 
