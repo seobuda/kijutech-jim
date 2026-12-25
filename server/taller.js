@@ -1,8 +1,8 @@
 // El taller de los inventos: Claude describe la herramienta en JSON, aquí se comprueba y se ensaya sola, y si algo
 // falla se le devuelven los fallos para que lo arregle. Lo que sale de aquí funciona, o no sale.
-import { compila, ejecuta, hereda } from '../shared/inventos/motor.js';
+import { camposDe, compila, completa, ejecuta, hereda } from '../shared/inventos/motor.js';
 import { ensaya } from '../shared/inventos/ensayo.js';
-import { arreglo, cambio, encargo, GUIA } from './taller-guia.js';
+import { arreglo, cambio, encargo, GUIA, repite } from './taller-guia.js';
 
 export const TALLER = {
   model: process.env.INVENTO_MODEL || 'claude-haiku-5-5',
@@ -20,6 +20,29 @@ const frase = (v, max) => {
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 };
 
+/** Recoloca los corchetes y las llaves que faltan o sobran (el fallo más corriente en un JSON largo). */
+function cierraBien(t) {
+  const abiertos = [];
+  let out = '';
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '"') {
+      let j = i + 1;
+      while (j < t.length && t[j] !== '"') j += t[j] === '\\' ? 2 : 1;
+      out += t.slice(i, j + 1);
+      i = j;
+    } else if (c === '{' || c === '[') {
+      abiertos.push(c === '{' ? '}' : ']');
+      out += c;
+    } else if (c === '}' || c === ']') {
+      if (!abiertos.includes(c) || (abiertos.lastIndexOf(c) === 0 && t.slice(i + 1).trim())) continue; // sobra
+      while (abiertos.at(-1) !== c) out += abiertos.pop(); // faltaba cerrar lo de dentro
+      out += abiertos.pop();
+    } else out += c;
+  }
+  return out + abiertos.reverse().join('');
+}
+
 /** El JSON de la respuesta, aunque venga envuelto. Lanza SyntaxError si no se entiende. */
 export function leeJson(texto) {
   const a = texto.indexOf('{');
@@ -34,6 +57,11 @@ export function leeJson(texto) {
     try {
       return JSON.parse(limpio);
     } catch {
+      try {
+        return JSON.parse(cierraBien(limpio));
+      } catch {
+        /* no hay arreglo: que lo escriba otra vez */
+      }
       const n = Number(/position (\d+)/.exec(err.message)?.[1]);
       throw new SyntaxError(`El JSON no se puede leer${Number.isFinite(n) ? ` cerca de «${t.slice(Math.max(0, n - 60), n + 20)}»` : ''}`);
     }
@@ -58,8 +86,17 @@ export function aplicaCambios(spec, parche) {
 
 const clase = (v) => (Array.isArray(v) ? 'una lista' : v === null ? 'nada' : { number: 'un número', string: 'un texto', boolean: 'un sí/no', object: 'un objeto' }[typeof v]);
 
+/** Pone comillas a los textos sueltos de los pasos que se indican. */
+const conComillas = (v, donde, cuales) => {
+  if (Array.isArray(v)) return v.map((x, i) => conComillas(x, `${donde}[${i}]`, cuales));
+  if (esObj(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, conComillas(x, `${donde}.${k}`, cuales)]));
+  return typeof v === 'string' && cuales.has(donde) ? `'${v.replace(/[\\']/g, '\\$&')}'` : v;
+};
+
 /** Comprueba y ensaya. Devuelve { errores, spec, estado } (estado: lo apuntado, ya puesto en la versión nueva). */
 export function prueba(spec, { actual = null, ahora = [] } = {}) {
+  // a las filas que ya había les pueden faltar los campos que trae el cambio
+  if (actual) for (const [k, v] of Object.entries(esObj(spec.datos) ? spec.datos : {})) if (Array.isArray(v)) completa(v, camposDe(spec, k));
   const c = compila(spec);
   if (!c.ok) return { errores: c.errores };
   let estado = null;
@@ -73,7 +110,14 @@ export function prueba(spec, { actual = null, ahora = [] } = {}) {
     estado = hereda(c.invento, actual.estado);
     if (ahora.length) {
       // los pasos de una sola vez se comprueban igual que una acción
-      const conPasos = compila({ ...spec, acciones: { ...spec.acciones, _ahora: ahora } });
+      let conPasos;
+      for (let i = 0; i < 6; i++) {
+        conPasos = compila({ ...spec, acciones: { ...spec.acciones, _ahora: ahora } });
+        // «añade a Pedro»: aquí un nombre suelto que no es de ningún dato es un texto
+        const sueltos = conPasos.errores.filter((e) => /^No existe «[^»]*»\. Si es un texto/.test(e.mensaje) && e.donde.startsWith('acciones._ahora')).map((e) => e.donde);
+        if (!sueltos.length) break;
+        ahora = conComillas(ahora, 'acciones._ahora', new Set(sueltos));
+      }
       if (!conPasos.ok) return { errores: conPasos.errores.map((e) => ({ ...e, donde: e.donde.replace('acciones._ahora', 'ahora') })) };
       const r = ejecuta(conPasos.invento, estado, '_ahora', { zona: ZONA });
       if (!r.ok) return { errores: [{ donde: 'ahora', mensaje: r.error }] };
@@ -147,6 +191,7 @@ export async function construye({ peticion, datos = '', actual = null }, { clien
     if (message.stop_reason === 'refusal') return { ok: false, error: 'Con eso no puedo ayudarte. ¿Montamos otra cosa?' };
 
     let errores;
+    let ilegible = false;
     let estado = null;
     try {
       if (message.stop_reason === 'max_tokens') throw new SyntaxError('Es demasiado larga y se ha cortado: hazla más sencilla');
@@ -160,6 +205,7 @@ export async function construye({ peticion, datos = '', actual = null }, { clien
     } catch (err) {
       if (!(err instanceof SyntaxError)) throw err;
       errores = [{ donde: 'respuesta', mensaje: err.message }];
+      ilegible = true;
     }
     onIntento({ intento, errores, spec, ms: Date.now() - llega });
     if (!errores.length) {
@@ -168,7 +214,7 @@ export async function construye({ peticion, datos = '', actual = null }, { clien
     }
     if (intento > TALLER.arreglos) break;
     onFase({ fase: 'arregla', nombre: frase(spec?.nombre, 40), icono: frase(spec?.icono, 16) });
-    messages.push({ role: 'assistant', content: message.content.length ? message.content : [{ type: 'text', text: '…' }] }, { role: 'user', content: arreglo(errores) });
+    messages.push({ role: 'assistant', content: message.content.length ? message.content : [{ type: 'text', text: '…' }] }, { role: 'user', content: ilegible ? repite(errores[0].mensaje) : arreglo(errores) });
   }
   return { ok: false, error: NO_HE_PODIDO };
 }

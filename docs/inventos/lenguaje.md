@@ -35,6 +35,8 @@ En las funciones de lista, el segundo dato se calcula fila a fila y ve los campo
 - Azar (solo en acciones): azar(1, 6) elige(l) baraja(l)
 - Cronómetros: quedan(c) lleva(c) (segundos) en_marcha(c)
 
+En un paso, `fila: "fila"` es esa misma fila aunque haya otra igual, y en una lista de textos se puede dar el propio texto.
+
 Los textos admiten fórmulas entre llaves: `"Total: {euros(total)}"`.
 
 ## Pasos de una acción
@@ -57,7 +59,7 @@ Todas admiten `si` (fórmula: solo se ve si se cumple). `tono`: normal luz ente 
 | opciones | dato, opciones (lista fija, `[{texto, valor}]` o fórmula), etiqueta, varias, al_cambiar |
 | interruptor | dato, etiqueta, al_cambiar |
 | deslizador | dato, min, max, paso, etiqueta, valor (texto que se lee), al_cambiar |
-| lista | de, texto, detalle, derecha, marca (campo sí/no), toca, quitar, al_quitar, vacia, tono |
+| lista | de, texto, detalle, derecha, marca (campo sí/no), toca, quitar, al_quitar, vacia, tono. `marca` y `quitar` valen también en listas filtradas u ordenadas |
 | tabla | de, columnas `[{titulo, texto}]`, toca, vacia |
 | formulario | campos `[{id, etiqueta, tipo, opciones, inicial, obligatorio, pista}]`, boton, en (lista) y/o al_enviar (ve los id). Sin `obligatorio`, los textos que no son el primero se pueden dejar vacíos |
 | grafico | forma (barras, linea, tarta), de, etiqueta, valor, texto, tono |
@@ -65,7 +67,7 @@ Todas admiten `si` (fórmula: solo se ve si se cumple). `tono`: normal luz ente 
 | crono | crono, etiqueta, botones |
 | rejilla | de, columnas, texto, tono, toca, activo (tableros, dados, cartas) |
 | fila / grupo | piezas (y titulo en grupo) |
-| repite | de, piezas, vacia. Si `de` es un dato, dentro vale `dato: "fila.campo"` |
+| repite | de, piezas, vacia. Si `de` sale de una lista de los datos (entera, filtrada u ordenada), dentro vale `dato: "fila.campo"` |
 | pestanas | pestanas `[{titulo, piezas}]` |
 | separador | |
 

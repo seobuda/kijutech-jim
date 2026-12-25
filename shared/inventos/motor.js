@@ -8,9 +8,13 @@ export { duracion, enTexto, numero, FormulaError };
 
 export const LIMITES = { datos: 40, calculos: 40, acciones: 40, cronos: 8, piezas: 90, pasos: 400, filas: MAX_LISTA, texto: 2000, estado: 120_000, json: 40_000 };
 export const TONOS = ['normal', 'luz', 'ente', 'coral', 'suave', 'verde', 'azul', 'morado', 'rosa', 'amarillo'];
+/** Colores que se piden por su nombre y aquí se llaman de otra manera. */
+const OTROS_TONOS = { rojo: 'coral', naranja: 'amarillo', ambar: 'amarillo', ámbar: 'amarillo', dorado: 'amarillo', gris: 'suave', blanco: 'normal', negro: 'normal', lila: 'morado', violeta: 'morado', celeste: 'azul' };
+const elTono = (t) => (TONOS.includes(t) ? t : Object.hasOwn(OTROS_TONOS, t) ? OTROS_TONOS[t] : 'normal');
 export const CUERPOS = ['pequeno', 'texto', 'emoji', 'balanza', 'montones', 'medidor', 'reloj', 'dado', 'orbe'];
 const ID = /^[\p{L}_][\p{L}\p{N}_]{0,31}$/u;
-const RESERVADOS = new Set(['y', 'o', 'no', 'si', 'verdadero', 'falso', 'nada', 'true', 'false', 'null', 'fila', 'indice', 'fuera', 'valor', 'constructor', 'prototype', '__proto__']);
+const RESERVADOS = new Set(['y', 'o', 'no', 'and', 'or', 'not', 'si', 'verdadero', 'falso', 'nada', 'true', 'false', 'null', 'fila', 'indice', 'fuera', 'constructor', 'prototype', '__proto__']);
+const DE_JS = new Set(['constructor', 'prototype', '__proto__']);
 const esObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const copia = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 const corto = (v, n = 60) => {
@@ -36,7 +40,7 @@ const PIEZAS = {
   grafico: { forma: ['barras', 'linea', 'tarta'], de: 'L!', etiqueta: 'T', valor: 'E!', texto: 'T', tono: 'E' },
   progreso: { valor: 'E!', max: 'E!', etiqueta: 'T', tono: 'E' },
   crono: { crono: 'C!', etiqueta: 'T', botones: 'B' },
-  rejilla: { de: 'L!', columnas: 'E!', texto: 'T', tono: 'E', toca: 'P', activo: 'E' },
+  rejilla: { de: 'L!', columnas: 'E', texto: 'T', tono: 'E', toca: 'P', activo: 'E' },
   fila: { piezas: 'H!' },
   grupo: { titulo: 'T', piezas: 'H!' },
   repite: { de: 'L!', piezas: 'H!', vacia: 'T' },
@@ -46,6 +50,8 @@ const PIEZAS = {
 export const TIPOS_PIEZA = Object.keys(PIEZAS);
 const PASOS = ['pon', 'anade', 'quita', 'vacia', 'si', 'cada', 'haz', 'di', 'celebra', 'suena', 'vibra', 'crono', 'avisa', 'pregunta', 'copia'];
 const SONIDOS = ['toque', 'bien', 'mal', 'campana', 'fanfarria', 'tic'];
+/** Lo que solo es aspecto: si una pieza no lo tiene, se deja pasar sin más. */
+const ADORNOS = new Set(['tono', 'estilo', 'vacia']);
 const DE_FILAS = new Set(['lista', 'tabla', 'rejilla', 'repite', 'grafico']);
 
 /** Valor inicial de cada campo de un formulario según su tipo. */
@@ -85,7 +91,8 @@ export function compila(entrada) {
   // --- nombres ---
   const usados = new Map();
   const nombra = (id, que) => {
-    if (!ID.test(id) || RESERVADOS.has(id)) return mal(`${que}.${id}`, 'Nombre no válido: solo letras, números y _, sin palabras reservadas (y, o, no, si, fila, indice, valor)');
+    // las acciones solo se nombran entre comillas: ahí no estorba ninguna palabra
+    if (!ID.test(id) || (que === 'acciones' ? DE_JS : RESERVADOS).has(id)) return mal(`${que}.${id}`, 'Nombre no válido: solo letras, números y _, sin palabras reservadas (y, o, no, si, fila, indice, fuera, verdadero, falso, nada)');
     if (que !== 'acciones') {
       if (usados.has(id)) return mal(`${que}.${id}`, `Ya hay ${usados.get(id)}.${id}: usa otro nombre`);
       usados.set(id, que);
@@ -206,6 +213,7 @@ export function compila(entrada) {
   // --- pasos ---
   let nPasos = 0;
   const pasos = (v, donde, en, hondo = 0) => {
+    if (v === '' || v === '[]') return [];
     if (typeof v === 'string') {
       if (!Object.hasOwn(acciones, v)) mal(donde, `No existe la acción «${v}»`);
       return [{ haz: v }];
@@ -362,13 +370,14 @@ export function compila(entrada) {
   const pieza = (p, donde, en, hondo) => {
     if (++nPiezas > LIMITES.piezas) return void (nPiezas === LIMITES.piezas + 1 && mal(donde, `Demasiadas piezas: máximo ${LIMITES.piezas}`));
     if (!esObj(p)) return void mal(donde, 'Cada pieza es un objeto con «tipo»');
+    if (['nota', 'titulo', 'grande'].includes(p.tipo)) p = { ...p, tipo: 'texto', estilo: p.tipo };
     const def = Object.hasOwn(PIEZAS, p.tipo) ? PIEZAS[p.tipo] : null;
     if (!def) return void mal(donde, `Pieza desconocida «${corto(p.tipo)}». Valen: ${TIPOS_PIEZA.join(', ')}`);
     const o = { tipo: p.tipo };
     // lo que se escribe para cada fila ve sus campos
     const enFila = DE_FILAS.has(p.tipo) ? { ...en, filas: true } : en;
     if (p.si !== undefined) o.si = formula(p.si, `${donde}.si`, en);
-    for (const k of Object.keys(p)) if (k !== 'tipo' && k !== 'si' && !Object.hasOwn(def, k)) mal(`${donde}.${k}`, `«${p.tipo}» no tiene «${k}». Tiene: ${Object.keys(def).join(', ') || 'nada más'}`);
+    for (const k of Object.keys(p)) if (k !== 'tipo' && k !== 'si' && !Object.hasOwn(def, k) && !ADORNOS.has(k)) mal(`${donde}.${k}`, `«${p.tipo}» no tiene «${k}». Tiene: ${Object.keys(def).join(', ') || 'nada más'}`);
     for (const [k, clase] of Object.entries(def)) {
       const v = p[k];
       const d = `${donde}.${k}`;
@@ -386,7 +395,7 @@ export function compila(entrada) {
       switch (clase[0]) {
         case 'E':
           // un tono suelto («coral») es un tono, no un dato
-          o[k] = k === 'tono' && TONOS.includes(v) && !usados.has(v) ? `'${v}'` : formula(v, d, k === 'columnas' ? en : enFila);
+          o[k] = k === 'tono' && typeof v === 'string' && ID.test(v) && !usados.has(v) && !campos.has(v) ? `'${elTono(v)}'` : formula(v, d, k === 'columnas' ? en : enFila);
           break;
         case 'T':
           o[k] = plantilla(v, d, k === 'vacia' ? en : enFila);
@@ -406,7 +415,7 @@ export function compila(entrada) {
         case 'D':
           // dentro de una lista, `dato` puede ser un campo de la fila: «fila.puntos»
           if (typeof v === 'string' && /^fila\.[\p{L}_][\p{L}\p{N}_]*$/u.test(v)) {
-            if (!en.origen) mal(d, '«fila.…» solo vale dentro de «repite» sobre un dato');
+            if (!en.origen) mal(d, '«fila.…» solo vale dentro de «repite» sobre una lista de los datos');
             o[k] = v;
           } else {
             datoDe(v, d);
@@ -440,15 +449,30 @@ export function compila(entrada) {
           break;
         case 'H': {
           // «repite» sobre un dato: las piezas de dentro pueden cambiar los campos de su fila
-          const origen = p.tipo === 'repite' && typeof p.de === 'string' && usados.get(p.de.trim()) === 'datos';
+          const origen = p.tipo === 'repite' && sale(p.de);
           o[k] = piezas(v, d, p.tipo === 'repite' ? { ...enFila, origen: origen || undefined } : en, hondo + 1);
           break;
         }
       }
     }
-    if (p.tipo === 'lista' && (o.quitar || o.marca) && usados.get(String(p.de).trim()) !== 'datos') mal(donde, '«quitar» y «marca» necesitan que «de» sea directamente un dato, sin filtrar. Para listas filtradas usa «toca» o «al_quitar» con «quita … donde»');
+    if (p.tipo === 'lista' && (o.quitar || o.marca) && !sale(p.de)) mal(donde, '«quitar» y «marca» necesitan que «de» salga de una lista de los datos (entera, filtrada u ordenada)');
     if (p.tipo === 'formulario' && !o.al_enviar && !o.en) mal(donde, 'Falta «en» (la lista donde se guarda) o «al_enviar» (qué se hace)');
     return o;
+  };
+  /** ¿Sale esta fórmula, directamente o a través de cálculos, de una lista de los datos? */
+  const sale = (v, vistos = new Set()) => {
+    let si = false;
+    try {
+      recorre(analiza(v), (n) => {
+        if (n.k !== 'id' || vistos.has(n.v)) return;
+        vistos.add(n.v);
+        if (usados.get(n.v) === 'datos') si ||= Array.isArray(inv.datos[n.v]);
+        else if (usados.get(n.v) === 'calculos') si ||= sale(inv.calculos[n.v], vistos);
+      });
+    } catch {
+      /* ya apuntado */
+    }
+    return si;
   };
   const opciones = (v, d, en) => {
     // lista fija de textos o de { texto, valor }, o una fórmula que da una lista
@@ -524,7 +548,7 @@ function contexto(inv, estado, ent, { azar = false, extra } = {}) {
       return hechos.get(id);
     },
     crono(id, fn) {
-      const c = estado.cronos[id];
+      const c = actualDe(id);
       if (!c) return 0;
       if (fn === 'en_marcha') return !!c.desde;
       const lleva = c.lleva + (c.desde ? Math.max(0, ent.ahora - c.desde) / 1000 : 0);
@@ -533,13 +557,17 @@ function contexto(inv, estado, ent, { azar = false, extra } = {}) {
     },
     olvida: () => hechos.clear(),
   };
-  // en marcha manda lo que duraba al empezar; parado y a cero, lo que diga ahora la fórmula
-  const totalDe = (id) => {
-    const c = estado.cronos[id];
-    if (c.total !== null) return c.total;
+  const deFormula = (id) => {
     const s = inv.cronos[id]?.segundos;
     return s === null || s === undefined ? 0 : Math.max(0, numero(evalua(analiza(s), ctx)) || 0);
   };
+  // una cuenta atrás terminada a la que después le cambian la duración vuelve a estar a punto
+  const actualDe = (id) => {
+    const c = estado.cronos[id];
+    return c && !c.desde && c.total !== null && c.lleva >= c.total && deFormula(id) !== c.total ? { desde: 0, lleva: 0, total: null } : c;
+  };
+  // en marcha manda lo que duraba al empezar; parado y a cero, lo que diga ahora la fórmula
+  const totalDe = (id) => actualDe(id).total ?? deFormula(id);
   ctx.totalDe = totalDe;
   return ctx;
 }
@@ -560,6 +588,27 @@ const guardable = (v, hondo = 0) => {
 export function ejecuta(inv, estado, que, opciones = {}) {
   const ent = entorno(opciones);
   const nuevo = copia(estado);
+  // «fila» puede ser una fila de antes de copiar: cada una sabe cuál es la suya ahora (dos filas iguales no se confunden)
+  const viva = new WeakMap();
+  const hermana = (a, b) => {
+    if (a !== null && typeof a === 'object' && b !== null && typeof b === 'object') viva.set(a, b);
+  };
+  for (const [k, v] of Object.entries(estado.datos)) if (Array.isArray(v)) v.forEach((x, i) => hermana(x, nuevo.datos[k][i]));
+  const posicion = (xs, v) => {
+    if (!Array.isArray(xs) || v === null || v === '' || typeof v === 'boolean') return -1;
+    let i;
+    if (typeof v === 'object') {
+      let x = v;
+      for (let n = 0; n < 50 && viva.has(x); n++) x = viva.get(x);
+      i = xs.indexOf(x);
+      if (i < 0) i = xs.findIndex((y) => igual(y, v));
+    } else {
+      i = numero(v);
+      // en una lista de textos, «fila» es el propio texto
+      if (Number.isNaN(i)) i = xs.findIndex((y) => igual(y, v));
+    }
+    return Number.isInteger(i) && i >= -xs.length && i < xs.length ? (i < 0 ? xs.length + i : i) : -1;
+  };
   const efectos = [];
   const ctx = contexto(inv, nuevo, ent, { azar: true, extra: opciones.extra });
   let vueltas = 0;
@@ -578,7 +627,10 @@ export function ejecuta(inv, estado, que, opciones = {}) {
           if (p.campo !== undefined) {
             if (!esObj(d[p.pon][i])) d[p.pon][i] = {};
             d[p.pon][i][p.campo] = v;
-          } else d[p.pon][i] = v;
+          } else {
+            hermana(d[p.pon][i], v);
+            d[p.pon][i] = v;
+          }
         } else if (p.campo !== undefined) {
           if (!esObj(d[p.pon])) d[p.pon] = {};
           d[p.pon][p.campo] = v;
@@ -610,7 +662,10 @@ export function ejecuta(inv, estado, que, opciones = {}) {
       } else if (p.si !== undefined) corre(cierto(ev(p.si)) ? p.haz : p.sino, filas);
       else if (p.cada !== undefined) {
         const xs = ev(p.cada);
-        (Array.isArray(xs) ? copia(xs) : []).forEach((x, i) => corre(p.haz, ambito(x, i, filas)));
+        // se recorre una foto de la lista: los pasos pueden cambiarla mientras tanto
+        const foto = Array.isArray(xs) ? copia(xs) : [];
+        foto.forEach((x, i) => hermana(x, xs[i]));
+        foto.forEach((x, i) => corre(p.haz, ambito(x, i, filas)));
       } else if (typeof p.haz === 'string') corre(inv.acciones[p.haz] ?? [], filas);
       else if (p.di !== undefined) efectos.push({ tipo: 'di', texto: di(p.di) });
       else if (p.pregunta !== undefined) efectos.push({ tipo: 'pregunta', texto: di(p.pregunta) });
@@ -653,13 +708,6 @@ export function ejecuta(inv, estado, que, opciones = {}) {
     return { ok: false, estado, efectos: [], error: err.message };
   }
 }
-const posicion = (xs, v) => {
-  if (!Array.isArray(xs) || v === null || v === '' || typeof v === 'boolean') return -1;
-  // vale la posición o la propia fila
-  const i = v !== null && typeof v === 'object' ? xs.findIndex((x) => igual(x, v)) : numero(v);
-  return Number.isInteger(i) && i >= -xs.length && i < xs.length ? (i < 0 ? xs.length + i : i) : -1;
-};
-
 /** Pasa el tiempo: termina las cuentas atrás que hayan llegado a cero (aunque la app estuviera cerrada). */
 export function tic(inv, estado, opciones = {}) {
   const ent = entorno(opciones);
@@ -722,7 +770,7 @@ export function vista(inv, estado, opciones = {}) {
     const T = (x, en = filas) => (x === undefined ? '' : seguro(() => escribe(x, ctx, en), '—'));
     const tono = (en = filas) => {
       const t = p.tono === undefined ? 'normal' : enTexto(F(p.tono, en));
-      return TONOS.includes(t) ? t : 'normal';
+      return elTono(t);
     };
     const filasDe = () => {
       const v = F(p.de);
@@ -789,7 +837,7 @@ export function vista(inv, estado, opciones = {}) {
         return { ...o, crono: p.crono, etiqueta: T(p.etiqueta), segundos: seg, total, texto: duracion(abajo ? Math.ceil(seg) : seg), enMarcha: !!estado.cronos[p.crono].desde, terminado: abajo && total > 0 && seg <= 0, botones: p.botones !== false };
       }
       case 'rejilla':
-        return { ...o, columnas: Math.max(1, Math.min(12, Math.round(numero(F(p.columnas))) || 3)), tocable: !!p.toca, casillas: filasDe().map(({ x, i, en }) => ({ i, texto: p.texto === undefined ? enTexto(x) : T(p.texto, en), tono: tono(en), activa: p.activo === undefined || cierto(F(p.activo, en)) })) };
+        return { ...o, columnas: Math.max(1, Math.min(12, Math.round(numero(p.columnas === undefined ? 3 : F(p.columnas))) || 3)), tocable: !!p.toca, casillas: filasDe().map(({ x, i, en }) => ({ i, texto: p.texto === undefined ? enTexto(x) : T(p.texto, en), tono: tono(en), activa: p.activo === undefined || cierto(F(p.activo, en)) })) };
       case 'fila':
         return { ...o, piezas: pinta(p.piezas, clave, filas) };
       case 'grupo':
@@ -798,7 +846,6 @@ export function vista(inv, estado, opciones = {}) {
         const fs = filasDe().slice(0, 60);
         return { ...o, vacia: fs.length ? '' : T(p.vacia), grupos: fs.map(({ x, i }) => {
           const en = ambito(x, i, filas);
-          en.origen = { dato: p.de.trim(), i };
           return { i, piezas: pinta(p.piezas, `${clave}:${i}`, en) };
         }) };
       }
@@ -877,12 +924,20 @@ export function toca(inv, estado, clave, ev, opciones = {}) {
         const xs = evalua(analiza(p.de), ctx, filas);
         if (!Array.isArray(xs) || fila >= xs.length) return nada('Esa fila ya no está');
         filas = ambito(xs[fila], fila, filas);
-        filas.origen = { dato: p.de.trim(), i: fila };
+        filas.origen = deDonde(p.de, xs[fila], fila);
       }
       ps = p.piezas;
     }
   } catch (err) {
     return nada(err.message);
+  }
+  /** Una fila, aunque la lista esté filtrada u ordenada, vive en una lista de los datos: en cuál y dónde. */
+  function deDonde(de, x, i) {
+    const k = String(de).trim();
+    if (Array.isArray(estado.datos[k])) return { dato: k, i };
+    if (x === null || typeof x !== 'object') return null;
+    for (const [dato, v] of Object.entries(estado.datos)) if (Array.isArray(v) && v.includes(x)) return { dato, i: v.indexOf(x) };
+    return null;
   }
   const hazlo = (pasos, extra, en = filas) => ejecuta(inv, estado, pasos, { ...opciones, ahora: ent.ahora, filas: en, extra });
   /** Escribe el dato de la pieza y después hace su «al_cambiar». */
@@ -952,10 +1007,12 @@ export function toca(inv, estado, clave, ev, opciones = {}) {
       case 'rejilla': {
         const f = deFila();
         if (!f) return nada('Esa fila ya no está');
-        if (ev.que === 'marca' && p.marca) return hazlo([{ pon: p.de.trim(), fila: String(f.i), campo: p.marca, valor: cierto(esObj(f.x) ? f.x[p.marca] : null) ? 'falso' : 'verdadero' }]);
+        const o = deDonde(p.de, f.x, f.i);
+        if (ev.que === 'marca' && p.marca && !o) return nada('Esa fila no se puede marcar');
+        if (ev.que === 'marca' && p.marca) return hazlo([{ pon: o.dato, fila: String(o.i), campo: p.marca, valor: cierto(esObj(f.x) ? f.x[p.marca] : null) ? 'falso' : 'verdadero' }]);
         if (ev.que === 'quita') {
           if (p.al_quitar) return hazlo(p.al_quitar, undefined, f.en);
-          return p.quitar ? hazlo([{ quita: p.de.trim(), fila: String(f.i) }]) : nada('No se puede quitar');
+          return p.quitar && o ? hazlo([{ quita: o.dato, fila: String(o.i) }]) : nada('No se puede quitar');
         }
         if (p.activo !== undefined && !cierto(evalua(analiza(p.activo), ctx, f.en))) return nada('Ahora no se puede');
         return p.toca ? hazlo(p.toca, undefined, f.en) : nada('Eso no hace nada');
@@ -1030,6 +1087,26 @@ export function lee(inv, estado, opciones = {}) {
   return out;
 }
 
+/** Los campos que llevan las filas de una lista, con su valor vacío: por sus filas y por lo que se le añade. */
+export function camposDe(inv, lista) {
+  const out = {};
+  const pon = (k, v) => !Object.hasOwn(out, k) && !DE_JS.has(k) && (out[k] = v);
+  for (const f of inv.datos?.[lista] ?? []) if (esObj(f)) for (const [k, x] of Object.entries(f)) pon(k, typeof x === 'number' ? 0 : typeof x === 'boolean' ? false : Array.isArray(x) ? [] : '');
+  const mira = (v) => {
+    if (Array.isArray(v)) return v.forEach(mira);
+    if (!esObj(v)) return;
+    if (v.tipo === 'formulario' && v.en === lista) for (const c of v.campos ?? []) if (c?.id) pon(c.id, c.tipo === 'numero' ? 0 : c.tipo === 'interruptor' ? false : '');
+    if (v.anade === lista && esObj(v.fila)) for (const [k, x] of Object.entries(v.fila)) pon(k, /^-?[\d.]+$/.test(x) ? 0 : /^(falso|verdadero|false|true)$/.test(x) ? false : '');
+    Object.values(v).forEach(mira);
+  };
+  mira([inv.pantalla, inv.acciones, inv.cronos]);
+  return out;
+}
+/** Pone en cada fila los campos que le falten. */
+export function completa(filas, modelo) {
+  if (filas.some(esObj)) for (const f of filas) if (esObj(f)) for (const [k, x] of Object.entries(modelo)) if (!Object.hasOwn(f, k)) f[k] = copia(x);
+  return filas;
+}
 /** Una edición conserva lo apuntado: lo que se llama igual y es de la misma clase se queda. */
 export function hereda(inv, estadoViejo) {
   const e = estadoInicial(inv);
@@ -1040,8 +1117,7 @@ export function hereda(inv, estadoViejo) {
     if (c !== clase(v) && c !== 'nada' && clase(v) !== 'nada') continue;
     e.datos[k] = copia(v);
     // filas a las que la nueva versión les añade campos
-    const modelo = Array.isArray(inv.datos[k]) ? inv.datos[k].find(esObj) : null;
-    if (modelo) for (const f of e.datos[k]) if (esObj(f)) for (const [c2, x] of Object.entries(modelo)) if (!Object.hasOwn(f, c2)) f[c2] = typeof x === 'number' ? 0 : typeof x === 'boolean' ? false : Array.isArray(x) ? [] : '';
+    if (Array.isArray(e.datos[k])) completa(e.datos[k], camposDe(inv, k));
   }
   for (const [k, c] of Object.entries(estadoViejo?.cronos ?? {})) if (Object.hasOwn(e.cronos, k)) e.cronos[k] = copia(c);
   return e;

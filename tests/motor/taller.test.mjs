@@ -54,6 +54,10 @@ test('el ensayo encuentra lo que la comprobación no ve', () => {
 test('se lee el JSON aunque venga con adornos', () => {
   assert.deepEqual(leeJson('Aquí va:\n```json\n{"a": [1, 2,], "b": "x,]",}\n```'), { a: [1, 2], b: 'x,]' });
   assert.deepEqual(leeJson('{"a":"dos\nlíneas"}'), { a: 'dos\nlíneas' });
+  // llaves de más o de menos
+  assert.deepEqual(leeJson('{"p":[{"a":[1,2]},{"b":"]}"}]},"c":1}'), { p: [{ a: [1, 2] }, { b: ']}' }], c: 1 });
+  assert.deepEqual(leeJson('{"p":[{"a":[{"x":1}],"c":1},{"b":2}]}}'), { p: [{ a: [{ x: 1 }], c: 1 }, { b: 2 }] });
+  assert.deepEqual(leeJson('{"p":[{"a":[{"x":1]},{"b":2}]}'), { p: [{ a: [{ x: 1 }] }, { b: 2 }] });
   assert.throws(() => leeJson('nada'), SyntaxError);
   assert.throws(() => leeJson('{"a": }'), SyntaxError);
 });
@@ -91,6 +95,11 @@ test('al cambiar se conserva lo apuntado', async () => {
   const pide = (o) => construye({ peticion: 'x', actual }, { client: claude(JSON.stringify(o), '{}', '{}') });
   const r = await pide({ datos: { veces: 0 }, pantalla: [...DADO.pantalla, { tipo: 'cifra', valor: 'veces' }], ahora: [{ pon: 'veces', valor: 'n + 1' }] });
   assert.deepEqual([r.ok, r.estado.datos, r.spec.nombre], [true, { n: 5, veces: 6 }, 'Dado']);
+  // un campo nuevo en filas que ya estaban, y un nombre sin comillas
+  const lista = { nombre: 'L', icono: 'x', datos: { g: [] }, pantalla: [{ tipo: 'formulario', campos: [{ id: 'q', etiqueta: 'Q' }], en: 'g' }, { tipo: 'lista', de: 'g', texto: '{q}' }] };
+  const con = { ...lista, pantalla: [{ tipo: 'formulario', campos: [{ id: 'q', etiqueta: 'Q' }, { id: 'e', etiqueta: 'E', tipo: 'numero' }], en: 'g' }, { tipo: 'cifra', valor: 'suma(g, e)' }] };
+  const p = prueba(con, { actual: { spec: lista, estado: { datos: { g: [{ q: 'pan' }] }, cronos: {} } }, ahora: [{ anade: 'g', fila: { q: 'Pedro', e: 2 } }] });
+  assert.deepEqual([p.errores, p.estado.datos.g], [[], [{ q: 'pan', e: 0 }, { q: 'Pedro', e: 2 }]]);
   assert.match(prueba({ ...DADO, datos: { n: 'uno' } }, { actual }).errores[0].mensaje, /se perdería lo apuntado/);
   assert.equal((await pide({ ahora: [{ pon: 'nada_', valor: '1' }] })).ok, false);
 });

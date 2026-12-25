@@ -15,6 +15,8 @@ const tiene = (o, k) => o !== null && typeof o === 'object' && Object.prototype.
 // ---------- análisis ----------
 const RE = /\s*(?:(\d+(?:\.\d+)?)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|([\p{L}_][\p{L}\p{N}_]*)|(==|!=|<>|<=|>=|&&|\|\||[-+*/%^<>=!?:()[\],.]))/uy;
 
+const PALABRAS = new Map([['y', '&&'], ['o', '||'], ['no', '!'], ['and', '&&'], ['or', '||'], ['not', '!']]);
+
 function trocea(src) {
   const out = [];
   RE.lastIndex = 0;
@@ -27,7 +29,7 @@ function trocea(src) {
     else if (m[2] !== undefined) out.push({ t: 'txt', v: m[2].slice(1, -1).replace(/\\n/g, '\n').replace(/\\(.)/g, '$1') });
     else if (m[3] !== undefined) {
       const w = m[3];
-      const op = { y: '&&', o: '||', no: '!' }[w];
+      const op = PALABRAS.get(w);
       if (op) out.push({ t: 'op', v: op, palabra: w });
       else out.push({ t: 'id', v: w });
     } else out.push({ t: 'op', v: m[4] === '=' ? '==' : m[4] === '<>' ? '!=' : m[4] });
@@ -323,7 +325,12 @@ export const FUNCIONES = {
     return `${cifra(x, d === undefined ? (Math.abs(x - Math.round(x)) < 0.005 ? 0 : 2) : numero(d))} €`;
   }),
   num: f(1, 2, ([n, d]) => cifra(numero(n), d === undefined ? undefined : numero(d))),
-  pct: f(1, 2, ([n, d = 0]) => `${cifra(numero(n), numero(d))} %`),
+  // sin decimales pedidos, los justos para no engañar: 21 %, 1,5 %, 0,35 %
+  pct: f(1, 2, ([n, d]) => {
+    const x = numero(n);
+    const p = Math.abs(x) < 1 ? 100 : 10;
+    return `${d === undefined ? cifra(Math.round(x * p) / p) : cifra(x, numero(d))} %`;
+  }),
   duracion: f(1, 1, ([s]) => duracion(numero(s))),
   // fechas
   hoy: f(0, 0, (_, c) => reloj(c).fecha),

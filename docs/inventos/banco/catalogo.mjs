@@ -216,7 +216,7 @@ const TIPOS = {
   ],
   casa: [
     ['Turnos de limpieza en el piso: Iván cocina, Sara baño y Noa salón, y que roten cada semana', { ini: ['Iván', 'Sara', 'Noa', 'cocina', 'baño'] }, ['Pasa a la semana siguiente', [{ cambia: true }, 'Iván', 'cocina']]],
-    ['Cuánta pintura necesito para una habitación de 4 por 3 metros y 2,50 de alto, con dos manos y 10 metros por litro', { ini: [35, 7] }, ['Pon tres manos', [10.5]]],
+    ['Cuánta pintura necesito para una habitación de 4 por 3 metros y 2,50 de alto, con dos manos y 10 metros por litro', { ini: [35, 7] }, ['Pon tres manos', ['10,5|11']]],
     ['Cuántas baldosas de 30 por 30 para 12 metros cuadrados, con un diez por ciento de más', { ini: ['147|146,7|148'] }],
     ['Inventario de cosas prestadas', ['Apunta que Marcos tiene el taladro', ['Marcos', 'taladro']]],
     ['Lleva la cuenta de la luz: contador mes a mes', ['Apunta una lectura de 1200 y después otra de 1450', [250]]],

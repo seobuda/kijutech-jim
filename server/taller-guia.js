@@ -82,11 +82,11 @@ export const EJEMPLOS = [
       nombre: 'Tareas de casa', icono: '🧹', resumen: 'Las tareas de casa, por habitación',
       datos: { sitios: ['Cocina', 'Baño', 'Salón'], ver: 'Todo', tareas: [{ que: 'Fregar los platos', sitio: 'Cocina', hecho: false }, { que: 'Limpiar el espejo', sitio: 'Baño', hecho: false }, { que: 'Pasar la aspiradora', sitio: 'Salón', hecho: false }] },
       calculos: { visibles: "filtra(tareas, ver == 'Todo' o sitio == ver)", hechas: 'cuenta(visibles, hecho)' },
-      acciones: { empezar_de_nuevo: [{ cada: 'tareas', haz: [{ pon: 'tareas', fila: 'indice', campo: 'hecho', valor: 'falso' }] }], tacha: [{ pon: 'tareas', fila: 'fila', campo: 'hecho', valor: 'no hecho' }, { si: 'cuenta(visibles) > 0 y todas(visibles, hecho)', haz: [{ celebra: true }] }] },
+      acciones: { empezar_de_nuevo: [{ cada: 'tareas', haz: [{ pon: 'tareas', fila: 'indice', campo: 'hecho', valor: 'falso' }] }] },
       cuerpo: { forma: 'medidor', valor: 'hechas', max: 'cuenta(visibles)', texto: '{hechas}/{cuenta(visibles)}' },
       pantalla: [
         { tipo: 'opciones', dato: 'ver', opciones: "une('Todo', sitios)" },
-        { tipo: 'lista', de: 'visibles', texto: "{hecho ? '✅' : '⬜'} {que}", detalle: '{sitio}', tono: "hecho ? 'suave' : 'normal'", toca: 'tacha', al_quitar: [{ quita: 'tareas', fila: 'fila' }], vacia: 'Aquí no hay nada pendiente' },
+        { tipo: 'lista', de: 'visibles', texto: '{que}', detalle: '{sitio}', marca: 'hecho', quitar: true, vacia: 'Aquí no hay nada pendiente' },
         { tipo: 'formulario', campos: [{ id: 'que', etiqueta: 'Tarea' }, { id: 'sitio', etiqueta: 'Dónde', tipo: 'opciones', opciones: 'sitios' }], boton: 'Añadir', al_enviar: [{ anade: 'tareas', fila: { que: 'que', sitio: 'sitio', hecho: 'falso' } }] },
         { tipo: 'boton', texto: 'Desmarcar todas', haz: 'empezar_de_nuevo', estilo: 'suave', activo: 'alguna(tareas, hecho)' },
       ],
@@ -112,6 +112,7 @@ Solo el JSON, sin nada antes ni después y sin \`\`\`. En este orden: nombre, ic
 - El resultado, arriba y grande (cifra, o texto grande); debajo lo que se toca; los ajustes, al final o en otra pestaña. Pocas piezas: es una pantalla de móvil.
 - No des por hecho lo que no ha dicho: si no sabes cuándo regó la última vez, está sin apuntar, no es hoy.
 - Un tope o una meta avisa, no impide: si se pasa de tres cafés, se apunta el cuarto y se ve que se ha pasado. Solo se cierra el paso cuando lo mandan las reglas de un juego o lo pide la persona.
+- Si la persona pone sus categorías, criterios u opciones, aparecen con sus mismas palabras.
 - Un botón que ahora no toca se apaga con «activo» o se esconde con «si». Si hay ganador, final o meta, se nota: un texto, celebra, di.
 - Juegos: marcador, turno, ganador y volver a empezar. Con partidas, el marcador de partidas no se borra al empezar otra.
 - Acciones con nombre para lo importante (sumar punto, tirar, empezar, reiniciar), porque se manejan por voz: nombres claros, en minúsculas y con _.
@@ -123,7 +124,7 @@ Solo el JSON, sin nada antes ni después y sin \`\`\`. En este orden: nombre, ic
 
 # El lenguaje
 datos: lo que se guarda, con su valor inicial: números, textos, true/false, listas de valores o listas de filas (objetos). Todas las filas de una lista llevan los mismos campos. calculos: fórmulas que salen de los datos; se recalculan solas: todo lo que se pueda calcular va aquí y no en datos. cronos: con «segundos» (fórmula) cuenta atrás; sin él, cronómetro hacia arriba; «repite»: true vuelve a empezar solo; «al_terminar»: pasos. acciones: listas de pasos con nombre.
-Los nombres: letras, números y _, sin repetir entre datos, cálculos y cronos. No valen: y, o, no, si, fila, indice, fuera, valor, verdadero, falso, nada.
+Los nombres: letras, números y _, sin repetir entre datos, cálculos y cronos. No valen: y, o, no, si, fila, indice, fuera, verdadero, falso, nada.
 
 ## Fórmulas
 + - * / % ^ · == != < <= > >= · y, o, no · cond ? a : b · lista[0] (desde 0; [-1] el último) · fila.campo · [1, 2, 3] · textos con comillas simples: 'Ana'. No hay asignaciones, ni objetos {…}, ni funciones propias, ni puntos con función (nada de lista.length ni lista.filtra()).
@@ -145,12 +146,12 @@ En una acción, un texto suelto lleva comillas simples dentro: "valor":"'X'". Po
 ## Piezas de la pantalla (todas admiten "si":"cond"; tono: normal luz ente coral suave verde azul morado rosa amarillo, o una fórmula que lo dé)
 texto {texto, estilo: normal|titulo|grande|nota, tono} · cifra {valor (fórmula), etiqueta, detalle, tono} · boton {texto, haz (acción o pasos), estilo: normal|principal|suave|grande, activo, tono}
 contador {dato, etiqueta, min, max, paso, al_cambiar} (números que se suben y bajan) · campo {dato, formato: texto|numero|fecha|hora|largo, etiqueta, pista, al_cambiar} (escribir) · deslizador {dato, min, max, paso, etiqueta, valor (texto), al_cambiar} · interruptor {dato, etiqueta, al_cambiar} · opciones {dato, opciones (lista, [{texto, valor}] o fórmula), etiqueta, varias (el dato es una lista), al_cambiar}
-lista {de, texto, detalle, derecha, marca (campo sí/no que se tacha), toca, quitar: true, al_quitar, vacia, tono} — marca y quitar, solo si «de» es un dato tal cual; si está filtrada u ordenada, toca y al_quitar
+lista {de, texto, detalle, derecha, marca (campo sí/no que se tacha), toca, quitar: true, al_quitar, vacia, tono} — marca pone la casilla de tachar: no la pintes tú en el texto ni le añadas toca. marca y quitar valen también con la lista filtrada u ordenada
 tabla {de, columnas [{titulo, texto}] (6 como mucho), toca, vacia} · rejilla {de, columnas, texto, tono, toca, activo} (tableros, dados, cartas, casillas)
 formulario {campos [{id, etiqueta, tipo: texto|numero|fecha|hora|largo|opciones|interruptor, opciones, inicial (fórmula), obligatorio: true|false, pista}], boton, en (lista donde se guarda la fila), al_enviar (pasos, ven los id)} — pocos campos: apuntar tiene que ser rápido. Solo es obligatorio lo imprescindible; lo demás, con obligatorio: false, y con «inicial» lo que casi siempre es igual (la fecha, 'hoy()'; la cantidad, 1). Con «en» la fila lleva solo los id del formulario; si las filas tienen más campos, sin «en» y con anade en al_enviar
 grafico {forma: barras|linea|tarta, de, etiqueta, valor, texto, tono} · progreso {valor, max, etiqueta, tono} · crono {crono, etiqueta, botones: true|false}
 fila {piezas} (una al lado de otra: 2 o 3) · grupo {titulo, piezas} · pestanas {pestanas: [{titulo, piezas}]} (5 como mucho) · separador
-repite {de, piezas, vacia}: las piezas, una vez por cada fila. Si «de» es un dato con filas, dentro vale "dato":"fila.campo" para cambiar esa fila: así se hace un contador o un campo por persona.
+repite {de, piezas, vacia}: las piezas, una vez por cada fila. Si «de» sale de una lista de los datos, dentro vale "dato":"fila.campo" para cambiar esa fila: así se hace un contador o un campo por persona.
 Las piezas solo llevan lo que pone aquí.
 
 ## Cuerpo: en qué se convierte el asistente, arriba y en grande. Elige lo que mejor cuente el resultado
@@ -174,3 +175,6 @@ export const cambio = ({ peticion, datos, fecha, spec, estado }) =>
 /** Los errores de la comprobación o del ensayo, para que los corrija. */
 export const arreglo = (errores) =>
   `Al probarla han salido estos fallos:\n${errores.map((e) => `- ${e.donde}: ${e.mensaje}`).join('\n')}\n\nContesta solo con lo que cambia para arreglarlos, en JSON. Si la pantalla cambia, va entera.`;
+
+/** No se ha podido ni leer: hay que escribirlo otra vez. */
+export const repite = (motivo) => `${motivo}. Escribe otra vez el JSON entero, con cuidado de cerrar bien llaves, corchetes y comillas.`;

@@ -23,7 +23,7 @@ test('cuentas', () => {
     ["suma(filtra(g, q = 'Ana'), e)", 37.5], ['mapa(gente, suma(filtra(g, q == nombre), e))', [37.5, 12.5]], ['el_mayor(g, e).q', 'Ana'], ['ordena(g, -e)[0].e', 30],
     ['n > 3 ? \'sí\' : \'no\'', 'sí'], ['n > 3 y n < 5', false], ['n > 3 o n < 5', true], ['no (n > 3)', false], ['si(n == 5, 1, 2)', 1],
     ["'a' + 1", 'a1'], ["'5' + 1", 6], ["contiene('Hola', 'ho')", true], ['rango(1, 4)', [1, 2, 3, 4]], ['rango(3, 1)', [3, 2, 1]], ["junta(g.q, ' y ')", 'Ana y Luis y Ana'], ['cuenta(unicos(g.q))', 2],
-    ['euros(1234.5)', '1234,50 €'], ['euros(12345.5)', '12.345,50 €'], ['euros(20)', '20 €'], ['num(3.14159, 2)', '3,14'], ['pct(12.5, 1)', '12,5 %'], ['duracion(3725)', '1:02:05'], ['duracion(65)', '01:05'], ['redondea(2.345, 2)', 2.35],
+    ['euros(1234.5)', '1234,50 €'], ['euros(12345.5)', '12.345,50 €'], ['euros(20)', '20 €'], ['num(3.14159, 2)', '3,14'], ['pct(12.5, 1)', '12,5 %'], ['pct(1.5)', '1,5 %'], ['pct(21)', '21 %'], ['pct(0.35)', '0,35 %'], ['n > 3 and not (n > 5)', true], ['duracion(3725)', '1:02:05'], ['duracion(65)', '01:05'], ['redondea(2.345, 2)', 2.35],
     ['hoy()', '2026-12-25'], ['hora()', '18:30'], ["dias_entre(hoy(), '2027-01-01')", 7], ["suma_dias('2026-12-31', 1)", '2027-01-01'], ["suma_meses('2027-01-31', 1)", '2027-02-28'], ['dia_semana(hoy())', 'viernes'], ["minutos_entre('23:30', '07:00')", 450], ["suma_minutos('23:50', 15)", '00:05'], ["fecha('2026-12-25')", 'vie 25 dic'],
     ['g[1].q', 'Luis'], ['g[-1].e', 7.5], ['g[99].q', null], ['vacio(filtra(g, e > 100))', true], ['posicion(g, q == \'Luis\')', 1], ["numero('1.234,50')", 1234.5], ['resto(-1, 5)', 4], ['limita(12, 0, 10)', 10], ['baraja([1,2,3])', [2, 3, 1]], ['azar(1, 6)', 1],
   ]) assert.deepEqual(f(src, xs), quiero, src);
@@ -89,6 +89,41 @@ test('gastos compartidos: formulario, listas, filas que se cambian', () => {
   s = bien(toca(inv, s, '1', { que: 'quita', i: 0 }, op));
   assert.equal(s.datos.gastos.length, 1);
   assert.ok(lee(inv, s, op).includes('1. Taxi · 9,50 €'));
+});
+
+test('dos filas iguales no se confunden, y una fila sigue siendo la suya después de cambiarla', () => {
+  const { inv, e } = monta({
+    nombre: 'X', datos: { t: [{ m: '' }, { m: '' }, { m: '' }], sitios: ['Cocina', 'Baño'] }, acciones: { juega: [{ pon: 't', fila: 'fila', campo: 'm', valor: "'X'" }, { pon: 't', fila: 'fila', campo: 'veces', valor: '1' }], todas: [{ cada: 'filtra(t, m == \'\')', haz: [{ pon: 't', fila: 'fila', campo: 'm', valor: "'O' + indice" }] }] },
+    pantalla: [{ tipo: 'rejilla', de: 't', toca: 'juega' }, { tipo: 'lista', de: 'filtra(t, m != \'\')', texto: '{m}', al_quitar: [{ quita: 't', fila: 'fila' }] }, { tipo: 'lista', de: 'sitios', texto: '{fila}', al_quitar: [{ quita: 'sitios', fila: 'fila' }] }],
+  });
+  let s = bien(toca(inv, e, '0', { que: 'toca', i: 1 }, op));
+  assert.deepEqual(s.datos.t, [{ m: '' }, { m: 'X', veces: 1 }, { m: '' }]);
+  assert.deepEqual(bien(ejecuta(inv, s, 'todas', op)).datos.t.map((x) => x.m), ['O0', 'X', 'O1']);
+  s = bien(toca(inv, s, '1', { que: 'quita', i: 0 }, op));
+  assert.deepEqual(s.datos.t, [{ m: '' }, { m: '' }]);
+  assert.deepEqual(bien(toca(inv, s, '2', { que: 'quita', i: 1 }, op)).datos.sitios, ['Cocina']);
+});
+
+test('una lista filtrada u ordenada también se marca, se quita y se cambia', () => {
+  const { inv, e } = monta({
+    nombre: 'X', datos: { xs: [{ q: 'b', n: 1 }, { q: 'a', n: 2 }, { q: 'c', n: 3 }] }, calculos: { orden: 'ordena(xs, q)' },
+    pantalla: [{ tipo: 'lista', de: 'orden', texto: '{q}', marca: 'hecho', quitar: true }, { tipo: 'repite', de: 'filtra(orden, n > 1)', piezas: [{ tipo: 'contador', dato: 'fila.n' }] }],
+  });
+  let s = bien(toca(inv, e, '0', { que: 'marca', i: 0 }, op));
+  assert.deepEqual(s.datos.xs.map((x) => !!x.hecho), [false, true, false]);
+  s = bien(toca(inv, s, '1:1.0', { que: 'mas' }, op));
+  assert.deepEqual(s.datos.xs.map((x) => x.n), [1, 2, 4]);
+  assert.deepEqual(bien(toca(inv, s, '0', { que: 'quita', i: 1 }, op)).datos.xs.map((x) => x.q), ['a', 'c']);
+  assert.match(compila({ ...minimo, pantalla: [{ tipo: 'lista', de: 'rango(1, 3)', texto: 'x', quitar: true }] }).errores[0].mensaje, /salga de una lista/);
+});
+
+test('una cuenta atrás terminada vuelve a estar a punto si le cambian la duración', () => {
+  const { inv, e } = monta({ nombre: 'X', datos: { s: 60 }, cronos: { c: { segundos: 's' } }, pantalla: [{ tipo: 'crono', crono: 'c' }, { tipo: 'contador', dato: 's' }] });
+  let s = tic(inv, bien(toca(inv, e, '0', { que: 'alterna' }, op)), { ...op, ahora: AHORA + 61_000 }).estado;
+  assert.equal(vista(inv, s, op).piezas[0].texto, '00:00');
+  s = bien(toca(inv, s, '1', { que: 'pon', valor: 90 }, op));
+  assert.equal(vista(inv, s, op).piezas[0].texto, '01:30');
+  assert.equal(proximo(inv, bien(toca(inv, s, '0', { que: 'alterna' }, op))), AHORA + 90_000);
 });
 
 test('tablero: una acción con nombre, llamada desde una casilla, ve su casilla', () => {

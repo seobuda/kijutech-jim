@@ -82,6 +82,9 @@ export function compila(entrada: unknown): { ok: boolean; invento: Invento | nul
 export function estadoInicial(inv: Invento): Estado;
 export function estadoValido(inv: Invento, v: unknown): Estado;
 export function hereda(inv: Invento, viejo: Estado): Estado;
+/** Los campos que llevan las filas de una lista, con su valor vacío. */
+export function camposDe(inv: Invento, lista: string): Record<string, Valor>;
+export function completa(filas: Valor[], modelo: Record<string, Valor>): Valor[];
 export function ejecuta(inv: Invento, estado: Estado, que: string | unknown[], opciones?: Opciones): Resultado;
 export function toca(inv: Invento, estado: Estado, clave: string, ev: Toque, opciones?: Opciones): Resultado;
 export function tic(inv: Invento, estado: Estado, opciones?: Opciones): { estado: Estado; efectos: Efecto[]; cambiado: boolean };

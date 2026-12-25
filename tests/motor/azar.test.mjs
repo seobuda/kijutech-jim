@@ -42,7 +42,7 @@ function sano(v, donde, hondo = 0) {
   assert.ok(p === Object.prototype || p === Array.prototype || p === null, `${donde}: sale algo que no son datos`);
   if (hondo < 5) for (const x of Object.values(v)) sano(x, donde, hondo + 1);
 }
-const calcula = (src, r) => evalua(analiza(src), { ahora: AHORA, zona: 'Europe/Madrid', azar: r, gasto: { n: 0 }, busca: (k) => DATOS[k], crono: () => 0 });
+const calcula = (src, r) => evalua(analiza(src), { ahora: AHORA, zona: 'Europe/Madrid', azar: r, gasto: { n: 0 }, busca: (k) => (Object.hasOwn(DATOS, k) ? DATOS[k] : undefined), crono: () => 0 });
 
 test('20.000 fórmulas al azar: dan un dato o un FormulaError, nunca otra cosa', () => {
   const r = dado(1);
