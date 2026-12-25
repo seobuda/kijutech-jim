@@ -142,6 +142,7 @@ const inventos = new Inventos({
     notaTimer = window.setTimeout(() => inventos.visible && subtitle.textContent === t && (subtitle.textContent = ''), 4500);
   },
   ocupado: () => talk.busy || talk.diciendo || entity.mode === 'escuchando',
+  respondiendo: () => talk.busy,
   pregunta: (m) => talk.notify(m, 'herramienta'),
   avisa: (texto, minutos) => {
     const r = avisos.add(texto, '', minutos);
@@ -801,7 +802,7 @@ let fichasClave = '';
 function renderFichas() {
   const di = (texto: string) => () => void sendMaybeWithPhoto(texto);
   // si se recogió una herramienta para hacer otra cosa, se vuelve a ella con un toque
-  const volverA: [string, () => void][] = inventos.recogida ? [[`Volver a ${inventos.recogida}`, () => inventos.vuelve()]] : [];
+  const volverA: [string, () => void][] = inventos.recogida ? [[`Volver a ${inventos.recogida.length > 22 ? `${inventos.recogida.slice(0, 21).trim()}…` : inventos.recogida}`, () => inventos.vuelve()]] : [];
   let lista: [string, () => void][] = [];
   if (!authenticated || talk.busy) lista = [];
   else if (corro.modo === 'mapa')
@@ -831,10 +832,12 @@ function renderFichas() {
     lista = [
       ...(volverA.length ? volverA : [['Vamos a pensar', di('Vamos a pensar')] as [string, () => void]]),
       ['Herramientas', () => void bolsillo.ver()],
-      ['Ayudantes', () => {
-        bandejaAbierta(true, true);
-        input.value = 'Reparte entre tus ayudantes: ';
-      }],
+      ...(volverA.length
+        ? []
+        : [['Ayudantes', () => {
+            bandejaAbierta(true, true);
+            input.value = 'Reparte entre tus ayudantes: ';
+          }] as [string, () => void]]),
     ];
   const clave = lista.map(([t]) => t).join('|');
   if (clave === fichasClave) return;

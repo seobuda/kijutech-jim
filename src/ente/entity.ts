@@ -217,6 +217,7 @@ export class Entity {
   private dinMueve = false;
   private vuelo = 1;
   private suave = false;
+  private poco = 0.2;
   private dadoT0 = -9;
   private plano2d = 0;
 
@@ -570,6 +571,8 @@ export class Entity {
     }
     this.formaId++;
     this.suave = true;
+    // si solo ha cambiado de tamaño, casi no se deshace
+    this.poco = cuerpo.forma === antes.cuerpo.forma && antes.caja.h !== caja.h ? 0.04 : 0.2;
     this.applyShape(next, 0.15);
   }
 
@@ -1307,7 +1310,7 @@ export class Entity {
       const deEstado = this.formaClave.split(':')[0] === String(this.formaId);
       this.formaClave = clave;
       const nueva = cuerpo.poner(clave, () => forma3d(this.shape, estado, PUNTOS), this.reduced ? 0 : this.suave ? 0.6 : deEstado ? 0.75 : 1.1);
-      this.vuelo = this.suave ? 0.2 : 1;
+      this.vuelo = this.suave ? this.poco : 1;
       this.suave = false;
       if (nueva) {
         this.eyeTarget = { x: nueva.ojos.x, y: nueva.ojos.y, scale: nueva.ojos.scale };

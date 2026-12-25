@@ -2,7 +2,10 @@
 // mano y el servidor se simula, así que estas pruebas no gastan nada.
 import { expect, test, type Page } from '@playwright/test';
 import { compila, estadoInicial, type Estado } from '../shared/inventos/motor.js';
-import { abreBandeja, entraEnte, SHOTS, watchErrors } from './helpers';
+import { bdVacia } from '../scripts/bd.mjs';
+import { TEST_PORT } from '../playwright.config';
+import { COMPRA, GASTOS, JUGADORES, RUTINA } from './taller-doble.mjs';
+import { abreBandeja, entraEnte, persona, servidor, SHOTS, watchErrors } from './helpers';
 
 type Spec = Record<string, unknown>;
 const INVENTOS: Record<string, Spec> = {
@@ -184,6 +187,9 @@ const INVENTOS: Record<string, Spec> = {
 };
 
 test.use({ locale: 'es-ES' });
+
+// los que usan las pruebas del servidor: escritos por otra mano
+Object.assign(INVENTOS, { compra: COMPRA, gastos: GASTOS, jugadores: JUGADORES, rutina2: RUTINA });
 
 interface Servidor {
   guardados: { id: string; estado: Estado }[];
@@ -572,7 +578,7 @@ test('el bolsillo: vacío invita; con cosas se abren, se guardan, se renombran y
   expect(errores).toEqual([]);
 });
 
-test('efectos: copiar, avisar, preguntar y no pisar a nadie', async ({ page, context }) => {
+test('efectos: copiar, avisar, preguntar y no pisar a nadie', async ({ page }) => {
   const s = await simula(page);
   await entraEnte(page);
   await abre(page, 'cena');
@@ -608,13 +614,26 @@ test('efectos: copiar, avisar, preguntar y no pisar a nadie', async ({ page, con
   await abre(page, 'marcador');
   s.tarda = 1200;
   s.responde = [{ type: 'text', text: 'Empieza Ana.' }];
-  await page.evaluate(() => void window.__ente.talk.send('¿Quién empieza?'));
+  await page.evaluate(() => {
+    const w = window as unknown as { frases: string[] };
+    w.frases = [];
+    new MutationObserver(() => w.frases.push(document.getElementById('subtitulo')!.textContent!)).observe(document.getElementById('subtitulo')!, { childList: true, characterData: true, subtree: true });
+    void window.__ente.talk.send('¿Quién empieza?');
+  });
   await page.getByRole('button', { name: 'Ana', exact: true }).click();
   await page.getByRole('button', { name: 'Ana', exact: true }).click();
-  await expect(page.locator('#subtitulo')).not.toHaveText('2 a 0');
-  await expect(page.locator('#subtitulo')).toHaveText('Empieza Ana.');
   await expect(page.locator('#subtitulo')).toHaveText('2 a 0');
-  void context;
+  const frases = await page.evaluate(() => (window as unknown as { frases: string[] }).frases.filter((f) => f && f !== 'Déjame ver'));
+  expect(frases).toEqual(['Empieza Ana.', '2 a 0']);
+  // y si se toca mientras el ente anota otra cosa, valen las dos
+  const estado = await inv<Estado>(page, 'i.estado');
+  estado.datos.luis = 1;
+  s.responde = [{ type: 'tool', name: 'usar_herramienta', input: { id: 'marcador', estado, efectos: [] } }];
+  await page.evaluate(() => void window.__ente.talk.send('Punto de Luis'));
+  await expect.poll(() => page.evaluate(() => window.__ente.busy)).toBe(true);
+  await page.getByRole('button', { name: 'Ana', exact: true }).click();
+  await expect.poll(() => inv(page, 'i.estado.datos.luis')).toBe(1);
+  expect(await inv(page, 'i.estado.datos.ana')).toBe(3);
 });
 
 test('el cuerpo se mueve con los datos, sin saltos y con sus dos ojos', async ({ page }) => {
@@ -676,4 +695,42 @@ test('con movimiento reducido y tocando con el teclado', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(500);
   expect(await revisa(page)).toEqual([]);
+});
+
+test('con el servidor de verdad: se pide hablando, se toca, se maneja por voz y sigue en el bolsillo', async ({ page, context }) => {
+  test.setTimeout(150_000);
+  // Claude y el servidor son los de verdad; solo el taller es un doble, para no gastar
+  const { base, parar } = await servidor(TEST_PORT + 4, await bdVacia(`ente_prueba_${TEST_PORT + 4}`), { TALLER_DOBLE: 'tests/taller-doble.mjs' });
+  try {
+    const errores = watchErrors(page);
+    await page.route('**/api/tts', (r) => r.fulfill({ status: 200, contentType: 'audio/pcm', body: Buffer.alloc(9600) }));
+    const ana = await persona('Ana', base);
+    await context.addCookies(ana.cookie.split('; ').map((c) => ({ name: c.split('=')[0], value: c.slice(c.indexOf('=') + 1), url: base })));
+    await page.goto(base);
+    await page.locator('#pin-btn').click();
+    await expect.poll(() => page.evaluate(() => window.__ente.authenticated)).toBe(true);
+    const di = async (t: string) => {
+      await page.evaluate((x) => window.__ente.talk.send(x).then(() => undefined), t);
+      console.log(`> ${t}\n  ${await page.evaluate(() => { const r = window.__ente.replies.at(-1)!; return `${r.text} ${r.error ?? ''} [${r.tools.map((x) => x.name)}]`; })}`);
+    };
+    await di('Hazme un marcador de ping-pong para Ana y Luis, a 11 puntos');
+    await expect(page.locator('.inv-cabeza h2')).toContainText('Marcador');
+    await page.getByRole('button', { name: 'Punto de Ana' }).click();
+    await page.getByRole('button', { name: 'Punto de Ana' }).click();
+    await di('Punto de Luis');
+    expect(await inv(page, 'i.estado.datos')).toMatchObject({ ana: 2, luis: 1 });
+    await page.waitForTimeout(1200);
+    await foto(page, '390-real');
+    await page.reload();
+    await page.locator('#pin-btn').click();
+    await expect.poll(() => inv(page, 'i.estado?.datos.luis')).toBe(1);
+    await page.getByRole('button', { name: 'Cerrar la herramienta' }).click();
+    await page.getByRole('button', { name: 'Herramientas' }).first().click();
+    await page.locator('.bolsillo-abre').first().click();
+    await expect(page.locator('.inv-cabeza h2')).toContainText('Marcador');
+    expect(await inv(page, 'i.estado.datos')).toMatchObject({ ana: 2, luis: 1 });
+    expect(errores).toEqual([]);
+  } finally {
+    parar();
+  }
 });

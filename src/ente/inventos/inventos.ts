@@ -38,6 +38,8 @@ interface Deps {
   escribe: (texto: string) => void;
   /** está hablando o atendiendo a la persona */
   ocupado: () => boolean;
+  /** hay un mensaje en marcha: puede llegar un estado que no sepa lo último que se ha tocado */
+  respondiendo: () => boolean;
   pregunta: (mensaje: string) => void;
   avisa: (texto: string, minutos: number) => string;
   /** enseña un texto que se puede copiar a mano */
@@ -80,6 +82,8 @@ export class Inventos {
   /** sube con cada cambio: así se sabe si se ha tocado algo mientras el ente pensaba */
   private version = 0;
   private enviada = 0;
+  /** lo que se ha tocado desde el último mensaje: si el ente contesta con otro estado, se le suma */
+  private desdeMensaje: { clave: string; ev: Toque }[] = [];
   private reloj = 0;
   private refresco = 0;
   private avisoT = 0;
@@ -163,6 +167,7 @@ export class Inventos {
   /** Lo que acompaña a cada mensaje: cuál está abierta, lo último que se ha tocado y cómo estaba un paso antes. */
   paraMensaje() {
     this.enviada = this.version;
+    this.desdeMensaje = [];
     return this.visible && this.a ? { id: this.a.id, estado: this.a.estado, antes: this.pila.at(-1)?.estado, ahora: Date.now() } : undefined;
   }
   describe() {
@@ -297,6 +302,7 @@ export class Inventos {
 
   private muestra(on: boolean) {
     this.raiz.hidden = !on;
+    this.raiz.classList.remove('montando');
     document.body.classList.toggle('con-invento', on);
   }
   private recuerda(abierta: boolean) {
@@ -311,7 +317,17 @@ export class Inventos {
     if (!this.a || (input.id && input.id !== this.a.id)) return;
     this.vuelve();
     if (input.deshacer && this.deshace()) return;
-    if (input.estado) this.cambia(estadoValido(this.a.inv, input.estado), true);
+    if (input.estado) {
+      const { inv } = this.a;
+      let estado = estadoValido(inv, input.estado);
+      for (const { clave, ev } of this.desdeMensaje) {
+        const r = toca(inv, estado, clave, ev);
+        if (r.ok) estado = r.estado;
+      }
+      const limpia = this.version === this.enviada;
+      this.cambia(estado, true);
+      if (limpia) this.enviada = this.version;
+    }
     this.aplica(input.efectos ?? []);
   }
 
@@ -359,10 +375,10 @@ export class Inventos {
     try {
       const r = await apiFetch(`/api/inventos/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fijado }) });
       if (!r.ok) throw new Error(String(r.status));
-      this.di1(fijado ? 'Guardada en tu bolsillo' : 'Ya no está entre las guardadas');
+      this.nota(fijado ? 'Guardada en tu bolsillo' : 'Ya no está entre las guardadas');
     } catch {
       this.apunta(id, { fijado: !fijado });
-      this.di1('No he podido guardarla. Prueba otra vez');
+      this.nota('No he podido guardarla. Prueba otra vez');
     }
   }
 
@@ -380,6 +396,7 @@ export class Inventos {
       return;
     }
     this.muestra(true);
+    this.raiz.classList.add('montando');
     this.pintaObra();
     const primera = !antes || this.d.entity.shapeKind !== 'invento';
     this.reparte();
@@ -436,10 +453,11 @@ export class Inventos {
     if (!r.ok) {
       if (!o.callado) {
         this.d.sfx.low();
-        this.di1(r.error || 'Eso ahora no se puede');
+        this.nota(r.error || 'Eso ahora no se puede');
       }
       return r.error || 'Eso ahora no se puede';
     }
+    if (this.d.respondiendo()) this.desdeMensaje.push({ clave, ev });
     // escribir o arrastrar es un solo paso para deshacer
     const seguido = !!o.seguido && this.grupo.clave === clave && performance.now() - this.grupo.t < SEGUIDO_MS;
     this.grupo = { clave: o.seguido ? clave : '', t: performance.now() };
@@ -498,9 +516,10 @@ export class Inventos {
     this.a.estado = { ...p.estado, cronos };
     this.version++;
     this.grupo.clave = '';
+    this.desdeMensaje = [];
     this.guardado.marca(this.a.id, this.a.estado);
     this.d.sfx.tap(0.75);
-    this.di1('Deshecho');
+    this.nota('Deshecho');
     if (this.visible) this.pinta();
     this.programa();
     return true;
@@ -666,7 +685,7 @@ export class Inventos {
           ({ toque: () => sfx.tap(0.3), bien: () => sfx.chime(), mal: () => sfx.low(), campana: () => sfx.bell(), fanfarria: () => sfx.fanfare(), tic: () => sfx.tick() })[e.sonido]();
           break;
         case 'avisa':
-          this.di1(this.d.avisa(e.texto, e.minutos));
+          this.nota(this.d.avisa(e.texto, e.minutos));
           break;
       }
     }
@@ -676,7 +695,7 @@ export class Inventos {
       entity.flash(0.5);
       entity.nod();
     }
-    if (tarde) this.di1(`Terminó hace ${tarde < 90 ? `${tarde} segundos` : tarde < 5400 ? `${Math.round(tarde / 60)} minutos` : `${Math.round(tarde / 3600)} horas`}`);
+    if (tarde) this.nota(`Terminó hace ${tarde < 90 ? `${tarde} segundos` : tarde < 5400 ? `${Math.round(tarde / 60)} minutos` : `${Math.round(tarde / 3600)} horas`}`);
     else if (dicho) this.d.di(dicho);
     preguntas.forEach((p) => this.d.pregunta(p));
   }
@@ -685,19 +704,20 @@ export class Inventos {
   private copia(texto: string) {
     const prueba = () => (navigator.clipboard ? navigator.clipboard.writeText(texto) : Promise.reject(new Error('sin portapapeles')));
     void prueba().then(
-      () => this.di1('Copiado'),
+      () => this.nota('Copiado'),
       () =>
-        this.di1('No he podido copiarlo', {
+        this.nota('No he podido copiarlo', {
           texto: 'Copiar',
-          fn: () => void prueba().then(() => this.di1('Copiado'), () => this.d.documento('Cópialo de aquí', texto)),
+          fn: () => void prueba().then(() => this.nota('Copiado'), () => this.d.documento('Cópialo de aquí', texto)),
         }),
     );
   }
 
   /** Una nota corta, donde lo que dice el ente; con botón, sobre la herramienta. */
-  di1(texto: string, accion?: { texto: string; fn: () => void }) {
+  nota(texto: string, accion?: { texto: string; fn: () => void }) {
     this.ocultaAviso();
     if (!accion || !this.visible) return this.d.escribe(texto);
+    this.d.escribe('');
     this.aviso.hidden = false;
     this.aviso.replaceChildren(el('span', '', texto), boton('', accion.texto, accion.fn));
     this.avisoT = window.setTimeout(() => this.ocultaAviso(), 9000);

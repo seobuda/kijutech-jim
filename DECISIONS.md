@@ -530,3 +530,16 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Lo que hay abierto va en el mensaje**, no en las instrucciones, y solo si ha cambiado: así no se pierde la caché.
 - **Los nombres del bolsillo van una vez por conversación** (15 como mucho), para que se entienda «lo del ping-pong».
 - **Deshacer** vuelve un paso atrás, también si el último cambio fue de la propia herramienta.
+
+## Hito 28: inventos en la pantalla
+- **El cuerpo es la herramienta**: balanza, montones, medidor, dado y reloj son partículas del propio ente. Si solo cambia un dato, se
+  mueve (el plato baja, el montón crece); solo se reforma si cambia de figura o de tamaño.
+- **El sitio lo decide lo que se toca**: la pantalla ocupa lo que necesita y el ente se queda el resto, con un mínimo del 29 %.
+- **Con una herramienta abierta, el pie se recoge** (frase en dos líneas fijas y controles en una) para dejarle sitio.
+- **Tocar el cuerpo sirve**: el dado se tira y el reloj de arena arranca o para.
+- **Pedir otra forma recoge la herramienta, no la cierra**: sus cronómetros siguen y se vuelve con «Volver a…». Los documentos salen encima.
+- **Si un cronómetro acabó con la app dormida** (más de 20 s), se dice «Terminó hace…» una vez, sin sonidos de fiesta ni voz.
+- **Lo que dice la herramienta nunca pisa**: espera a que el ente acabe y solo queda lo último; si habla la persona, se queda escrito.
+- **Tocar mientras el ente responde no se pierde**: lo tocado se suma al estado que mande.
+- **Sin red**, los cambios se quedan en cola en el móvil. Si se cambia de cuenta, se borran.
+- **Ideas en reposo**: «Herramientas» sustituye a «25 minutos», que se sigue pudiendo pedir.

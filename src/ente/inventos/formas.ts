@@ -117,12 +117,12 @@ function dado(n: number, m: Medidas, valor: number, marca?: Rejilla) {
   const s = m.lado / 200;
   // caras: eje normal y los dos del plano; delante, arriba, lados, atrás y abajo
   const caras: { n: P3; u: P3; v: P3; cuantos: number; pips: number }[] = [
-    { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], cuantos: 0.24, pips: valor >= 1 && valor <= 6 && Number.isInteger(valor) ? valor : 0 },
-    { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1], cuantos: 0.17, pips: 0 },
-    { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0], cuantos: 0.08, pips: 3 },
-    { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], cuantos: 0.08, pips: 4 },
-    { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0], cuantos: 0.07, pips: 6 },
-    { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1], cuantos: 0.07, pips: 5 },
+    { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], cuantos: 0.17, pips: valor >= 1 && valor <= 6 && Number.isInteger(valor) ? valor : 0 },
+    { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, -1], cuantos: 0.13, pips: 0 },
+    { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0], cuantos: 0.055, pips: 3 },
+    { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], cuantos: 0.055, pips: 4 },
+    { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0], cuantos: 0.04, pips: 6 },
+    { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1], cuantos: 0.04, pips: 5 },
   ];
   const suma = (c: (typeof caras)[0], a: number, b: number, z: number): P3 => [0, 1, 2].map((i) => c.n[i] * z + c.u[i] * a + c.v[i] * b) as P3;
   const canto = s * 0.2;
@@ -140,7 +140,7 @@ function dado(n: number, m: Medidas, valor: number, marca?: Rejilla) {
     for (let i = 0; i < total; i++) pon(c, (rnd() * 2 - 1) * s, (rnd() * 2 - 1) * s, c === caras[0] ? 1.05 : 0.5);
     const r = s * (c.pips > 1 ? 0.17 : 0.24);
     for (const [px, py] of PUNTOS[c.pips] ?? [])
-      for (let i = 0; i < n * 0.018; i++) {
+      for (let i = 0; i < n * (c === caras[0] ? 0.022 : 0.008); i++) {
         const a = rnd() * TAU;
         const q = Math.sqrt(rnd()) * r;
         pon(c, px * s * 0.5 + Math.cos(a) * q, py * s * 0.5 + Math.sin(a) * q, 1.5, CLARO, 0.015);

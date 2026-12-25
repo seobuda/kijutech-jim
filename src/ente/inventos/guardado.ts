@@ -57,8 +57,8 @@ export class Guardado {
     const c = lee<{ de: string; estados: Record<string, Estado> }>(COLA);
     if (c?.de === persona) for (const [id, e] of Object.entries(c.estados ?? {})) this.cola.set(id, e);
     const a = lee<Copia & { de: string }>(COPIA);
-    if (a && a.de !== persona) this.olvida();
     this.copia = a?.de === persona ? a : null;
+    this.escribe(); // lo que fuera de otra persona se borra del móvil
     if (this.cola.size) void this.sube();
     return this.copia;
   }
