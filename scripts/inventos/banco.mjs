@@ -78,7 +78,7 @@ function pantalla(v) {
 const JUEZ = `Manejas una herramienta del móvil como lo haría una persona. Ves la pantalla en texto: lo que se puede tocar lleva delante su clave entre <>. Te dan un encargo y contestas solo con JSON: {"gestos":[…]} con todos los toques que hacen falta, en orden.
 Gestos:
 {"clave":"0.1","que":"pulsa"} un botón · {"clave":"2","que":"mas"} o "menos" un contador, o {"clave":"2","que":"pon","valor":12} para escribirlo · {"clave":"3","que":"pon","valor":"texto o número"} un campo, un deslizador o una opción (el valor tal como sale); un interruptor, valor true o false · {"clave":"4","que":"toca","i":0}, "marca" o "quita" una fila o casilla · {"clave":"5","que":"envia","valores":{"id":"…"}} un formulario entero (fechas AAAA-MM-DD, horas HH:MM) · {"clave":"6","que":"alterna"} o "reinicia" un cronómetro · {"espera":60} dejar pasar esos segundos
-Las claves pueden cambiar al tocar: si un gesto cambia lo que hay en la pantalla, da solo hasta ahí y te la enseño otra vez. Cuando el encargo esté hecho, contesta {"hecho":true}. Haz exactamente el encargo, una sola vez y sin añadir nada. No juzgues si las cuentas están bien: no es cosa tuya. Si de verdad no hay manera de hacerlo con lo que hay, {"no_se_puede":"por qué"}.`;
+Las claves pueden cambiar al tocar: si un gesto cambia lo que hay en la pantalla, da solo hasta ahí y te la enseño otra vez. Cuando el encargo esté hecho, contesta {"hecho":true}. Haz exactamente el encargo, una sola vez y sin añadir nada. Si te piden un dato que el encargo no dice, pon lo que pondría cualquiera. No juzgues si las cuentas están bien: no es cosa tuya. Si de verdad no hay manera de hacerlo con lo que hay, {"no_se_puede":"por qué"}.`;
 
 const zona = 'Europe/Madrid';
 /** El juez hace un encargo. Devuelve el estado y los efectos. */
@@ -89,7 +89,7 @@ async function encarga(m, mision) {
   const pasos = [];
   for (let vuelta = 0; vuelta < 7; vuelta++) {
     const op = { ahora: m.t, zona, azar: m.azar };
-    messages.push({ role: 'user', content: `${vuelta ? `${aviso || 'Hecho.'}\n\n` : `Encargo: ${mision}\n\n`}Pantalla:\n${pantalla(vista(m.inv, m.e, op))}` });
+    messages.push({ role: 'user', content: `${vuelta ? `${aviso || 'Hecho.'}\n\n` : `Hoy es ${new Date(m.t).toLocaleDateString('en-CA', { timeZone: zona })}. Encargo: ${mision}\n\n`}Pantalla:\n${pantalla(vista(m.inv, m.e, op))}` });
     const r = await pide('/juez', { system: JUEZ, messages });
     m.usoJuez.push(r.uso);
     messages.push({ role: 'assistant', content: r.content });

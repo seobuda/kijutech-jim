@@ -189,7 +189,7 @@ export function enTexto(v) {
 /** Números a la española. No depende del idioma del sistema. */
 export function cifra(n, dec) {
   if (!Number.isFinite(n)) return '—';
-  const d = dec === undefined ? null : Math.max(0, Math.min(6, Math.round(dec)));
+  const d = dec === undefined ? null : Math.max(0, Math.min(6, Math.round(dec) || 0));
   let s = d === null ? String(Math.round(n * 100) / 100) : (Math.round((Math.abs(n) + Number.EPSILON) * 10 ** d) / 10 ** d).toFixed(d);
   if (/e/.test(s)) return s.replace('.', ',');
   const neg = n < 0 && Number(s) !== 0;
@@ -255,7 +255,10 @@ const variosONums = (args) => nums(args.length === 1 && Array.isArray(args[0]) ?
 
 export const FUNCIONES = {
   // cuentas
-  redondea: f(1, 2, ([n, d = 0]) => limpia(Math.round((numero(n) + Number.EPSILON) * 10 ** numero(d)) / 10 ** numero(d))),
+  redondea: f(1, 2, ([n, d = 0]) => {
+    const p = 10 ** Math.max(-9, Math.min(9, Math.round(numero(d)) || 0));
+    return limpia(Math.round((numero(n) + Number.EPSILON) * p) / p);
+  }),
   suelo: f(1, 1, ([n]) => Math.floor(numero(n) + 1e-9)),
   techo: f(1, 1, ([n]) => Math.ceil(numero(n) - 1e-9)),
   abs: f(1, 1, ([n]) => Math.abs(numero(n))),
@@ -336,7 +339,7 @@ export const FUNCIONES = {
   dias_entre: f(2, 2, ([a, b]) => Math.round((dia(b) - dia(a)) / DIA)),
   suma_minutos: f(2, 2, ([h, n]) => {
     const m = minutos(h);
-    if (Number.isNaN(m)) return null;
+    if (!Number.isFinite(m + numero(n))) return null;
     const t = (((m + Math.round(numero(n))) % 1440) + 1440) % 1440;
     return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
   }),

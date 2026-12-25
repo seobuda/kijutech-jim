@@ -329,7 +329,7 @@ export function compila(entrada) {
     const llama = (ps) => ps.flatMap((p) => [...(typeof p.haz === 'string' ? [p.haz] : Array.isArray(p.haz) ? llama(p.haz) : []), ...(p.sino ? llama(p.sino) : [])]);
     const estado = new Map();
     const visita = (k, camino) => {
-      if (estado.get(k) === 2 || !inv.acciones[k]) return;
+      if (estado.get(k) === 2 || !Object.hasOwn(inv.acciones, k)) return;
       if (estado.get(k) === 1) return mal(`acciones.${k}`, `Se llama a sí misma (${[...camino, k].join(' → ')})`);
       estado.set(k, 1);
       llama(inv.acciones[k]).forEach((x) => visita(x, [...camino, k]));
@@ -432,7 +432,7 @@ export function compila(entrada) {
           break;
         case 'F':
           if (!Array.isArray(v) || !v.length || v.length > 8) mal(d, 'De 1 a 8 campos');
-          else o[k] = v.map((c, i) => campoForm(c, `${d}[${i}]`, en)).filter(Boolean);
+          else o[k] = v.map((c, i) => campoForm(c, `${d}[${i}]`, en, i)).filter(Boolean);
           break;
         case 'S':
           if (!Array.isArray(v) || !v.length || v.length > 5) mal(d, 'De 1 a 5 pestañas');
@@ -456,7 +456,7 @@ export function compila(entrada) {
     if (!Array.isArray(v) || !v.length || v.length > 40) return mal(d, 'De 1 a 40 opciones, o una fórmula que dé una lista'), [];
     return v.map((x) => (esObj(x) ? { texto: String(x.texto ?? x.valor ?? ''), valor: x.valor === undefined ? String(x.texto ?? '') : copia(x.valor) } : { texto: String(x), valor: x }));
   };
-  const campoForm = (c, d, en) => {
+  const campoForm = (c, d, en, i) => {
     if (!esObj(c) || !ID.test(String(c.id ?? '')) || RESERVADOS.has(c.id)) return void mal(d, 'Cada campo necesita un «id» válido');
     const tipo = c.tipo ?? 'texto';
     if (!['texto', 'numero', 'fecha', 'hora', 'largo', 'opciones', 'interruptor'].includes(tipo)) return void mal(`${d}.tipo`, 'Vale texto, numero, fecha, hora, largo, opciones o interruptor');
@@ -466,7 +466,8 @@ export function compila(entrada) {
       tipo,
       etiqueta: String(c.etiqueta ?? c.id).slice(0, 40),
       pista: String(c.pista ?? '').slice(0, 60),
-      obligatorio: c.obligatorio !== false && tipo !== 'interruptor',
+      // si no se dice, un texto que no es el primero (una nota, un teléfono) se puede dejar vacío
+      obligatorio: tipo !== 'interruptor' && (c.obligatorio ?? (i === 0 || !['texto', 'largo'].includes(tipo))) !== false,
       ...(tipo === 'opciones' && { opciones: opciones(c.opciones, `${d}.opciones`, en) }),
       ...(c.inicial !== undefined && { inicial: formula(c.inicial, `${d}.inicial`, en) }),
     };
@@ -494,6 +495,12 @@ export function compila(entrada) {
 export function estadoInicial(inv) {
   return { datos: copia(inv.datos), cronos: Object.fromEntries(Object.keys(inv.cronos).map((k) => [k, { desde: 0, lleva: 0, total: null }])) };
 }
+
+/** Un límite que se pueda usar: nada, si la fórmula no da un número. */
+const finito = (v) => {
+  const n = v === null || v === undefined || v === '' ? NaN : numero(v);
+  return Number.isFinite(n) ? n : null;
+};
 
 const entorno = (o = {}) => ({ ahora: o.ahora ?? Date.now(), zona: o.zona, azar: o.azar ?? Math.random, pierde: o.pierde });
 
@@ -539,7 +546,7 @@ function contexto(inv, estado, ent, { azar = false, extra } = {}) {
 
 const guardable = (v, hondo = 0) => {
   if (v === undefined || hondo > 6) return null;
-  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v === 'number') return Number.isFinite(v) ? v || 0 : null; // tampoco -0
   if (typeof v === 'string') return v.slice(0, LIMITES.texto);
   if (Array.isArray(v)) return v.slice(0, LIMITES.filas).map((x) => guardable(x, hondo + 1));
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => k !== '__proto__').slice(0, 30).map(([k, x]) => [k, guardable(x, hondo + 1)]));
@@ -729,13 +736,14 @@ export function vista(inv, estado, opciones = {}) {
         return { ...o, texto: T(p.texto), estilo: p.estilo, tono: tono() };
       case 'cifra': {
         const v = F(p.valor);
-        return { ...o, valor: enTexto(v), numero: typeof v === 'number' ? v : null, etiqueta: T(p.etiqueta), detalle: T(p.detalle), tono: tono() };
+        return { ...o, valor: enTexto(v), numero: typeof v === 'number' ? finito(v) : null, etiqueta: T(p.etiqueta), detalle: T(p.detalle), tono: tono() };
       }
       case 'boton':
         return { ...o, texto: T(p.texto), estilo: p.estilo, activo: p.activo === undefined || cierto(F(p.activo)), tono: tono() };
       case 'contador': {
         const n = numero(dato()) || 0;
-        const [min, max] = [p.min === undefined ? null : numero(F(p.min)), p.max === undefined ? null : numero(F(p.max))];
+        const tope = (x) => (x === undefined ? null : finito(F(x)));
+        const [min, max] = [tope(p.min), tope(p.max)];
         return { ...o, valor: n, texto: enTexto(n), etiqueta: T(p.etiqueta), min, max, paso: p.paso ?? 1, puedeMenos: min === null || n > min, puedeMas: max === null || n < max };
       }
       case 'campo':
@@ -759,7 +767,7 @@ export function vista(inv, estado, opciones = {}) {
       case 'tabla':
         return { ...o, vacia: T(p.vacia) || 'Todavía no hay nada', tocable: !!p.toca, columnas: p.columnas.map((c) => c.titulo), filas: filasDe().map(({ i, en }) => ({ i, celdas: p.columnas.map((c) => T(c.texto, en)) })) };
       case 'formulario':
-        return { ...o, boton: T(p.boton) || 'Añadir', campos: p.campos.map((c) => ({ id: c.id, tipo: c.tipo, etiqueta: c.etiqueta, pista: c.pista, obligatorio: c.obligatorio, inicial: c.inicial === undefined ? vacioDe(c) : F(c.inicial), ...(c.opciones && { opciones: lasOpciones(c.opciones, F) }) })) };
+        return { ...o, boton: T(p.boton) || 'Añadir', campos: p.campos.map((c) => ({ id: c.id, tipo: c.tipo, etiqueta: c.etiqueta, pista: c.pista, obligatorio: c.obligatorio, inicial: c.inicial === undefined ? vacioDe(c) : guardable(F(c.inicial)), ...(c.opciones && { opciones: lasOpciones(c.opciones, F) }) })) };
       case 'grafico': {
         const puntos = filasDe().slice(0, 60).map(({ en }) => {
           const v = numero(F(p.valor, en));
@@ -831,7 +839,7 @@ export function vista(inv, estado, opciones = {}) {
 const lasOpciones = (ops, F) => {
   if (Array.isArray(ops)) return ops.map((x) => ({ ...x }));
   const v = F(ops);
-  return (Array.isArray(v) ? v : []).slice(0, 60).map((x) => ({ texto: enTexto(x), valor: esObj(x) ? Object.values(x)[0] : x }));
+  return (Array.isArray(v) ? v : []).slice(0, 60).map((x) => ({ texto: enTexto(x), valor: guardable(esObj(x) ? Object.values(x)[0] : x) }));
 };
 function leeDato(ref, estado, filas) {
   if (!ref.startsWith('fila.')) return estado.datos[ref];
@@ -846,6 +854,7 @@ function leeDato(ref, estado, filas) {
  */
 export function toca(inv, estado, clave, ev, opciones = {}) {
   const nada = (error) => ({ ok: false, estado, efectos: [], error });
+  ev = esObj(ev) ? ev : {};
   // se vuelve a bajar por el mismo camino que hizo la vista, con las filas de ahora
   const ent = entorno(opciones);
   const ctx = contexto(inv, estado, ent);
@@ -897,8 +906,9 @@ export function toca(inv, estado, clave, ev, opciones = {}) {
   };
   const F = (x) => evalua(analiza(x), ctx, filas);
   const acota = (n) => {
-    if (p.min !== undefined && F(p.min) !== null) n = Math.max(numero(F(p.min)), n);
-    if (p.max !== undefined && F(p.max) !== null) n = Math.min(numero(F(p.max)), n);
+    const [min, max] = [p.min === undefined ? null : finito(F(p.min)), p.max === undefined ? null : finito(F(p.max))];
+    if (min !== null) n = Math.max(min, n);
+    if (max !== null) n = Math.min(max, n);
     return Math.round(n * 1e6) / 1e6;
   };
   const deFila = () => {

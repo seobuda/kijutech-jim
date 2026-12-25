@@ -34,7 +34,7 @@ const usa = (r, n) => r.tools.some((t) => t.name === n);
 const crea = (dice, ...lleva) => ({ dice, mira: (r) => (!usa(r, 'crear_herramienta') ? `no la monta (${r.nombres()})` : falta(r, 'crear_herramienta', lleva)) });
 const falta = (r, n, lleva) => {
   const e = r.tools.filter((t) => t.name === n).map((t) => JSON.stringify(t.input.spec.encargo ?? {})).join(' ');
-  const no = lleva.filter((x) => !(x instanceof RegExp ? x : new RegExp(x, 'i')).test(e));
+  const no = lleva.filter((x) => !new RegExp(x.source ?? x, 'i').test(e));
   return no.length ? `al encargo le falta ${no.join(', ')}: ${e.slice(0, 300)}` : '';
 };
 /** No monta nada; con `debe`, además usa una de esas herramientas. */
@@ -230,7 +230,10 @@ const post = (ruta, cuerpo, cookie = '') => fetch(BASE + ruta, { method: 'POST',
 
 let n = 0;
 async function persona(jefa) {
-  const { codigo } = await (await post('/api/personas', { nombre: 'Luis' }, jefa)).json();
+  let i;
+  // invitar tiene su límite por minuto
+  while ((i = await post('/api/personas', { nombre: 'Nora' }, jefa)).status === 429) await new Promise((r) => setTimeout(r, 3000));
+  const { codigo } = await i.json();
   const r = await post('/api/alta', { nombre: 'Nora', usuario: `nora${n++}`, clave: 'clave-de-prueba', codigo });
   if (!r.ok) throw new Error(await r.text());
   return { cookie: galleta(r), id: (await r.json()).cuenta.id };

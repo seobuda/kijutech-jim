@@ -59,7 +59,7 @@ Todas admiten `si` (fórmula: solo se ve si se cumple). `tono`: normal luz ente 
 | deslizador | dato, min, max, paso, etiqueta, valor (texto que se lee), al_cambiar |
 | lista | de, texto, detalle, derecha, marca (campo sí/no), toca, quitar, al_quitar, vacia, tono |
 | tabla | de, columnas `[{titulo, texto}]`, toca, vacia |
-| formulario | campos `[{id, etiqueta, tipo, opciones, inicial, obligatorio, pista}]`, boton, en (lista) y/o al_enviar (ve los id) |
+| formulario | campos `[{id, etiqueta, tipo, opciones, inicial, obligatorio, pista}]`, boton, en (lista) y/o al_enviar (ve los id). Sin `obligatorio`, los textos que no son el primero se pueden dejar vacíos |
 | grafico | forma (barras, linea, tarta), de, etiqueta, valor, texto, tono |
 | progreso | valor, max, etiqueta, tono |
 | crono | crono, etiqueta, botones |
