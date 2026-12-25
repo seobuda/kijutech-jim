@@ -125,6 +125,19 @@ test('lo apuntado se puede quitar aunque no se diga, menos si hay una cuenta apa
   assert.deepEqual(bien(toca(v.inv, v.e, '0', { que: 'envia', valores: { q: 'a', n: 120 } }, op)).datos.xs, [120]);
 });
 
+test('cada paso ve la fila como ha quedado, un texto con fórmula sin llaves se calcula y una cuenta atrás siempre se nota', () => {
+  const { inv, e } = monta({
+    nombre: 'X', datos: { j: [{ n: 'Paco', t: 90, r: 20, fuera_: false }, { n: 'Lola', t: 1, r: 2, fuera_: false }] }, cronos: { c: { segundos: '5' } },
+    acciones: { cierra: [{ cada: 'j', haz: [{ pon: 'j', fila: 'fila', campo: 't', valor: 'fila.t + r' }, { pon: 'j', fila: 'fila', campo: 'fuera_', valor: 'fila.t > 100 y t > 100' }] }] },
+    pantalla: [{ tipo: 'lista', de: 'j', texto: '{n}', derecha: "fuera_ ? 'Eliminado' : num(t) + ' puntos'", detalle: 'Total (t)' }, { tipo: 'crono', crono: 'c' }],
+  });
+  const s = bien(ejecuta(inv, e, 'cierra', op));
+  assert.deepEqual(s.datos.j.map((x) => [x.t, x.fuera_]), [[110, true], [3, false]]);
+  assert.deepEqual(vista(inv, s, op).piezas[0].filas.map((f) => [f.derecha, f.detalle]), [['Eliminado', 'Total (t)'], ['3 puntos', 'Total (t)']]);
+  const r = tic(inv, bien(toca(inv, s, '1', { que: 'alterna' }, op)), { ...op, ahora: AHORA + 6000 });
+  assert.ok(r.efectos.some((x) => x.tipo === 'suena'));
+});
+
 test('una posición que no se encuentra no toca ninguna fila', () => {
   const { inv, e } = monta({ ...minimo, datos: { xs: [{ q: 'a' }, { q: 'b' }] }, acciones: { mal: [{ pon: 'xs', fila: "posicion(xs, q == 'z')", campo: 'q', valor: "'roto'" }, { quita: 'xs', fila: "posicion(xs, q == 'z')" }], ultima: [{ quita: 'xs', fila: '-1' }] } });
   assert.deepEqual(bien(ejecuta(inv, e, 'mal', op)).datos, e.datos);

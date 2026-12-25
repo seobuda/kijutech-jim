@@ -344,7 +344,7 @@ const TIPOS = {
     ['Lo mismo que ayer', { imposible: true }],
     ['Marcador, dado, cronómetro y lista de la compra, todo junto', ['Añade pan a la lista de la compra', ['pan']], ['Tira el dado', [{ entre: [1, 6] }]], ['Suma un punto al primero en el marcador', [1]]],
     ['Quiero que grabes lo que digo en la reunión y me hagas un resumen', { imposible: true }],
-    ['Un contador de uno a diez que no pase de siete', ['Suma 9 veces', [7]]],
+    ['Un contador de uno a diez que no pase de siete', ['Pulsa sumar 9 veces, aunque se quede parado', [7]]],
   ],
   mas_cambios: [
     ['Marcador para Ana y Luis', ['Suma 4 puntos a Ana y 1 a Luis', [4, 1]], { cambio: 'Añade a Pedro', ini: ['Pedro', 4, 1] }, ['Suma 2 puntos a Pedro', [2, 4]]],

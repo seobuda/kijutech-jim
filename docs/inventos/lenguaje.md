@@ -35,6 +35,8 @@ En las funciones de lista, el segundo dato se calcula fila a fila y ve los campo
 - Azar (solo en acciones): azar(1, 6) elige(l) baraja(l)
 - Cronómetros: quedan(c) lleva(c) (segundos) en_marcha(c)
 
+Cada paso ve lo que han cambiado los anteriores, también en la propia fila (`fila.total` después de cambiar `total`). Una cuenta atrás sin `al_terminar` suena y vibra al acabar.
+
 En un paso, `fila: "fila"` es esa misma fila aunque haya otra igual, y en una lista de textos se puede dar el propio texto.
 
 Dentro de una fórmula, los textos llevan comillas simples. Una fecha entera (`2026-12-20`) o una hora sola (`07:30`) sin comillas se entienden como fecha y hora, no como cuentas. Entre comillas simples las llaves no hacen nada: `'x = ' + num(x, 2)`.

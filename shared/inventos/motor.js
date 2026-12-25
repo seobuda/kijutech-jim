@@ -183,9 +183,27 @@ export function compila(entrada) {
       return '0';
     }
   };
+  /** Un texto que en realidad es una fórmula sin llaves («dias > 0 ? 'Faltan' : 'Ya'») o que trae comillas de fórmula. */
+  const conLlaves = (t) => {
+    if (/^\s*'[^'{}]*'\s*$/.test(t)) return t.trim().slice(1, -1);
+    if (t.includes('{') || !/[(?]/.test(t)) return t;
+    try {
+      const ast = analiza(t);
+      let hace = ast.k !== 'id' && ast.k !== 'lit';
+      let conoce = false;
+      recorre(ast, (n) => {
+        if (n.k !== 'id') return;
+        if (usados.has(n.v) || campos.has(n.v) || n.v === 'fila') conoce = true;
+        else if (n.v !== 'indice' && n.v !== 'fuera') hace = false;
+      });
+      return hace && conoce ? `{${t}}` : t;
+    } catch {
+      return t; // un texto corriente
+    }
+  };
   const plantilla = (v, donde, en = {}) => {
     if (typeof v !== 'string' && typeof v !== 'number') return mal(donde, 'Tiene que ser un texto'), '';
-    const t = String(v).slice(0, LIMITES.texto);
+    const t = conLlaves(String(v).slice(0, LIMITES.texto));
     try {
       for (const p of analizaTexto(t)) if (typeof p !== 'string') nombres(p, donde, en);
     } catch (err) {
@@ -673,8 +691,17 @@ export function ejecuta(inv, estado, que, opciones = {}) {
   const ctx = contexto(inv, nuevo, ent, { azar: true, extra: opciones.extra });
   let vueltas = 0;
   const cambia = () => ctx.olvida();
-  const corre = (ps, filas) => {
+  /** Las filas en las que se está, como están ahora: cada paso ve lo que han cambiado los anteriores. */
+  const alDia = (f) => {
+    if (!f) return f;
+    const fuera = alDia(f.fuera);
+    let x = f.v.fila;
+    for (let n = 0; n < 50 && x !== null && typeof x === 'object' && viva.has(x); n++) x = viva.get(x);
+    return x !== null && typeof x === 'object' ? { v: Object.assign(Object.create(null), f.v, ambito(x, f.v.indice, fuera).v), fuera } : { ...f, fuera };
+  };
+  const corre = (ps, deFuera) => {
     for (const p of ps) {
+      const filas = alDia(deFuera);
       if (++vueltas > 5000) throw new FormulaError('La acción no termina nunca');
       const ev = (x) => evalua(analiza(x), ctx, filas);
       const di = (x) => escribe(x, ctx, filas);
@@ -782,7 +809,8 @@ export function tic(inv, estado, opciones = {}) {
       actual = copia(actual);
       Object.assign(actual.cronos[id], { desde: 0, lleva: c.total });
       efectos.push({ tipo: 'fin', id, tarde: Math.round((ent.ahora - fin) / 1000) });
-      const r = ejecuta(inv, actual, def.al_terminar, { ...opciones, ahora: fin });
+      // una cuenta atrás que acaba siempre se nota, aunque no se haya dicho cómo
+      const r = ejecuta(inv, actual, def.al_terminar.length ? def.al_terminar : [{ suena: 'campana' }, { vibra: true }], { ...opciones, ahora: fin });
       if (r.ok) {
         actual = r.estado;
         efectos.push(...r.efectos);

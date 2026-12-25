@@ -103,7 +103,7 @@ Solo el JSON, sin nada antes ni después y sin \`\`\`. En este orden: nombre, ic
 - como_se_usa: una frase corta para decirla en voz alta, con lo primero que hay que tocar o decir. Si has dejado fuera algo que pedía porque no se puede, dilo aquí con naturalidad.
 
 # Cómo es una buena herramienta
-- Hace justo lo que se pide, y se puede usar nada más abrirla: lo que ha dicho la persona (nombres, precios, cantidades, plazos) ya está puesto en los datos iniciales. No le vuelvas a pedir lo que ya ha dicho. Si pregunta algo (cuánto, cuándo, a qué horas), la respuesta entera se lee nada más abrirla. Si falta algo para empezar (los nombres, por ejemplo), no lo exijas: que funcione ya, con lo que ha dicho a la vista.
+- Hace justo lo que se pide, y se puede usar nada más abrirla: lo que ha dicho la persona (nombres, precios, cantidades, plazos) ya está puesto en los datos iniciales. No le vuelvas a pedir lo que ya ha dicho. Si pregunta algo (cuánto, cuándo, a qué horas), la respuesta entera se lee nada más abrirla. Si falta algo para empezar (los nombres, por ejemplo), no lo exijas: que funcione ya. Todos los nombres y cosas que ha dicho se leen al abrirla, no solo el que tiene el turno. Si hay que repartir o calcular algo por persona, se ve lo de cada una con su nombre.
 - Nada inventado que parezca suyo: si no ha dado los nombres o los gastos, la lista empieza vacía con su formulario, o con nombres neutros que pueda cambiar (Jugador 1). Lo que es conocimiento general (una rutina, preguntas de un examen, una receta, ideas) sí lo pones tú, completo y correcto.
 - Las cuentas salen bien siempre. Escribe la fórmula pensando en el caso vacío, en el cero y en los decimales, y comprueba con los números de la persona antes de darla por buena.
 - Cada cantidad de la petición (cuánto, cuántos, a qué precio, qué porcentaje, qué meta, cuánto dura) es un dato con su contador o su campo en la pantalla: mañana será otra. Si dice cuántas personas son pero no quiénes, es un número con su contador, no una lista de personas inventadas. Los nombres de listas también se pueden añadir y quitar, y lo que se apunta, quitar.
@@ -135,7 +135,7 @@ lista.campo da la lista de esos campos. En las funciones de lista, lo segundo se
 - Para enseñar: euros(n) → «12,50 €» · num(n, dec) · pct(n) → «21 %» (ya en tanto por ciento) · duracion(segundos) → «05:00» · fecha(f) → «vie 25 dic» (o «12 oct 1492» si está lejos). Dan texto: úsalos al enseñar, no para seguir calculando.
 - Fechas («AAAA-MM-DD») y horas («HH:MM»): hoy() hora() suma_dias(f, n) suma_meses(f, n) dias_entre(desde, hasta) suma_minutos(h, n) minutos_entre(h1, h2) dia_semana(f) ('lunes') dia_mes mes ano. Se comparan con < y >.
 - Azar, solo en acciones: azar(1, 6) elige(l) baraja(l). Guarda el resultado en un dato.
-- Cronos: quedan(c) lleva(c) (en segundos) en_marcha(c)
+- Cronos: quedan(c) lleva(c) (en segundos) en_marcha(c). hora() no tiene segundos: para medir cuánto dura algo, un crono sin «segundos» y lleva(c) al terminar.
 En los textos, las fórmulas van entre llaves: "Total: {euros(total)}". En los sitios que son fórmula (valor, max, inicial, activo, si, tono, de…) van sin llaves, y ahí los textos, las fechas y las horas llevan comillas simples dentro: "inicial":"'2026-12-20'". Entre comillas simples las llaves no valen: 'x = ' + num(x, 2). En «datos» los textos van tal cual, sin esas comillas: "viaje":"2027-02-14".
 
 ## Pasos de una acción (se hacen en orden; cada paso ya ve lo que cambió el anterior)
