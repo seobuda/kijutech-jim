@@ -505,3 +505,7 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
   hecho a mano; tamaños y distancias no van a escala (no se verían). El plano va muy abierto para que ningún planeta tape los ojos.
 - **Sin WebGL** (móviles raros) las formas siguen de un solo color; la escena se dibuja quieta.
 - **Pruebas**: el puerto 3198 lo usan hito15 y hito16 para sus propios servidores; no vale como `TEST_PORT`.
+
+## Hito 26: aviso de administrador
+- El aviso sale solo al crear la primera cuenta; las invitadas y la pantalla de entrar no lo muestran.
+- **Privacidad**: sin datos de responsable por decisión del usuario (uso privado). Si algún día entran clientes, hay que ponerlos.

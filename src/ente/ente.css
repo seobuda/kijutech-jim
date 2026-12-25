@@ -186,8 +186,8 @@ body.ente #pin-form input { background: var(--boton); color: var(--ink); border:
 body.ente #pin-form input::placeholder { color: var(--suave); }
 body.ente #pin-form input:focus { border-color: var(--ente); }
 body.ente #pin-form input[readonly] { color: var(--suave); }
-body.ente #pin-nota { font-size: 15px; line-height: 1.4; color: var(--suave); }
-body.ente #pin-nota a { color: var(--ente); }
+body.ente #pin-nota, body.ente #pin-dueno { font-size: 15px; line-height: 1.4; color: var(--suave); }
+body.ente #pin-nota a, body.ente #pin-dueno strong { color: var(--ente); }
 body.ente #pin-btn { background: var(--ink); color: #000; }
 body.ente #pin-error { color: var(--coral); }
 
