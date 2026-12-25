@@ -150,7 +150,7 @@ test.describe('Hito 24: cuentas', () => {
     expect(r.status).toBe(400); // quien administra no se borra sin querer
   });
 
-  test('pasar de la versión de antes: lo guardado se conserva y la primera cuenta sale del PIN', async () => {
+  test('pasar de la versión de antes: lo guardado se conserva y la primera cuenta sale del PIN', async ({ page }) => {
     const url = await bdVacia(`ente_prueba_${TEST_PORT}_c`);
     const db = new pg.Client({ connectionString: url });
     await db.connect();
@@ -167,6 +167,11 @@ test.describe('Hito 24: cuentas', () => {
     const s = await servidor(TEST_PORT + 702, url);
     try {
       expect(await (await fetch(`${s.base}/api/session`)).json()).toEqual({ ok: false, primera: true });
+      // la pantalla avisa de que quien crea esta cuenta administra
+      await page.goto(s.base);
+      await expect(page.locator('#pin-dueno')).toContainText('Serás el administrador');
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: `${SHOTS}/h26-primera.png` });
       const alta = (pin: string) => fetch(`${s.base}/api/alta`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: 'Jefa', usuario: 'jefa', clave: CLAVE, pin }) });
       expect((await alta('0000')).status).toBe(401);
       expect((await alta(TEST_PIN)).status).toBe(200);
@@ -195,6 +200,7 @@ test.describe('Hito 24: cuentas', () => {
     });
     await page.goto(`/#invita=${codigo}`);
     await expect(page.locator('#pin-help')).toHaveText('Hola, Marta. Crea tu cuenta');
+    await expect(page.locator('#pin-dueno')).toBeHidden(); // solo la primera cuenta
     await expect(page.locator('#pin-nota')).toContainText('Recordaré lo que hablemos');
     await page.screenshot({ path: `${SHOTS}/h24-invitacion.png` });
     const usuario = `marta${Date.now().toString(36)}`;
@@ -213,6 +219,7 @@ test.describe('Hito 24: cuentas', () => {
     const p2 = await ctx.newPage();
     await p2.goto('/');
     await expect(p2.locator('#pin-help')).toHaveText('Entra con tu cuenta');
+    await expect(p2.locator('#pin-dueno')).toBeHidden();
     await expect(p2.locator('#nombre')).toBeHidden();
     await p2.locator('#usuario').fill(usuario);
     await p2.locator('#pin-input').fill('no-es-esta');

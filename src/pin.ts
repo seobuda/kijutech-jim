@@ -26,6 +26,7 @@ export function showPinScreen(): Promise<Cuenta> {
   const btn = $<HTMLButtonElement>('pin-btn');
   const help = $('pin-help');
   const nota = $('pin-nota');
+  const avisoDueno = $('pin-dueno');
   const error = $('pin-error');
 
   return new Promise(async (resolve) => {
@@ -62,6 +63,7 @@ export function showPinScreen(): Promise<Cuenta> {
     clave.placeholder = modo === 'entrar' ? 'Clave' : 'Clave nueva (8 o más)';
     pin.hidden = modo !== 'primera';
     nota.hidden = !alta;
+    avisoDueno.hidden = modo !== 'primera';
     help.textContent = {
       empezar: `Hola, ${cuenta?.nombre ?? ''}`,
       entrar: 'Entra con tu cuenta',
