@@ -34,6 +34,7 @@ const usa = (r, n) => r.tools.some((t) => t.name === n);
 /** Monta una, y en el encargo están todos esos datos. */
 const crea = (dice, ...lleva) => ({ dice, mira: (r) => (!usa(r, 'crear_herramienta') ? `no la monta (${r.nombres()})` : falta(r, 'crear_herramienta', lleva)) });
 const falta = (r, n, lleva) => {
+  if (process.argv.includes('--taller')) return ''; // el encargo solo lo enseña el doble
   const e = r.tools.filter((t) => t.name === n).map((t) => JSON.stringify(t.input.spec.encargo ?? {})).join(' ');
   const no = lleva.filter((x) => !new RegExp(x.source ?? x, 'i').test(e));
   return no.length ? `al encargo le falta ${no.join(', ')}: ${e.slice(0, 300)}` : '';

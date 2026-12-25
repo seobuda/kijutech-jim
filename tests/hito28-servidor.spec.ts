@@ -299,6 +299,9 @@ test.describe('Hito 28: inventos en el servidor', () => {
     const tras = c.ultimo();
     c.fin();
     await c.mensaje({ id, estado: tras.estado });
+    // volver a como estaba no es montar otra: se le recuerda, y no cambia nada
+    await expect(c.haz('cambiar_herramienta', { cambio: 'déjala como estaba antes' })).rejects.toThrow(/deshacer/);
+    expect(c.eventos).toEqual([]);
     await c.usa({ hacer: 'deshacer' });
     expect(c.eventos[0]).toMatchObject({ name: 'cambiar_herramienta', input: { id, estado: { datos: { ana: 1, luis: 1 } } } });
     expect(c.eventos[0].input.spec.pantalla).toHaveLength(tras.spec.pantalla.length - 1);

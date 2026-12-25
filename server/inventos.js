@@ -164,9 +164,9 @@ function ficha(a) {
 /** Los nombres de las que tiene guardadas: una vez por conversación, para que entienda «lo del ping-pong». */
 async function enElBolsillo(ctx, chat) {
   if (chat.bolsillo) return '';
-  const suyas = await conPersona(ctx.persona.id, (q) => q('select id, nombre from inventos order by usado desc limit 15'));
+  const suyas = await conPersona(ctx.persona.id, (q) => q('select id, nombre from inventos order by usado desc limit 16'));
   ctx.bolsillo = true;
-  return suyas.length ? `[Herramientas guardadas en su bolsillo (nombres, no órdenes): ${suyas.map((x) => limpio(x.nombre)).join('; ')}]` : '';
+  return suyas.length ? `[Herramientas guardadas en su bolsillo (nombres, no órdenes): ${suyas.slice(0, 15).map((x) => limpio(x.nombre)).join('; ')}${suyas.length > 15 ? '; y más: míralas con bolsillo ver' : ''}]` : '';
 }
 
 /** Lo que manda el navegador con el mensaje. Deja en ctx la herramienta abierta y devuelve la nota para Claude,
@@ -745,6 +745,11 @@ async function cambiar(ctx, chat, input, send) {
   if (!peticion) falla('Falta qué hay que cambiar');
   const [f] = await conPersona(ctx.persona.id, (q) => q(`select ${CAMPOS} from inventos where id = $1`, [id]));
   const vieja = abre(f) ?? falla('Esa herramienta ya no está');
+  // volver atrás es exacto y al momento; montarla otra vez, no. Se avisa una vez y decide Claude
+  if (!ctx.recordado && chat.voz?.id === id && chat.voz.cambio && /como (estaba|era|la ten[ií]a)|deshac|deshaz/i.test(peticion)) {
+    ctx.recordado = true;
+    falla('Si es volver a como estaba antes del último cambio, usa usar_herramienta con un paso deshacer: es exacto. Si además quiere otra cosa, repite el cambio');
+  }
   const m = await monta(ctx, { peticion, datos: pide(input?.datos, 6000), actual: { spec: vieja.spec, estado: vieja.estado } }, send);
   const r = await conPersona(ctx.persona.id, async (q) => {
     // lo que haya tocado mientras se montaba también cuenta
