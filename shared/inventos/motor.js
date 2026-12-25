@@ -488,7 +488,7 @@ export function compila(entrada) {
           o[k] = String(v);
           break;
         case 'P':
-          o[k] = pasos(v, d, { ...enFila, extra: new Set([...(en.extra ?? []), ...(p.tipo !== 'formulario' ? ['valor'] : Array.isArray(p.campos) ? p.campos.map((c) => String(c?.id)) : [])]) });
+          o[k] = pasos(v, d, { ...enFila, extra: new Set([...(en.extra ?? []), 'valor', ...(p.tipo === 'formulario' && Array.isArray(p.campos) ? p.campos.map((c) => String(c?.id)) : [])]) });
           break;
         case 'O':
           o[k] = opciones(v, d, en);
@@ -1102,7 +1102,9 @@ export function toca(inv, estado, clave, ev, opciones = {}) {
           e2.datos[p.en].push(guardable(valores));
         }
         if (!p.al_enviar) return { ok: true, estado: e2, efectos: [] };
-        const r = ejecuta(inv, e2, p.al_enviar, { ...opciones, ahora: ent.ahora, filas, extra: valores });
+        // «valor» en un formulario: la cantidad que se ha escrito (o lo primero, si no hay ninguna)
+        const principal = p.campos.find((c) => c.tipo === 'numero') ?? p.campos[0];
+        const r = ejecuta(inv, e2, p.al_enviar, { ...opciones, ahora: ent.ahora, filas, extra: { valor: valores[principal?.id] ?? null, ...valores } });
         return r.ok ? r : { ...r, estado };
       }
       case 'crono':

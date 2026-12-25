@@ -121,7 +121,8 @@ test('lo apuntado se puede quitar aunque no se diga, menos si hay una cuenta apa
   assert.equal(con(null, { ...form, en: 'xs' }), true);
   assert.equal(con({ mete: [{ anade: 'xs', fila: { n: 'n' } }, { pon: 't', valor: 't + n' }] }, { ...form, al_enviar: 'mete' }), false);
   assert.equal(vista(...Object.values(monta({ nombre: 'X', datos: { xs: [{ n: 1 }] }, pantalla: [{ tipo: 'lista', de: 'xs', texto: '{n}' }] })), op).piezas[0].quitar, false);
-  assert.equal(compila({ nombre: 'X', datos: { xs: [] }, pantalla: [{ ...form, al_enviar: [{ anade: 'xs', valor: 'valor' }] }] }).ok, false);
+  const v = monta({ nombre: 'X', datos: { xs: [] }, acciones: { mete: [{ anade: 'xs', valor: 'valor' }] }, pantalla: [{ ...form, campos: [{ id: 'q', etiqueta: 'Q' }, ...form.campos], al_enviar: 'mete' }] });
+  assert.deepEqual(bien(toca(v.inv, v.e, '0', { que: 'envia', valores: { q: 'a', n: 120 } }, op)).datos.xs, [120]);
 });
 
 test('una posición que no se encuentra no toca ninguna fila', () => {
