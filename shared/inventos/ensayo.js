@@ -121,6 +121,22 @@ export function ensaya(spec, { estado = null, ahora = Date.now(), zona = 'Europe
     const usado = donde(k);
     if (usado !== 'fórmulas' || new RegExp(`"${k}"`).test(JSON.stringify([spec.calculos, spec.cuerpo, spec.pantalla]))) mal(`datos.${k}`, `Empieza vacío y nada lo cambia nunca (se usa en ${usado}). Si se puede calcular, va en calculos; si no, falta la acción o la pieza que lo cambie; si sobra, quítalo`);
   }
+  // un número que se pide y luego ni se usa ni se enseña («minutos», y solo se suman los segundos)
+  const pedidos = [];
+  JSON.stringify(spec.pantalla, (k, v) => {
+    if (v?.tipo === 'formulario' && Array.isArray(v.campos)) for (const c of v.campos) if (c?.tipo === 'numero' && typeof c.id === 'string') pedidos.push(c.id);
+    return v;
+  });
+  if (pedidos.length) {
+    const dichas = [];
+    JSON.stringify(spec, (k, v) => {
+      if (typeof v === 'string' && !['id', 'etiqueta', 'pista', 'nombre', 'resumen'].includes(k)) dichas.push(v);
+      return v;
+    });
+    const todo = dichas.join('\n');
+    // con «valor» no se sabe cuál es: se deja pasar
+    for (const id of pedidos) if (!new RegExp(`(?<![\\p{L}\\p{N}_])(${id}|valor)(?![\\p{L}\\p{N}_])`, 'u').test(todo)) mal(`formulario, campo ${id}`, `Se pide «${id}» y luego no se usa ni se enseña en ninguna parte: úsalo en las cuentas y en la lista, o quita el campo`);
+  }
   const pierde = (nombre, fila) => {
     if (nombre === '') return mal(donde(/\bfila\b/), `Se compara una fila entera con «${String(fila).slice(0, 20)}», y eso nunca es igual. Compara su campo (fila.nombre). Y ojo: dentro de filtra, busca, posicion… «fila» es la de dentro; la de fuera es «fuera»`);
     if (fila === null || fila === undefined || nacen.has(nombre)) return;

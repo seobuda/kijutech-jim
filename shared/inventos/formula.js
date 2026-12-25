@@ -212,6 +212,8 @@ export function cifra(n, dec) {
 }
 
 export function igual(a, b) {
+  // un sí/no que todavía no está puesto es que no: «cobrada == falso» en una factura recién apuntada
+  if ((a === false && (b === null || b === undefined)) || (b === false && (a === null || a === undefined))) return true;
   if (a === b) return true;
   if (a === null || a === undefined) return b === null || b === undefined || b === '';
   if (b === null || b === undefined) return a === '';

@@ -78,6 +78,9 @@ test('el ensayo encuentra lo que la comprobación no ve', () => {
   assert.match(con({ datos: { n: 0 }, pantalla: [{ tipo: 'texto', texto: 'nunca', si: 'n > 0' }] }), /no se ve nada/);
   assert.match(con({ datos: { n: 2 }, pantalla: [{ tipo: 'texto', texto: "{n > 1 ? 'x = {num(n, 1)}' : 'nada'}" }] }), /llaves no hacen nada/);
   assert.match(con({ datos: { gana: '' }, pantalla: [{ tipo: 'texto', texto: "Gana: {gana}" }] }), /nada lo cambia nunca/);
+  const canciones = (de) => con({ datos: { c: [] }, pantalla: [{ tipo: 'formulario', en: 'c', campos: [{ id: 'q', etiqueta: 'Q' }, { id: 'min', etiqueta: 'M', tipo: 'numero' }] }, { tipo: 'lista', de: 'c', texto: de }] });
+  assert.match(canciones('{q}'), /no se usa ni se enseña/);
+  assert.equal(canciones('{q} {min}'), '');
   assert.equal(con(DADO), '');
 });
 
