@@ -6,7 +6,7 @@ import { arreglo, cambio, encargo, GUIA, repite } from './taller-guia.js';
 
 export const TALLER = {
   model: process.env.INVENTO_MODEL || 'claude-haiku-5-5',
-  effort: process.env.INVENTO_EFFORT || 'low',
+  effort: process.env.INVENTO_EFFORT || 'medium', // por qué: docs/inventos/banco/resultados.md
   maxTokens: 24_000,
   arreglos: 2,
   tiempoMs: 120_000, // en total: nadie espera más

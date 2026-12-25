@@ -111,6 +111,8 @@ test('un formulario no apunta dos veces lo mismo, y «al_enviar» puede ser el n
     pantalla: [{ tipo: 'formulario', campos, en: 'xs', al_enviar: 'mete' }, { tipo: 'formulario', campos, al_enviar: 'ys' }],
   });
   assert.equal(e.datos.f, '2027-02-14');
+  const v = monta({ nombre: 'X', datos: { xs: [] }, acciones: { limpia: [{ vacia: 'xs' }] }, pantalla: [{ tipo: 'formulario', campos, en: 'xs', al_enviar: 'limpia' }] });
+  assert.deepEqual(bien(toca(v.inv, v.e, '0', { que: 'envia', valores: { q: 'a' } }, op)).datos.xs, [{ q: 'a' }]);
   const s = bien(toca(inv, bien(toca(inv, e, '0', { que: 'envia', valores: { q: 'a' } }, op)), '1', { que: 'envia', valores: { q: 'b' } }, op));
   assert.deepEqual([s.datos.xs, s.datos.ys], [[{ q: 'a' }], [{ q: 'b' }]]);
 });

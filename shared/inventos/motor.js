@@ -423,10 +423,11 @@ export function compila(entrada) {
     mira_([e.pantalla, Object.values(acciones)]);
     return si && !aparte;
   };
-  const anadeEn = (v, lista_, vistas = new Set()) => {
-    if (Array.isArray(v)) return v.some((x) => anadeEn(x, lista_, vistas));
-    if (typeof v === 'string') return Object.hasOwn(acciones, v) && !vistas.has(v) && anadeEn(acciones[v], lista_, vistas.add(v));
-    return esObj(v) && (v.anade === lista_ || anadeEn(v.haz, lista_, vistas) || anadeEn(v.sino, lista_, vistas));
+  /** ¿Esos pasos hacen eso («anade», «vacia») con esa lista, aunque sea a través de otra acción? */
+  const hacenEn = (v, lista_, que = 'anade', vistas = new Set()) => {
+    if (Array.isArray(v)) return v.some((x) => hacenEn(x, lista_, que, vistas));
+    if (typeof v === 'string') return Object.hasOwn(acciones, v) && !vistas.has(v) && hacenEn(acciones[v], lista_, que, vistas.add(v));
+    return esObj(v) && (v[que] === lista_ || hacenEn(v.haz, lista_, que, vistas) || hacenEn(v.sino, lista_, que, vistas));
   };
   const piezas = (v, donde, en, hondo = 0) => {
     if (!Array.isArray(v)) return mal(donde, 'Tiene que ser una lista de piezas'), [];
@@ -442,7 +443,9 @@ export function compila(entrada) {
       // con la lista puesta, un nombre de acción que no existe sobra
       if (p.en && typeof p.al_enviar === 'string' && !Object.hasOwn(acciones, p.al_enviar)) p = { ...p, al_enviar: undefined };
       // si lo que se hace al enviar ya lo añade a la misma lista, «en» lo apuntaría dos veces
-      if (p.en && p.al_enviar && anadeEn(p.al_enviar, p.en)) p = { ...p, en: undefined };
+      // guardar y vaciar esa lista a la vez sería perder lo que se acaba de apuntar
+      if (p.en && p.al_enviar && hacenEn(p.al_enviar, p.en, 'vacia')) p = { ...p, al_enviar: undefined };
+      if (p.en && p.al_enviar && hacenEn(p.al_enviar, p.en)) p = { ...p, en: undefined };
     }
     // lo que se apunta se tiene que poder quitar, aunque se les haya olvidado ponerlo
     if (p.tipo === 'lista' && p.quitar === undefined && p.al_quitar === undefined && crece(directa(p.de))) p = { ...p, quitar: true };
