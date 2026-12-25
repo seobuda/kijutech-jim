@@ -122,6 +122,16 @@ export class Sfx {
     this.tone(990, 0.35, { vol: 0.05, delay: 0.11 });
   }
 
+  /** Campana: ha terminado el tiempo. */
+  bell() {
+    this.count('bell');
+    for (const d of [0, 0.42]) {
+      this.tone(1174, 0.9, { vol: 0.06, delay: d });
+      this.tone(2349, 0.5, { vol: 0.02, delay: d });
+    }
+    this.vibrate([80, 60, 80]);
+  }
+
   /** Tres notas: celebración (lista terminada, ganar). */
   fanfare() {
     this.count('fanfare');

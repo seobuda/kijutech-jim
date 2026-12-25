@@ -14,6 +14,8 @@ import { loadSvg } from './shapes';
 import type { Sfx } from './sfx';
 import type { FocusTimer } from './timer';
 import type { Corro, Representacion, Tema } from './corro';
+import type { FaseTaller, Inventos, Traida } from './inventos/inventos';
+import type { Efecto } from '../../shared/inventos/motor.js';
 
 export interface EnteReply {
   user: string;
@@ -64,6 +66,12 @@ export class EnteTalk {
   /** ¿el micrófono está abierto todo el rato (modo conversación)? */
   manosLibres: () => boolean = () => false;
   corro: Corro | null = null;
+  /** la herramienta en la que se ha convertido */
+  inventos: Inventos | null = null;
+  /** diciendo algo que ha pedido la herramienta (fuera de una respuesta) */
+  diciendo = false;
+  private porDecir = '';
+  private dichoN = 0;
   extras: TalkExtras | null = null;
   gallery: Gallery | null = null;
   /** Enseña lo que recuerda de la persona. */
@@ -124,7 +132,7 @@ export class EnteTalk {
   }
 
   showSubtitle(text: string) {
-    const MAX = 115;
+    const MAX = document.body.classList.contains('con-invento') ? 84 : 115;
     let t = text;
     if (t.length > MAX) {
       t = t.slice(-MAX);
@@ -143,6 +151,7 @@ export class EnteTalk {
   async shape(spec: Parameters<Entity['transform']>[0]) {
     if (spec.kind !== 'lista' && spec.kind !== 'buscando' && this.panel.kind) this.panel.clear();
     // la galería y la hoja conviven con el ente pequeño (forma "lista"); cualquier otra forma las recoge
+    if (spec.kind !== 'invento') this.inventos?.recoge();
     if (spec.kind !== 'corro' && spec.kind !== 'mapa' && this.corro?.visible) this.corro.recoger(false);
     if (spec.kind !== 'lista' && spec.kind !== 'buscando' && spec.kind !== 'marco') {
       this.gallery?.hide();
@@ -222,7 +231,8 @@ export class EnteTalk {
           this.gallery?.hide();
           this.becario?.sheet.showComparison(input as unknown as Comparativa);
           this.extras?.sfx.whoosh();
-          if (this.entity.shapeKind !== 'lista') await this.shape({ kind: 'lista' });
+          // con una herramienta abierta, la hoja sale encima y al cerrarla sigue ahí
+          if (!this.inventos?.visible && this.entity.shapeKind !== 'lista') await this.shape({ kind: 'lista' });
         };
       case 'guardar_favorito':
         return () => {
@@ -259,7 +269,8 @@ export class EnteTalk {
           if (!this.becario) return;
           const r = this.becario.avisos.add(String(input.texto), String(input.cuando ?? ''), Number(input.minutos) || 0);
           const when = new Date(r.at).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-          this.panel.showWorking('Recordatorio', [`${when}: ${r.texto}`]);
+          if (!this.inventos?.visible) this.panel.showWorking('Recordatorio', [`${when}: ${r.texto}`]);
+          else this.nota(`Te aviso: ${when}`);
           this.extras?.sfx.chime();
           offerNotifications(this.becario.stage, this.becario.avisos);
         };
@@ -272,6 +283,7 @@ export class EnteTalk {
         };
       case 'leer_pagina':
         return () => {
+          if (this.inventos?.visible) return this.nota('Página leída');
           this.panel.showWorking('Leído', [`${String(input.titulo ?? '').slice(0, 70)} · ${String(input.sitio ?? '')}`]);
           this.panel.dim(true);
         };
@@ -281,7 +293,7 @@ export class EnteTalk {
           this.gallery?.hide();
           this.becario?.sheet.showDocument(String(input.titulo), String(input.texto));
           this.extras?.sfx.whoosh();
-          if (this.entity.shapeKind !== 'lista') await this.shape({ kind: 'lista' });
+          if (!this.inventos?.visible && this.entity.shapeKind !== 'lista') await this.shape({ kind: 'lista' });
         };
       case 'bailar':
         // no bloquea la conversación: baila mientras sigue hablando
@@ -294,6 +306,7 @@ export class EnteTalk {
       case 'adivina_emoji':
         return () => {
           if (this.panel.kind) this.panel.clear();
+          this.inventos?.recoge();
           this.extras?.sfx.whoosh();
           void this.entity.reveal({ kind: 'emoji', emoji: String(input.emoji) }, 20);
         };
@@ -308,6 +321,13 @@ export class EnteTalk {
         };
       case 'mapa_ideas':
         return () => void this.corro?.mapa(input.temas as Tema[]);
+      case 'crear_herramienta':
+      case 'cambiar_herramienta':
+        return () => void this.inventos?.abre(input as unknown as Traida, name === 'crear_herramienta');
+      case 'usar_herramienta':
+        return () => this.inventos?.usa(input as { id?: string; estado?: unknown; efectos?: Efecto[]; deshacer?: boolean });
+      case 'bolsillo':
+        return () => this.inventos?.bolsilloHace(input);
       case 'volver_a_forma':
         return () => {
           this.corro?.recoger();
@@ -334,9 +354,32 @@ export class EnteTalk {
 
   /** Aviso automático para Claude: se envía en cuanto termine la respuesta en curso. */
   notify(msg: string, clave = msg) {
-    if (!this.busy) return void this.send(msg, { hidden: true });
+    if (!this.busy && !this.diciendo) return void this.send(msg, { hidden: true });
     this.notices = this.notices.filter((n) => n.clave !== clave);
     this.notices.push({ msg, clave });
+  }
+
+  /** Lo que dice la herramienta. Nunca encima de nadie: si está respondiendo, espera (y solo queda lo
+   *  último); si la persona está hablando, se queda escrito. */
+  async dice(texto: string) {
+    if (this.busy) return void (this.porDecir = texto);
+    this.showSubtitle(texto);
+    if (this.entity.mode === 'escuchando' && (!this.manosLibres() || this.entity.userLevel > 0.15)) return;
+    const n = ++this.dichoN;
+    this.speaker.stop();
+    this.diciendo = true;
+    this.setMode('hablando');
+    await this.speaker.say(texto);
+    if (n !== this.dichoN) return; // ya está diciendo otra cosa
+    this.diciendo = false;
+    if (this.busy) return;
+    this.lastIdleAt = performance.now();
+    if (this.entity.mode === 'hablando') this.enCalma();
+    this.sigueAviso();
+  }
+  private sigueAviso() {
+    const next = this.notices.shift();
+    if (next) setTimeout(() => this.notify(next.msg, next.clave), 300);
   }
 
   async send(mensaje: string, opts: { hidden?: boolean; imagen?: string } = {}): Promise<EnteReply> {
@@ -358,6 +401,9 @@ export class EnteTalk {
     this.interrupted = false;
     this.abort = new AbortController();
     this.busy = true;
+    this.diciendo = false;
+    this.dichoN++;
+    this.porDecir = '';
     this.onBusy(true);
     this.speaker.stop();
     this.timeline.clear();
@@ -382,7 +428,7 @@ export class EnteTalk {
       } catch {
         /* sin contexto */
       }
-      for await (const ev of streamChat(mensaje, this.abort.signal, { imagen, contexto, mudo: (this.speaker as { muted?: boolean }).muted })) {
+      for await (const ev of streamChat(mensaje, this.abort.signal, { imagen, contexto, mudo: (this.speaker as { muted?: boolean }).muted, invento: this.inventos?.paraMensaje() })) {
         if (this.interrupted) break;
         if (reply.ms === undefined && ev.type !== 'done') reply.ms = this.lat!.evento = Math.round(performance.now() - t0);
         if (ev.type === 'text' && this.lat && this.lat.texto === undefined) this.lat.texto = Math.round(performance.now() - t0);
@@ -401,7 +447,7 @@ export class EnteTalk {
             label: 'buscar',
             run: () => {
               this.setMode('trabajando');
-              if (this.corro?.visible) return this.nota(`Busco «${ev.query}»`);
+              if (this.corro?.visible || this.inventos?.ocupa) return this.nota(`Busco «${ev.query}»`);
               this.panel.showSearch(ev.query);
               if (this.entity.shapeKind !== 'buscando') void this.shape({ kind: 'buscando' });
             },
@@ -427,10 +473,24 @@ export class EnteTalk {
             label: 'abriendo',
             run: () => {
               this.setMode('trabajando');
-              if (this.corro?.visible) return this.nota('Abriendo páginas');
+              if (this.corro?.visible || this.inventos?.ocupa) return this.nota('Abriendo páginas');
               this.gallery?.hide();
               this.panel.showWorking('Abriendo páginas', ev.detalle ?? []);
               if (this.entity.shapeKind !== 'buscando') void this.shape({ kind: 'buscando' });
+            },
+          });
+        } else if (ev.type === 'taller') {
+          // se ve enseguida, aunque todavía esté diciendo «voy a ello»
+          say(splitter.flush());
+          if (ev.fase === 'falla') this.inventos?.finObra();
+          else this.inventos?.evento({ ...ev, fase: ev.fase as FaseTaller });
+          this.timeline.push({
+            kind: 'action',
+            label: 'taller',
+            run: () => {
+              if (!this.inventos?.obra) return;
+              this.setMode('trabajando');
+              this.nota(this.inventos.haciendo);
             },
           });
         } else if (ev.type === 'search_done') {
@@ -438,6 +498,7 @@ export class EnteTalk {
             kind: 'action',
             label: 'fuentes',
             run: async () => {
+              if (this.inventos?.ocupa) return;
               this.panel.showSources(ev.titles ?? []);
               await new Promise((r) => setTimeout(r, 900));
             },
@@ -469,6 +530,7 @@ export class EnteTalk {
     await this.timeline.idle();
     if (this.interrupted) reply.interrupted = true;
     this.replies.push(reply);
+    this.inventos?.finObra();
     // terminada la búsqueda, el cuerpo vuelve a su forma y las fuentes quedan a la vista, tenues
     if (this.entity.shapeKind === 'buscando') {
       void this.entity.transform(this.timer.running ? { kind: 'reloj' } : { kind: 'orbe' }).then(() => this.placeTimer());
@@ -478,8 +540,11 @@ export class EnteTalk {
     this.lastIdleAt = performance.now();
     this.busy = false;
     this.onBusy(false);
-    const next = this.notices.shift();
-    if (next) setTimeout(() => this.notify(next.msg, next.clave), 300);
+    // lo que quería decir la herramienta: si el ente ya ha hablado, sobra repetirlo
+    const pendiente = this.porDecir;
+    this.porDecir = '';
+    if (pendiente && !reply.interrupted && !(reply.text.trim() && reply.tools.some((t) => t.name === 'usar_herramienta'))) void this.dice(pendiente);
+    else this.sigueAviso();
     if (this.lat) this.latencias.push({ evento: this.lat.evento, texto: this.lat.texto, voz: this.lat.voz });
     if (this.latencias.length > 20) this.latencias.shift();
     this.lat = null;

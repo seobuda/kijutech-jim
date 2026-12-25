@@ -27,13 +27,15 @@ export type ChatEvent =
   | { type: 'search_done'; results: number; titles: string[]; error?: string }
   | { type: 'working'; name: string; detalle?: string[] }
   | EventoCorro
+  /** se está montando una herramienta */
+  | { type: 'taller'; fase: 'piensa' | 'monta' | 'prueba' | 'arregla' | 'falla'; nombre?: string; icono?: string }
   | { type: 'done' }
   | { type: 'error'; message: string };
 
 export async function* streamChat(
   mensaje: string,
   signal?: AbortSignal,
-  extra: { imagen?: string; contexto?: string; mudo?: boolean } = {},
+  extra: { imagen?: string; contexto?: string; mudo?: boolean; invento?: unknown } = {},
 ): AsyncGenerator<ChatEvent> {
   const res = await apiFetch('/api/chat', {
     method: 'POST',
