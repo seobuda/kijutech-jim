@@ -120,7 +120,9 @@ test.describe('Hito 24: memoria', () => {
     const r = await fetch(`${BASE}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ usuario: p.usuario, clave: CLAVE }) });
     const cookie = r.headers.get('set-cookie')!.split(';')[0];
     const t = await (await fetch(`${BASE}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ mensaje: '¿Entre qué dos colores dudaba?', mudo: true }) })).text();
-    expect(t).toMatch(/verde/);
+    // el texto llega a trozos: se junta antes de mirarlo
+    const dicho = t.split('\n\n').filter((l) => l.startsWith('data: ')).map((l) => JSON.parse(l.slice(6)) as { type: string; text?: string }).map((e) => (e.type === 'text' ? e.text : '')).join('');
+    expect(dicho).toMatch(/verde/);
   });
 
   test('pantalla: temas alrededor, recuerdos con su origen, corregir y olvidar', async ({ page }) => {

@@ -32,6 +32,8 @@
 - Hito 25 cerrado (`v0.25`, 24-dic-2026): formas en color y escenas con órbitas (`src/ente/nube.ts`,
   `src/ente/escenas.ts`, `tests/hito25-color.spec.ts`). Publicado el 25-dic-2026.
 - Hito 26 cerrado (`v0.26`, 25-dic-2026): la pantalla de la primera cuenta avisa «Serás el administrador». Publicado el 25-dic-2026. Vuelta atrás: imagen `ente:v0.24` y copia `antes-v0.26.dump`.
+- Hito 27 (`hito-27-voz-rapida`, 25-dic-2026): voz que suena según llega y transcripción mientras se habla. SIN publicar ni fusionar:
+  falta que el usuario elija voz (`OPENAI_TTS_VOICE`) y dé el visto bueno. Sin probar en un iPhone real.
 - Por tandas en paralelo, cada una con su servidor: `TEST_PORT=3111 npx playwright test hito18`.
 - Siguiente: más encargos del becario (`docs/becario/encargos.md`): horarios (trenes), sitios para
   comer, PDFs. Y pasar al NAS.

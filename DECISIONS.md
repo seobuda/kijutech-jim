@@ -509,3 +509,16 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 ## Hito 26: aviso de administrador
 - El aviso sale solo al crear la primera cuenta; las invitadas y la pantalla de entrar no lo muestran.
 - **Privacidad**: sin datos de responsable por decisión del usuario (uso privado). Si algún día entran clientes, hay que ponerlos.
+
+## Hito 27: voz rápida
+- **Gemini Live, no por ahora**: sus condiciones exigen 18 años y no admiten apps a las que probablemente entren menores (es de uso
+  familiar), sustituiría a Claude al conversar y no documenta acento de España.
+- **Suena según llega**: `/api/tts` con `directo` manda el audio (PCM) según se genera. Antes de soltarlo se comprueba que las primeras
+  palabras son las del texto; si no, se repite sin que se oiga nada.
+- **Transcribe mientras hablas** (`server/oido.js`, `src/chat/oido.ts`, `gpt-live-transcribe`): 0,017 $/min en vez de 0,0045, y solo
+  mientras hay voz. Se sigue grabando a la vez: si la vía rápida falla, se usa `/api/stt`.
+- **Silencio que cierra la frase**: 0,6 s si está acabada, 1 s si no se sabe y 1,7 s si queda a medias («quiero que…»).
+- **Medido** (conversación, misma frase, 3 vueltas): lo que no es Claude baja de unos 3,1 s a 2,1 s. Claude tarda de 1,5 a 2,5 s.
+- **Claude sigue pensando antes de contestar**: sin ello empieza ~0,5 s antes, pero repite lo dicho tras usar una herramienta, y la guía
+  avisa de que puede escribir la herramienta en vez de usarla.
+- **Estilo de la voz**: se le pide conversar, no leer, con acento peninsular. La voz sigue siendo `ash` hasta que el usuario elija.
