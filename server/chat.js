@@ -216,10 +216,13 @@ export async function chatHandler(req, res) {
   if (!req.body?.mudo) prepararVoz();
 
   // lo que recuerda y viene a cuento. Si la memoria falla, se contesta igual
+  const llega = Date.now();
+  let msMemoria = 0;
   let chat, recuerdos;
   try {
     chat = await abreChat(sesion);
     recuerdos = automatico(texto) ? [] : await vienenACuento(persona, texto, chat.anterior, chat.vistos).catch((err) => (console.error('[memoria]', err.message), []));
+    msMemoria = Date.now() - llega;
   } catch (err) {
     sesion.ocupada = false;
     throw err;
@@ -268,6 +271,7 @@ export async function chatHandler(req, res) {
   let emitted = false; // ¿ya ha salido texto o una acción hacia el navegador?
   let respuesta = '';
   const emit = (obj) => {
+    if (!emitted) console.log(`[chat] memoria ${msMemoria} ms, empieza a contestar a los ${Date.now() - llega} ms`);
     if (obj.type === 'text' || obj.type === 'tool') emitted = true;
     if (obj.type === 'text') respuesta += obj.text;
     send(obj);

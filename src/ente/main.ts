@@ -14,6 +14,7 @@ import { Product } from './product';
 import { VoiceSpeaker } from '../chat/voice';
 import { PushToTalk } from '../chat/mic';
 import { HandsFree } from '../chat/handsfree';
+import { oido } from '../chat/oido';
 import { Entity, type EnteExpression } from './entity';
 import { Panel } from './panel';
 import { Gallery } from './gallery';
@@ -524,6 +525,7 @@ const api = {
   speaker,
   focusTimer: timer,
   audio: getAudioContext,
+  oido,
 };
 declare global {
   interface Window {

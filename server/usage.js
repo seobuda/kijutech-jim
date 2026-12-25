@@ -23,6 +23,8 @@ export const PRICES = {
   vozTextOut: num(process.env.PRICE_VOZ_TEXT_OUT, 2.4),
   vozAudioOut: num(process.env.PRICE_VOZ_AUDIO_OUT, 20),
   sttPerMin: num(process.env.PRICE_STT_MIN, 0.006),
+  // transcribir mientras se habla (gpt-live-transcribe)
+  sttVivoPerMin: num(process.env.PRICE_STT_VIVO_MIN, 0.017),
   // búsqueda web: dólares por búsqueda
   search: num(process.env.PRICE_SEARCH, 0.01),
   // text-embedding-3-small
@@ -119,6 +121,10 @@ export function recordVector(persona, tokens) {
 
 export function recordStt(persona, seconds) {
   add(persona, { sttSec: seconds, stt: 1, usd: (seconds / 60) * PRICES.sttPerMin });
+}
+
+export function recordSttVivo(persona, seconds) {
+  add(persona, { sttSec: seconds, stt: 1, usd: (seconds / 60) * PRICES.sttVivoPerMin });
 }
 
 export function recordChat(persona) {

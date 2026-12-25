@@ -14,6 +14,7 @@ import { guard, allowRate, sessionUsage, globalUsage, cargaUso, LIMITS } from '.
 import { imgHandler, preciosHandler } from './fichas.js';
 import { apuntaDiag, apuntaPeticion, borrarHandler, permisoHandler, startCuaderno, terminaCuaderno } from './cuaderno.js';
 import * as memoria from './memoria.js';
+import { cierraOido, ponOido } from './oido.js';
 import { clave, olvidaMovil, olvidaMovilesDe, suscribir, sincronizar, probar, tickHandler, cargaAvisos, startAvisos } from './avisos.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -223,6 +224,8 @@ const server = app.listen(PORT, () => {
   console.log(`[ente] Límites: ${LIMITS.sessionDaily} $/persona/día, ${LIMITS.globalDaily} $/día en total`);
 });
 
+ponOido(server); // transcribir mientras se habla (WebSocket)
+
 // apagado limpio: deja terminar las respuestas en curso (máx. 8 s) y guarda lo que quede
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
@@ -235,6 +238,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
     };
     server.close(() => void adios());
     server.closeIdleConnections();
+    cierraOido();
     setTimeout(() => void adios(), 8000).unref();
   });
 }
