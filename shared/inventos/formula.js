@@ -415,6 +415,8 @@ export function evalua(ast, ctx, filas = null) {
     }
     case 'campo': {
       const o = evalua(ast.a, ctx, filas);
+      // «fuera.fila» y «fuera.indice», aunque la de fuera sea un valor suelto
+      if (ast.a.k === 'id' && ast.a.v === 'fuera' && filas?.fuera && (ast.nombre === 'fila' || ast.nombre === 'indice')) return filas.fuera.v[ast.nombre];
       if (Array.isArray(o)) return ast.nombre === 'largo' ? o.length : o.map((x) => (tiene(x, ast.nombre) ? x[ast.nombre] : null));
       if (tiene(o, ast.nombre)) return o[ast.nombre];
       if (o !== null && o !== undefined) ctx.pierde?.(ast.nombre, o);
@@ -505,7 +507,8 @@ export function ambito(fila, indice, fuera = null) {
   if (fila && typeof fila === 'object' && !Array.isArray(fila)) for (const k of Object.keys(fila)) v[k] = fila[k];
   v.fila = fila;
   v.indice = indice;
-  if (fuera) v.fuera = fuera.v;
+  // la de fuera es la fila; si es un valor suelto (un nombre, un número), el propio valor
+  if (fuera) v.fuera = entera(fuera.v.fila) ? fuera.v : fuera.v.fila;
   return { v, fuera };
 }
 

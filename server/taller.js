@@ -121,6 +121,12 @@ const alDia = (guardado, viejo, nuevo) => {
   if (mismo(viejo, nuevo)) return guardado;
   if (mismo(guardado, viejo)) return structuredClone(nuevo);
   if (esObj(guardado) && esObj(viejo) && esObj(nuevo)) return Object.fromEntries(Object.entries(guardado).map(([k, v]) => [k, Object.hasOwn(viejo, k) && Object.hasOwn(nuevo, k) ? alDia(v, viejo[k], nuevo[k]) : v]));
+  if ([guardado, viejo, nuevo].every(Array.isArray) && nuevo.length > viejo.length) {
+    // filas de más en los datos de partida: se añaden las que no estaban
+    const cual = (f) => String((esObj(f) ? Object.values(f).find((x) => typeof x === 'string' && x) : f) ?? JSON.stringify(f)).toLowerCase();
+    const estan = new Set([...viejo, ...guardado].map(cual));
+    return [...guardado, ...structuredClone(nuevo.filter((f) => !estan.has(cual(f))))];
+  }
   const filas = [guardado, viejo, nuevo].every((x) => Array.isArray(x) && x.length === guardado.length && x.every(esObj));
   return filas ? guardado.map((f, i) => alDia(f, viejo[i], nuevo[i])) : guardado;
 };
@@ -303,6 +309,11 @@ export async function construye({ peticion, datos = '', actual = null }, { clien
       if (message.stop_reason === 'max_tokens') throw new SyntaxError('Es demasiado larga y se ha cortado: hazla más sencilla');
       const { imposible, como_se_usa, ahora: pasos, ...parte } = leeJson(message.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
       if (imposible) return { ok: false, error: frase(imposible, 300) };
+      // un dato puesto suelto, fuera de «datos»
+      for (const k of Object.keys(parte)) if (spec?.datos && Object.hasOwn(spec.datos, k)) {
+        parte.datos = { ...parte.datos, [k]: parte[k] };
+        delete parte[k];
+      }
       if (como_se_usa) comoSeUsa = frase(como_se_usa, 240);
       if (actual && pasos !== undefined) ahora = Array.isArray(pasos) ? pasos : [pasos];
       spec = ponAjustes(spec ? aplicaCambios(spec, parte) : parte, cosas.peticion);

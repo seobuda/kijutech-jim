@@ -61,6 +61,7 @@ test('al cambiar, los valores de partida nuevos entran sin pisar lo apuntado', (
   const v2 = { ...v1, datos: { meta: 450, g: [{ q: 'Marga', n: 0 }, { q: 'Sam', n: 0 }], c: ['pan', 'leche'] } };
   const con = (datos, ahora) => prueba(structuredClone(v2), { actual: { spec: v1, estado: { datos, cronos: {} } }, ahora }).estado.datos;
   assert.deepEqual(con({ meta: 400, g: [{ q: 'Rita', n: 5 }, { q: 'Sam', n: 0 }], c: ['pan'] }), { meta: 450, g: [{ q: 'Marga', n: 5 }, { q: 'Sam', n: 0 }], c: ['pan', 'leche'] });
+  assert.deepEqual(con({ meta: 400, g: [], c: ['pan', 'sal'] }).c, ['pan', 'sal', 'leche']);
   // lo que la persona cambió se queda, y lo que ponen los pasos no se hace dos veces
   assert.deepEqual(con({ meta: 500, g: [], c: ['pan'] }, [{ anade: 'c', valor: "'leche'" }]), { meta: 500, g: [], c: ['pan', 'leche'] });
 });
