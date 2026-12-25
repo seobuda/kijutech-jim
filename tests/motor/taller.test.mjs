@@ -41,12 +41,24 @@ test('el ejemplo de los gastos dice bien quién debe a quién', () => {
   assert.ok(lee(inv, e).some((l) => /Marta le da a Ana · 40 €/.test(l)));
 });
 
+test('al cambiar, los valores de partida nuevos entran sin pisar lo apuntado', () => {
+  const pantalla = [{ tipo: 'cifra', valor: 'meta - suma(g, n)' }, { tipo: 'lista', de: 'g', texto: '{q} {n}' }, { tipo: 'lista', de: 'c', texto: '{fila}' }];
+  const v1 = { nombre: 'B', icono: 'x', datos: { meta: 400, g: [{ q: 'Rita', n: 0 }, { q: 'Sam', n: 0 }], c: ['pan'] }, pantalla };
+  const v2 = { ...v1, datos: { meta: 450, g: [{ q: 'Marga', n: 0 }, { q: 'Sam', n: 0 }], c: ['pan', 'leche'] } };
+  const con = (datos, ahora) => prueba(structuredClone(v2), { actual: { spec: v1, estado: { datos, cronos: {} } }, ahora }).estado.datos;
+  assert.deepEqual(con({ meta: 400, g: [{ q: 'Rita', n: 5 }, { q: 'Sam', n: 0 }], c: ['pan'] }), { meta: 450, g: [{ q: 'Marga', n: 5 }, { q: 'Sam', n: 0 }], c: ['pan', 'leche'] });
+  // lo que la persona cambió se queda, y lo que ponen los pasos no se hace dos veces
+  assert.deepEqual(con({ meta: 500, g: [], c: ['pan'] }, [{ anade: 'c', valor: "'leche'" }]), { meta: 500, g: [], c: ['pan', 'leche'] });
+});
+
 test('el ensayo encuentra lo que la comprobación no ve', () => {
   const con = (o) => ensaya({ nombre: 'X', icono: 'x', ...o }).map((e) => e.mensaje).join('\n');
   assert.match(con({ datos: { a: [{ x: 1 }], b: [{ w: 2 }] }, pantalla: [{ tipo: 'cifra', valor: 'suma(a, w)' }] }), /«w» en una fila que no lo tiene/);
   assert.match(con({ datos: { a: ['uno'], b: [{ nombre: 'z' }] }, pantalla: [{ tipo: 'lista', de: 'a', texto: '{nombre}' }] }), /valores sueltos/);
   assert.match(con({ datos: { n: 0 }, pantalla: [{ tipo: 'cifra', valor: '10 / n' }] }), /Protégelo/);
-  assert.match(con({ datos: { a: [{ q: 'Ana' }], b: ['Ana'] }, pantalla: [{ tipo: 'lista', de: 'b', texto: '{posicion(a, q == fila)}' }] }), /la de fuera es «fuera»/);
+  assert.match(con({ datos: { a: [{ q: 'Ana' }] }, pantalla: [{ tipo: 'cifra', valor: "cuenta(filtra(a, fila == 'Ana'))" }] }), /la de fuera es «fuera»/);
+  // si fuera hay un texto suelto, se entiende que «fila» es ese
+  assert.equal(con({ datos: { a: [{ q: 'Ana' }], b: ['Ana'] }, pantalla: [{ tipo: 'lista', de: 'b', texto: '{posicion(a, q == fila)}' }] }), '');
   assert.match(con({ datos: { n: 0 }, acciones: { a: [{ pon: 'n', valor: 'n' }] }, pantalla: [{ tipo: 'boton', texto: 'Suma', haz: 'a' }] }), /«Suma» no hace nada/);
   assert.match(con({ datos: { n: 0 }, pantalla: [{ tipo: 'texto', texto: 'nunca', si: 'n > 0' }] }), /no se ve nada/);
   assert.equal(con(DADO), '');

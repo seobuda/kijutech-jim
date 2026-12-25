@@ -81,8 +81,10 @@ Gestos:
 Las claves pueden cambiar al tocar: si un gesto cambia lo que hay en la pantalla, da solo hasta ahí y te la enseño otra vez. Cuando el encargo esté hecho, contesta {"hecho":true}. Haz exactamente el encargo, una sola vez y sin añadir nada. Si te piden un dato que el encargo no dice, pon lo que pondría cualquiera. No juzgues si las cuentas están bien: no es cosa tuya. Las cosas pueden llamarse de otra manera: poner en marcha un cronómetro es pulsar lo que lo arranque. Un botón se pulsa tantas veces como haga falta, y un límite que avisa se puede pasar: antes de rendirte, inténtalo. Si de verdad no hay manera de hacerlo con lo que hay, {"no_se_puede":"por qué"}.`;
 
 const zona = 'Europe/Madrid';
+const dia = () => new Date().toLocaleDateString('en-CA', { timeZone: zona });
+const DIA = dia();
 /** El juez hace un encargo. Devuelve el estado y los efectos. */
-async function encarga(m, mision) {
+async function encarga(m, mision, effort = 'medium') {
   const messages = [];
   let aviso = '';
   const efectos = [];
@@ -90,7 +92,7 @@ async function encarga(m, mision) {
   for (let vuelta = 0; vuelta < 7; vuelta++) {
     const op = { ahora: m.t, zona, azar: m.azar };
     messages.push({ role: 'user', content: `${vuelta ? `${aviso || 'Hecho.'}\n\n` : `Hoy es ${new Date(m.t).toLocaleDateString('en-CA', { timeZone: zona })}. Encargo: ${mision}\n\n`}Pantalla:\n${pantalla(vista(m.inv, m.e, op))}` });
-    const r = await pide('/juez', { system: JUEZ, messages, effort: 'medium' });
+    const r = await pide('/juez', { system: JUEZ, messages, effort });
     m.usoJuez.push(r.uso);
     messages.push({ role: 'assistant', content: r.content });
     let j;
@@ -182,7 +184,14 @@ async function caso(c) {
     else for (const p of c.partes) {
       if (Array.isArray(p)) {
         const antes = JSON.stringify(m.e);
-        const j = await encarga(m, p[0]);
+        const [e0, t0] = [m.e, m.t];
+        let j = await encarga(m, p[0]);
+        // puede haberse equivocado el juez: otro, más atento, lo repite una vez desde el mismo punto
+        if (!j.ok || (p[1] ?? []).some((k) => falla(k, m, leido(m), j.efectos, antes))) {
+          Object.assign(m, { e: e0, t: t0 });
+          r.repetidos = (r.repetidos ?? 0) + 1;
+          j = await encarga(m, p[0], 'high');
+        }
         if (!j.ok) r.fallos.push(`«${p[0]}»: ${j.motivo}`);
         comprueba(p[1], j.efectos, antes, `«${p[0]}»`);
         r.pasos.at(-1).gestos = j.pasos;
@@ -242,8 +251,9 @@ try {
     acierto: +((100 * hechos.filter((r) => r.ok).length) / hechos.length).toFixed(1),
     segundos: { mediana: p(ms, 0.5), p90: p(ms, 0.9), max: p(ms, 0.999) }, cambio: { mediana: p(cambios, 0.5), p90: p(cambios, 0.9) }, nombre: p(nombre, 0.5),
     aLaPrimera: +((100 * todosM.filter((x) => x.ok && x.vueltas.length === 1).length) / todosM.length).toFixed(1),
-    usdPorHerramienta: +(todosM.reduce((a, x) => a + x.usd, 0) / todosM.length).toFixed(5), usdJuez: +hechos.reduce((a, r) => a + r.usdJuez, 0).toFixed(3), usdTotal: +gasto.toFixed(3), ...(parado && { parado: 'por el tope de gasto' }),
+    usdPorHerramienta: +(todosM.reduce((a, x) => a + x.usd, 0) / todosM.length).toFixed(5), juezRepite: hechos.reduce((a, r) => a + (r.repetidos ?? 0), 0), usdJuez: +hechos.reduce((a, r) => a + r.usdJuez, 0).toFixed(3), usdTotal: +gasto.toFixed(3), ...(parado && { parado: 'por el tope de gasto' }),
   };
+  if (dia() !== DIA) console.log('OJO: la tanda ha cruzado la medianoche; las cuentas de días del catálogo no valen y hay que repetirla');
   const archivo = path.join(SALIDA, `${que}-${MODELO ?? 'defecto'}-${ESFUERZO ?? 'defecto'}-${Date.now()}.json`);
   fs.writeFileSync(archivo, JSON.stringify({ resumen, hechos }, null, 1));
   console.log(JSON.stringify(resumen, null, 1), '\n', archivo);

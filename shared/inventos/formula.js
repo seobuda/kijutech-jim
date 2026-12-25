@@ -430,7 +430,12 @@ export function evalua(ast, ctx, filas = null) {
       if (ast.op === '&&') return cierto(a) ? cierto(evalua(ast.b, ctx, filas)) : false;
       if (ast.op === '||') return cierto(a) ? true : cierto(evalua(ast.b, ctx, filas));
       const b = evalua(ast.b, ctx, filas);
-      // comparar una fila entera con un texto o un número nunca sale: casi siempre es «fila» queriendo decir «fuera»
+      // mapa(nombres, suma(filtra(gastos, quien == fila), euros)): comparar la fila de gastos con un texto no tiene
+      // sentido, así que ese «fila» es el nombre, el de fuera
+      if (ast.op === '==' || ast.op === '!=') {
+        const f = entera(a) && suelto(b) && ast.a.k === 'id' && ast.a.v === 'fila' ? b : entera(b) && suelto(a) && ast.b.k === 'id' && ast.b.v === 'fila' ? a : null;
+        if (f !== null) for (let e = filas?.fuera; e; e = e.fuera) if (suelto(e.v.fila)) return igual(f, e.v.fila) === (ast.op === '==');
+      }
       if (ctx.pierde && (ast.op === '==' || ast.op === '!=') && ((suelto(a) && entera(b)) || (suelto(b) && entera(a)))) ctx.pierde('', suelto(a) ? a : b);
       switch (ast.op) {
         case '==': return igual(a, b);

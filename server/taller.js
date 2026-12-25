@@ -93,6 +93,16 @@ const conComillas = (v, donde, cuales) => {
   return typeof v === 'string' && cuales.has(donde) ? `'${v.replace(/[\\']/g, '\\$&')}'` : v;
 };
 
+const mismo = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** «La bici ha subido a 450»: el valor de partida nuevo entra solo donde lo guardado seguía como el de partida viejo. */
+const alDia = (guardado, viejo, nuevo) => {
+  if (mismo(viejo, nuevo)) return guardado;
+  if (mismo(guardado, viejo)) return structuredClone(nuevo);
+  if (esObj(guardado) && esObj(viejo) && esObj(nuevo)) return Object.fromEntries(Object.entries(guardado).map(([k, v]) => [k, Object.hasOwn(viejo, k) && Object.hasOwn(nuevo, k) ? alDia(v, viejo[k], nuevo[k]) : v]));
+  const filas = [guardado, viejo, nuevo].every((x) => Array.isArray(x) && x.length === guardado.length && x.every(esObj));
+  return filas ? guardado.map((f, i) => alDia(f, viejo[i], nuevo[i])) : guardado;
+};
+
 /** Comprueba y ensaya. Devuelve { errores, spec, estado } (estado: lo apuntado, ya puesto en la versión nueva). */
 export function prueba(spec, { actual = null, ahora = [] } = {}) {
   // a las filas que ya había les pueden faltar los campos que trae el cambio
@@ -108,6 +118,10 @@ export function prueba(spec, { actual = null, ahora = [] } = {}) {
     }
     if (errores.length) return { errores };
     estado = hereda(c.invento, actual.estado);
+    // si los pasos de una vez ya tocan ese dato, mandan ellos: si no, se haría dos veces
+    const pasos = JSON.stringify(ahora);
+    const antes = esObj(actual.spec?.datos) ? actual.spec.datos : {};
+    for (const [k, nuevo] of Object.entries(c.invento.datos)) if (Object.hasOwn(antes, k) && Object.hasOwn(actual.estado?.datos ?? {}, k) && !pasos.includes(`"${k}"`)) estado.datos[k] = alDia(estado.datos[k], antes[k], nuevo);
     if (ahora.length) {
       // los pasos de una sola vez se comprueban igual que una acción
       let conPasos;
@@ -162,8 +176,9 @@ export async function construye({ peticion, datos = '', actual = null }, { clien
         {
           model,
           max_tokens: TALLER.maxTokens,
-          thinking: { type: 'adaptive' },
-          output_config: { effort },
+          // «sin»: contesta sin pensar antes
+          thinking: { type: effort === 'sin' ? 'disabled' : 'adaptive' },
+          output_config: { effort: effort === 'sin' ? 'low' : effort },
           system: [{ type: 'text', text: GUIA, cache_control: { type: 'ephemeral' } }],
           ...(intento > 1 && { cache_control: { type: 'ephemeral' } }),
           messages,

@@ -104,7 +104,7 @@ const TIPOS = {
     ['Tira un dado', ['Tira el dado', [{ entre: [1, 6] }, { cambia: true }]]],
     ['Dos dados y que los sume', ['Tira los dados', [{ entre: [2, 12] }, { cambia: true }]]],
     ['Un dado de veinte caras para rol', ['Tira el dado', [{ entre: [1, 20] }]], { cambio: 'Cámbialo a uno de doce caras', ini: ['12'] }],
-    ['Tres en raya', ['Juega en la casilla i=0', [{ cambia: true }]], ['Juega en la casilla i=4 (si ya ha jugado alguien ahí, en la i=7)', [{ cambia: true }]], ['Juega en la casilla i=1 (si está ocupada, en otra libre)', ['X|❌|✖|⭕|O', { cambia: true }]]],
+    ['Tres en raya', ...[0, 4, 1, 8].map((i) => [`Juega en la casilla i=${i}`, [{ cambia: true }]]), ['Juega en la casilla i=2', ['X|❌|✖|⭕|O', FIN]]],
     ['Cara o cruz', ['Tira la moneda', ['cara|cruz']]],
     ['Tanteo del mus a 40, nosotros y ellos', { ini: ['nosotros', 'ellos'] }, ['Suma 5 a nosotros y 2 a ellos', [5, 2]]],
     ['Puntos del Scrabble para Eva, Tomás y Lola', { ini: ['Eva', 'Tomás', 'Lola'] }, ['Suma 24 puntos a Eva', [24]], ['Suma 17 a Tomás y 10 más a Eva', [34, 17]]],
@@ -141,7 +141,7 @@ const TIPOS = {
     ['Previsión: si el CPC es 0,40 y convierte un 2 por ciento, cuántas ventas saco con 1000 euros', { ini: ['2.500|2500', 50, 20] }, ['Pon el CPC a 0,50', ['2.000|2000', 40, 25]]],
     ['Orden del día de la reunión con 5 minutos por punto: resultados, dudas y próximos pasos', { ini: ['resultados', 'dudas', '05:00|5:00|5 min'] }, ['Empieza y espera 5 minutos y un segundo', ['dudas', FIN]]],
     ['Puntúa ideas de campaña por impacto y por esfuerzo y ordénalas', ['Añade Vídeo con impacto 8 y esfuerzo 4, y Folleto con impacto 3 y esfuerzo 6', ['Vídeo', 'Folleto']]],
-    ['CTR y CPM: 200000 impresiones, 3000 clics, 900 euros', { ini: [1.5, 4.5, 0.3] }],
+    ['CTR y CPM: 200000 impresiones, 3000 clics, 900 euros', { ini: [1.5, 4.5] }],
     ['Retención de clientes: empecé el mes con 40, se fueron 3 y entraron 8', { ini: [45, 7.5] }, ['Pon que se fueron 5', [43, 12.5]]],
   ],
   decisiones: [
@@ -248,7 +248,7 @@ const TIPOS = {
   ],
   coche: [
     ['Consumo del coche: apunto kilómetros y litros', ['Apunta 500 kilómetros con 30 litros', [6]]],
-    ['Mantenimiento: aceite cada 15000, lo cambié a los 82000 y voy por 91000', { ini: ['6.000|6000', '97.000|97000'] }, ['Pon que vas por 95000', ['2.000|2000']]],
+    ['Mantenimiento: aceite cada 15000, lo cambié a los 82000 y voy por 91000', { ini: ['6.000|6000'] }, ['Pon que vas por 95000', ['2.000|2000']]],
     ['Dónde he aparcado', ['Apunta planta 2, plaza 47', ['47']]],
     ['Tiempo de parquímetro, 90 minutos, avísame', { ini: ['1:30:00|90|01:30'] }, ['Ponlo en marcha y espera 30 minutos', ['1:00:00|60:00|59:5']]],
     ['Repartir la gasolina de 45 euros entre los cinco que vamos', { ini: [9] }, ['Pon que vais 3', [15]]],

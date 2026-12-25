@@ -78,13 +78,23 @@ export function ensaya(spec, { estado = null, ahora = Date.now(), zona = 'Europe
     if (k === 'dato' && typeof v === 'string' && v.startsWith('fila.')) nacen.add(v.slice(5));
     return v;
   });
+  /** Las fórmulas donde puede estar el fallo, para que quien lo arregle no tenga que buscarlas. */
+  const donde = (que) => {
+    const re = que instanceof RegExp ? que : new RegExp(`(?<![\\p{L}\\p{N}_])${que}(?![\\p{L}\\p{N}_])`, 'u');
+    const out = new Set();
+    JSON.stringify(spec, (k, v) => {
+      if (typeof v === 'string' && re.test(v) && /[({.]/.test(v)) out.add(`«${v.slice(0, 120)}»`);
+      return v;
+    });
+    return [...out].slice(0, 3).join(' o ') || 'fórmulas';
+  };
   const pierde = (nombre, fila) => {
-    if (nombre === '') return mal('fórmulas', `Se compara una fila entera con «${String(fila).slice(0, 20)}», y eso nunca es igual. Compara su campo (fila.nombre). Y ojo: dentro de filtra, busca, posicion… «fila» es la de dentro; la de fuera es «fuera»`);
+    if (nombre === '') return mal(donde(/\bfila\b/), `Se compara una fila entera con «${String(fila).slice(0, 20)}», y eso nunca es igual. Compara su campo (fila.nombre). Y ojo: dentro de filtra, busca, posicion… «fila» es la de dentro; la de fuera es «fuera»`);
     if (fila === null || fila === undefined || nacen.has(nombre)) return;
-    if (Array.isArray(fila)) return mal('fórmulas', `Se usa «${nombre}» en una fila que es una lista [${fila.slice(0, 4).join(', ')}]: usa fila[0], fila[1]…`);
-    if (typeof fila !== 'object') return mal('fórmulas', `Se usa «${nombre}» en una lista de valores sueltos (como «${String(fila).slice(0, 20)}»): ahí el valor es «fila», o guarda filas con campos`);
+    if (Array.isArray(fila)) return mal(donde(nombre), `Se usa «${nombre}» en una fila que es una lista [${fila.slice(0, 4).join(', ')}]: usa fila[0], fila[1]…`);
+    if (typeof fila !== 'object') return mal(donde(nombre), `Se usa «${nombre}» en una lista de valores sueltos (como «${String(fila).slice(0, 20)}»): ahí el valor es «fila», o guarda filas con campos`);
     const tiene = Object.keys(fila);
-    if (tiene.length) mal('fórmulas', `Se usa «${nombre}» en una fila que no lo tiene (tiene: ${tiene.join(', ')}). Todas las filas de una lista llevan los mismos campos`);
+    if (tiene.length) mal(donde(nombre), `Se usa «${nombre}» en una fila que no lo tiene (tiene: ${tiene.join(', ')}). Todas las filas de una lista llevan los mismos campos`);
   };
 
   const mira = (e, op, cuando) => {

@@ -144,7 +144,7 @@ export function compila(entrada) {
         }
         if (en.extra?.has(id)) return;
         if (dentro && (id === 'fila' || id === 'indice' || id === 'fuera' || campos.has(id))) return;
-        mal(donde, !dentro && (campos.has(id) || id === 'fila' || id === 'indice') ? `«${id}» solo se ve dentro de una fila` : `No existe «${id}». Si es un texto, va entre comillas simples: '${id}'`);
+        mal(donde, !dentro && (campos.has(id) || id === 'fila' || id === 'indice') ? `«${id}» solo se ve dentro de una fila${/^acciones/.test(donde) ? ', y esta acción no se llama desde ninguna: ponla en el «toca» de una lista o en un botón dentro de «repite», o quítala' : ''}` : `No existe «${id}». Si es un texto, va entre comillas simples: '${id}'`);
         return;
       }
       if (n.k === 'fn') {
@@ -213,7 +213,7 @@ export function compila(entrada) {
   // --- pasos ---
   let nPasos = 0;
   const pasos = (v, donde, en, hondo = 0) => {
-    if (v === '' || v === '[]') return [];
+    if (v === '' || v === '[]' || (v === 'nada' && !Object.hasOwn(acciones, v))) return [];
     if (typeof v === 'string') {
       if (!Object.hasOwn(acciones, v)) mal(donde, `No existe la acción «${v}»`);
       return [{ haz: v }];
