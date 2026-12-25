@@ -10,7 +10,7 @@ export const LIMITES = { datos: 40, calculos: 40, acciones: 40, cronos: 8, pieza
 export const TONOS = ['normal', 'luz', 'ente', 'coral', 'suave', 'verde', 'azul', 'morado', 'rosa', 'amarillo'];
 /** Colores que se piden por su nombre y aquí se llaman de otra manera. */
 const OTROS_TONOS = { rojo: 'coral', naranja: 'amarillo', ambar: 'amarillo', ámbar: 'amarillo', dorado: 'amarillo', gris: 'suave', blanco: 'normal', negro: 'normal', lila: 'morado', violeta: 'morado', celeste: 'azul' };
-const elTono = (t) => (TONOS.includes(t) ? t : Object.hasOwn(OTROS_TONOS, t) ? OTROS_TONOS[t] : 'normal');
+const elTono = (t) => (typeof t === 'string' && t.includes(' ') ? elTono(t.trim().split(/\s+/)[0]) : TONOS.includes(t) ? t : Object.hasOwn(OTROS_TONOS, t) ? OTROS_TONOS[t] : 'normal');
 /** En los datos los textos van tal cual; si llegan con comillas de fórmula ("'2027-02-14'"), sobran. */
 const sinComillas = (v) => {
   if (typeof v === 'string') return /^'[^']*'$/.test(v) ? v.slice(1, -1) : v;
@@ -376,6 +376,35 @@ export function compila(entrada) {
 
   // --- pantalla ---
   let nPiezas = 0;
+  /** La lista de los datos que enseña una fórmula, si son sus mismas filas (entera, filtrada, ordenada…). */
+  const directa = (v, hondo = 0) => {
+    try {
+      let n = typeof v === 'string' ? analiza(v) : v;
+      while (n?.k === 'fn' && ['filtra', 'ordena', 'invierte', 'primeros', 'ultimos'].includes(n.f)) n = n.args[0];
+      if (n?.k !== 'id' || hondo > 8) return null;
+      if (usados.get(n.v) === 'datos') return Array.isArray(inv.datos[n.v]) ? n.v : null;
+      return usados.get(n.v) === 'calculos' ? directa(inv.calculos[n.v], hondo + 1) : null;
+    } catch {
+      return null;
+    }
+  };
+  /** ¿Se apunta en esa lista sin llevar a la vez otra cuenta aparte (que al quitar se quedaría mal)? */
+  const crece = (lista_) => {
+    if (!lista_) return false;
+    let si = false;
+    let aparte = false;
+    const mira_ = (v) => {
+      if (Array.isArray(v)) {
+        if (v.some((x) => esObj(x) && x.anade === lista_)) v.some((x) => esObj(x) && typeof x.pon === 'string' && !Array.isArray(inv.datos[x.pon]) && /[-+]/.test(String(x.valor))) ? (aparte = true) : (si = true);
+        return v.forEach(mira_);
+      }
+      if (!esObj(v)) return;
+      if (v.tipo === 'formulario' && v.en === lista_) si = true;
+      Object.values(v).forEach(mira_);
+    };
+    mira_([e.pantalla, Object.values(acciones)]);
+    return si && !aparte;
+  };
   const anadeEn = (v, lista_, vistas = new Set()) => {
     if (Array.isArray(v)) return v.some((x) => anadeEn(x, lista_, vistas));
     if (typeof v === 'string') return Object.hasOwn(acciones, v) && !vistas.has(v) && anadeEn(acciones[v], lista_, vistas.add(v));
@@ -392,9 +421,13 @@ export function compila(entrada) {
     if (p.tipo === 'formulario') {
       // «al_enviar»: 'gastos', con el nombre de la lista, es querer guardarlo ahí
       if (typeof p.al_enviar === 'string' && !Object.hasOwn(acciones, p.al_enviar) && Array.isArray(inv.datos[p.al_enviar])) p = { ...p, en: p.en ?? p.al_enviar, al_enviar: undefined };
+      // con la lista puesta, un nombre de acción que no existe sobra
+      if (p.en && typeof p.al_enviar === 'string' && !Object.hasOwn(acciones, p.al_enviar)) p = { ...p, al_enviar: undefined };
       // si lo que se hace al enviar ya lo añade a la misma lista, «en» lo apuntaría dos veces
       if (p.en && p.al_enviar && anadeEn(p.al_enviar, p.en)) p = { ...p, en: undefined };
     }
+    // lo que se apunta se tiene que poder quitar, aunque se les haya olvidado ponerlo
+    if (p.tipo === 'lista' && p.quitar === undefined && p.al_quitar === undefined && crece(directa(p.de))) p = { ...p, quitar: true };
     if (['nota', 'titulo', 'grande'].includes(p.tipo)) p = { ...p, tipo: 'texto', estilo: p.tipo };
     const def = Object.hasOwn(PIEZAS, p.tipo) ? PIEZAS[p.tipo] : null;
     if (!def) return void mal(donde, `Pieza desconocida «${corto(p.tipo)}». Valen: ${TIPOS_PIEZA.join(', ')}`);
@@ -420,7 +453,7 @@ export function compila(entrada) {
       switch (clase[0]) {
         case 'E':
           // un tono suelto («coral») es un tono, no un dato
-          o[k] = k === 'tono' && typeof v === 'string' && ID.test(v) && !usados.has(v) && !campos.has(v) ? `'${elTono(v)}'` : formula(v, d, k === 'columnas' ? en : enFila);
+          o[k] = k === 'tono' && typeof v === 'string' && /^[a-zá-ú]+( [a-zá-ú]+)*$/.test(v) && !usados.has(v) && !campos.has(v) ? `'${elTono(v)}'` : formula(v, d, k === 'columnas' ? en : enFila);
           break;
         case 'T':
           o[k] = plantilla(v, d, k === 'vacia' ? en : enFila);
@@ -455,7 +488,7 @@ export function compila(entrada) {
           o[k] = String(v);
           break;
         case 'P':
-          o[k] = pasos(v, d, { ...enFila, extra: new Set([...(en.extra ?? []), 'valor', ...(p.tipo === 'formulario' && Array.isArray(p.campos) ? p.campos.map((c) => String(c?.id)) : [])]) });
+          o[k] = pasos(v, d, { ...enFila, extra: new Set([...(en.extra ?? []), ...(p.tipo !== 'formulario' ? ['valor'] : Array.isArray(p.campos) ? p.campos.map((c) => String(c?.id)) : [])]) });
           break;
         case 'O':
           o[k] = opciones(v, d, en);

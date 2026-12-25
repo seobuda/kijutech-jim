@@ -38,7 +38,9 @@ function trocea(src) {
     else if (m[2] !== undefined) out.push({ t: 'txt', v: m[2].slice(1, -1).replace(/\\n/g, '\n').replace(/\\(.)/g, '$1') });
     else if (m[3] !== undefined) {
       const w = m[3];
-      const op = PALABRAS.get(w);
+      // «a > 0 e b > 0»: detrás de algo ya completo, «e» y «u» son «y» y «o»
+      const antes = out.at(-1);
+      const op = PALABRAS.get(w) ?? ((w === 'e' || w === 'u') && antes && (antes.t !== 'op' || antes.v === ')' || antes.v === ']') ? (w === 'e' ? '&&' : '||') : undefined);
       if (op) out.push({ t: 'op', v: op, palabra: w });
       else out.push({ t: 'id', v: w });
     } else out.push({ t: 'op', v: m[4] === '=' ? '==' : m[4] === '<>' ? '!=' : m[4] });

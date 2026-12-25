@@ -1,7 +1,7 @@
 // El taller de los inventos: Claude describe la herramienta en JSON, aquí se comprueba y se ensaya sola, y si algo
 // falla se le devuelven los fallos para que lo arregle. Lo que sale de aquí funciona, o no sale.
 import { camposDe, compila, completa, ejecuta, hereda } from '../shared/inventos/motor.js';
-import { ensaya } from '../shared/inventos/ensayo.js';
+import { cambiables, ensaya } from '../shared/inventos/ensayo.js';
 import { arreglo, cambio, encargo, GUIA, repite } from './taller-guia.js';
 
 export const TALLER = {
@@ -87,6 +87,25 @@ export function aplicaCambios(spec, parche) {
 }
 
 const clase = (v) => (Array.isArray(v) ? 'una lista' : v === null ? 'nada' : { number: 'un número', string: 'un texto', boolean: 'un sí/no', object: 'un objeto' }[typeof v]);
+
+/** «Días que faltan para el 14 de febrero»: mañana será otra fecha. Lo que ha dicho la persona y no se puede cambiar, a Ajustes. */
+export function ponAjustes(spec, peticion) {
+  if (!esObj(spec.datos) || !Array.isArray(spec.pantalla)) return spec;
+  const dichos = new Set((String(peticion).replace(/(\d)[.](?=\d{3}(?!\d))/g, '$1').replace(/(\d),(?=\d)/g, '$1.').match(/\d+(\.\d+)?/g) ?? []).map(Number));
+  const ya = cambiables(spec);
+  const usos = JSON.stringify([spec.calculos, spec.cuerpo, spec.pantalla, spec.cronos, spec.acciones]);
+  const piezas = [];
+  for (const [k, v] of Object.entries(spec.datos)) {
+    const formato = typeof v === 'number' && v !== 0 && dichos.has(v) ? 'numero' : typeof v !== 'string' ? '' : /^\d{4}-\d{2}-\d{2}$/.test(v) ? 'fecha' : /^\d{2}:\d{2}$/.test(v) ? 'hora' : '';
+    if (!formato || ya.has(k) || !new RegExp(`(?<![\\p{L}\\p{N}_])${k}(?![\\p{L}\\p{N}_])`, 'u').test(usos)) continue;
+    const etiqueta = k.replace(/_/g, ' ');
+    piezas.push({ tipo: 'campo', dato: k, formato, etiqueta: etiqueta[0].toUpperCase() + etiqueta.slice(1) });
+  }
+  if (!piezas.length || piezas.length > 6) return spec;
+  const ultima = spec.pantalla.at(-1);
+  if (ultima?.tipo === 'grupo' && /ajuste/i.test(ultima.titulo) && Array.isArray(ultima.piezas)) return { ...spec, pantalla: [...spec.pantalla.slice(0, -1), { ...ultima, piezas: [...ultima.piezas, ...piezas] }] };
+  return { ...spec, pantalla: [...spec.pantalla, { tipo: 'grupo', titulo: 'Ajustes', piezas }] };
+}
 
 const HUERFANA = /esta acción no se llama desde ninguna/;
 /** Pone comillas a los textos sueltos de los pasos que se indican. */
@@ -286,7 +305,7 @@ export async function construye({ peticion, datos = '', actual = null }, { clien
       if (imposible) return { ok: false, error: frase(imposible, 300) };
       if (como_se_usa) comoSeUsa = frase(como_se_usa, 240);
       if (actual && pasos !== undefined) ahora = Array.isArray(pasos) ? pasos : [pasos];
-      spec = spec ? aplicaCambios(spec, parte) : parte;
+      spec = ponAjustes(spec ? aplicaCambios(spec, parte) : parte, cosas.peticion);
       onFase({ fase: 'prueba', nombre: frase(spec.nombre, 40), icono: frase(spec.icono, 16) });
       ({ errores, estado = null } = prueba(spec, { actual, ahora }));
     } catch (err) {

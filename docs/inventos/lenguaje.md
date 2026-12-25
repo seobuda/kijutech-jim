@@ -61,7 +61,7 @@ Todas admiten `si` (fórmula: solo se ve si se cumple). `tono`: normal luz ente 
 | opciones | dato, opciones (lista fija, `[{texto, valor}]` o fórmula), etiqueta, varias, al_cambiar |
 | interruptor | dato, etiqueta, al_cambiar |
 | deslizador | dato, min, max, paso, etiqueta, valor (texto que se lee), al_cambiar |
-| lista | de, texto, detalle, derecha, marca (campo sí/no), toca, quitar, al_quitar, vacia, tono. `marca` y `quitar` valen también en listas filtradas u ordenadas |
+| lista | de, texto, detalle, derecha, marca (campo sí/no), toca, quitar, al_quitar, vacia, tono. `marca` y `quitar` valen también en listas filtradas u ordenadas. Si en esa lista se apunta y no se dice nada, se puede quitar (salvo `quitar: false` o que la acción lleve a la vez otra cuenta aparte) |
 | tabla | de, columnas `[{titulo, texto}]`, toca, vacia |
 | formulario | campos `[{id, etiqueta, tipo, opciones, inicial, obligatorio, pista}]`, boton, en (lista) y/o al_enviar (ve los id). Sin `obligatorio`, los textos que no son el primero se pueden dejar vacíos |
 | grafico | forma (barras, linea, tarta), de, etiqueta, valor, texto, tono |

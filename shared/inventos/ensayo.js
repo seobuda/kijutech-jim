@@ -63,6 +63,17 @@ const DISCULPA = /^(Falta |Ahora no|Esa |Eso |Ya no caben|No se puede)|eso no es
 /**
  * Maneja el invento de punta a punta. `estado`: el que tenía (al editar). Devuelve [{ donde, mensaje }].
  */
+/** Los datos que algo puede cambiar: una acción, una pieza o un formulario. */
+export function cambiables(spec) {
+  const out = new Set();
+  JSON.stringify([spec.acciones, spec.cronos, spec.pantalla], (k, v) => {
+    if (typeof v === 'string' && ['pon', 'vacia', 'dato', 'anade', 'quita', 'en'].includes(k)) out.add(v);
+    // un «repite» o una lista cambian las filas de donde salen
+    return v;
+  });
+  return out;
+}
+
 export function ensaya(spec, { estado = null, ahora = Date.now(), zona = 'Europe/Madrid', semilla = 7, topeMs = 700 } = {}) {
   const c = compila(spec);
   if (!c.ok) return c.errores;
@@ -102,6 +113,14 @@ export function ensaya(spec, { estado = null, ahora = Date.now(), zona = 'Europe
     }
     return v;
   });
+  // un dato que empieza vacío, se usa y nada lo cambia: algo se ha quedado sin hacer («ganador» que nadie pone)
+  const cambian = cambiables(spec);
+  for (const [k, inicial] of Object.entries(inv.datos)) {
+    const v = estado?.datos?.[k] ?? inicial;
+    if (!(v === '' || v === 0 || v === false || v === null || (Array.isArray(v) && !v.length)) || cambian.has(k)) continue;
+    const usado = donde(k);
+    if (usado !== 'fórmulas' || new RegExp(`"${k}"`).test(JSON.stringify([spec.calculos, spec.cuerpo, spec.pantalla]))) mal(`datos.${k}`, `Empieza vacío y nada lo cambia nunca (se usa en ${usado}). Si se puede calcular, va en calculos; si no, falta la acción o la pieza que lo cambie; si sobra, quítalo`);
+  }
   const pierde = (nombre, fila) => {
     if (nombre === '') return mal(donde(/\bfila\b/), `Se compara una fila entera con «${String(fila).slice(0, 20)}», y eso nunca es igual. Compara su campo (fila.nombre). Y ojo: dentro de filtra, busca, posicion… «fila» es la de dentro; la de fuera es «fuera»`);
     if (fila === null || fila === undefined || nacen.has(nombre)) return;

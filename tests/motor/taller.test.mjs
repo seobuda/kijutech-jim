@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EJEMPLOS, GUIA } from '../../server/taller-guia.js';
-import { TALLER, aplicaCambios, construye, leeJson, prueba } from '../../server/taller.js';
+import { TALLER, aplicaCambios, construye, leeJson, ponAjustes, prueba } from '../../server/taller.js';
 import { ensaya } from '../../shared/inventos/ensayo.js';
 import { compila, estadoInicial, lee, toca, vista } from '../../shared/inventos/motor.js';
 import { aplana } from '../../shared/inventos/ensayo.js';
@@ -41,6 +41,14 @@ test('el ejemplo de los gastos dice bien quién debe a quién', () => {
   assert.ok(lee(inv, e).some((l) => /Marta le da a Ana · 40 €/.test(l)));
 });
 
+test('lo que ha dicho la persona siempre se puede cambiar', () => {
+  const spec = { nombre: 'V', icono: 'x', datos: { viaje: '2027-02-14', total: 3000, interno: 7, a: 5 }, pantalla: [{ tipo: 'cifra', valor: 'total + interno + dias_entre(hoy(), viaje)' }, { tipo: 'contador', dato: 'a' }] };
+  const r = ponAjustes(spec, 'reparte 3.000 euros para el 14 de febrero, 5');
+  assert.deepEqual(r.pantalla.at(-1).piezas.map((p) => [p.dato, p.formato, p.etiqueta]), [['viaje', 'fecha', 'Viaje'], ['total', 'numero', 'Total']]);
+  assert.deepEqual(ponAjustes(r, 'reparte 3.000 euros'), r);
+  assert.deepEqual(ensaya(r), []);
+});
+
 test('una acción que nadie puede llamar se quita sin gastar otra vuelta', () => {
   const spec = { ...structuredClone(DADO), datos: { n: 1, g: [{ q: 'a' }] } };
   spec.acciones.suelta = [{ quita: 'g', fila: 'fila' }];
@@ -68,6 +76,7 @@ test('el ensayo encuentra lo que la comprobación no ve', () => {
   assert.match(con({ datos: { n: 0 }, acciones: { a: [{ pon: 'n', valor: 'n' }] }, pantalla: [{ tipo: 'boton', texto: 'Suma', haz: 'a' }] }), /«Suma» no hace nada/);
   assert.match(con({ datos: { n: 0 }, pantalla: [{ tipo: 'texto', texto: 'nunca', si: 'n > 0' }] }), /no se ve nada/);
   assert.match(con({ datos: { n: 2 }, pantalla: [{ tipo: 'texto', texto: "{n > 1 ? 'x = {num(n, 1)}' : 'nada'}" }] }), /llaves no hacen nada/);
+  assert.match(con({ datos: { gana: '' }, pantalla: [{ tipo: 'texto', texto: "Gana: {gana}" }] }), /nada lo cambia nunca/);
   assert.equal(con(DADO), '');
 });
 
