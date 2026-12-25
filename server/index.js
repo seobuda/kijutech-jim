@@ -14,6 +14,7 @@ import { guard, allowRate, sessionUsage, globalUsage, cargaUso, LIMITS } from '.
 import { imgHandler, preciosHandler } from './fichas.js';
 import { apuntaDiag, apuntaPeticion, borrarHandler, permisoHandler, startCuaderno, terminaCuaderno } from './cuaderno.js';
 import * as memoria from './memoria.js';
+import * as inventos from './inventos.js';
 import { cierraOido, ponOido } from './oido.js';
 import { clave, olvidaMovil, olvidaMovilesDe, suscribir, sincronizar, probar, tickHandler, cargaAvisos, startAvisos } from './avisos.js';
 
@@ -68,7 +69,7 @@ app.use((req, res, next) => {
 // cuerpos pequeños por defecto; solo /api/chat (ya dentro) admite una foto
 const jsonSmall = express.json({ limit: '16kb' });
 const jsonPhoto = express.json({ limit: '4mb' });
-app.use((req, res, next) => (req.path === '/api/chat' || req.path.startsWith('/api/cosas/') ? next() : jsonSmall(req, res, next)));
+app.use((req, res, next) => (req.path === '/api/chat' || /^\/api\/(cosas|inventos)\//.test(req.path) ? next() : jsonSmall(req, res, next)));
 
 const auth = createAuth(process.env.APP_PIN || '', olvidaMovilesDe);
 
@@ -143,6 +144,9 @@ app.post('/api/memoria/_aprende', memoria.aprendeYa); // solo responde en las pr
 // sus listas, recordatorios, favoritos…
 app.get('/api/cosas', memoria.verCosas);
 app.put('/api/cosas/:tipo', ritmo('cosas'), express.json({ limit: '300kb' }), memoria.guardaCosa);
+// las herramientas que le ha montado el ente
+app.use('/api/inventos', express.json({ limit: '600kb' }));
+app.post('/api/inventos/_taller', inventos.tallerYa); // solo responde en las pruebas
 app.get('/api/cuenta/datos', ritmo('cuaderno'), memoria.misDatos);
 app.post('/api/cuenta/borrar', auth.borraCuenta);
 // quien administra: quién entra y cuánto gasta (nunca lo que recuerda de cada uno)
