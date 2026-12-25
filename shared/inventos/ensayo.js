@@ -1,6 +1,7 @@
 // El ensayo: antes de dar por bueno un invento se maneja solo, como lo haría una persona (y como lo haría una
 // persona con prisa): se tocan todas las piezas y acciones, con valores normales y raros, y pasa el tiempo.
 // Devuelve fallos escritos para que quien lo ha montado sepa corregirlos.
+import { analiza, analizaTexto, recorre } from './formula.js';
 import { compila, ejecuta, estadoInicial, estadoValido, lee, proximo, tic, toca, vista } from './motor.js';
 
 /** Azar que se puede repetir. */
@@ -88,6 +89,19 @@ export function ensaya(spec, { estado = null, ahora = Date.now(), zona = 'Europe
     });
     return [...out].slice(0, 3).join(' o ') || 'fórmulas';
   };
+  // 'x = {num(x, 2)}' dentro de una fórmula: las llaves saldrían tal cual en la pantalla
+  const literal = (ast, v) => recorre(ast, (n) => n.k === 'lit' && typeof n.v === 'string' && /\{[^{}]*[\p{L}_][^{}]*\}/u.test(n.v) && mal(`«${v.slice(0, 120)}»`, 'Dentro de una fórmula las llaves no hacen nada: junta los trozos con +, como \'x = \' + num(x, 2)'));
+  JSON.stringify(spec, (k, v) => {
+    if (typeof v === 'string' && /'[^']*\{[^']*'/.test(v)) {
+      try {
+        const t = ['texto', 'detalle', 'derecha', 'etiqueta', 'di', 'avisa', 'copia', 'titulo', 'pregunta', 'vacia'].includes(k) ? analizaTexto(v) : [analiza(v)];
+        for (const a of t) if (a && typeof a === 'object') literal(a, v);
+      } catch {
+        /* no es una fórmula */
+      }
+    }
+    return v;
+  });
   const pierde = (nombre, fila) => {
     if (nombre === '') return mal(donde(/\bfila\b/), `Se compara una fila entera con «${String(fila).slice(0, 20)}», y eso nunca es igual. Compara su campo (fila.nombre). Y ojo: dentro de filtra, busca, posicion… «fila» es la de dentro; la de fuera es «fuera»`);
     if (fila === null || fila === undefined || nacen.has(nombre)) return;

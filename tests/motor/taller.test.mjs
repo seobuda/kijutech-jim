@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EJEMPLOS, GUIA } from '../../server/taller-guia.js';
-import { aplicaCambios, construye, leeJson, prueba } from '../../server/taller.js';
+import { TALLER, aplicaCambios, construye, leeJson, prueba } from '../../server/taller.js';
 import { ensaya } from '../../shared/inventos/ensayo.js';
 import { compila, estadoInicial, lee, toca, vista } from '../../shared/inventos/motor.js';
 import { aplana } from '../../shared/inventos/ensayo.js';
@@ -61,6 +61,7 @@ test('el ensayo encuentra lo que la comprobación no ve', () => {
   assert.equal(con({ datos: { a: [{ q: 'Ana' }], b: ['Ana'] }, pantalla: [{ tipo: 'lista', de: 'b', texto: '{posicion(a, q == fila)}' }] }), '');
   assert.match(con({ datos: { n: 0 }, acciones: { a: [{ pon: 'n', valor: 'n' }] }, pantalla: [{ tipo: 'boton', texto: 'Suma', haz: 'a' }] }), /«Suma» no hace nada/);
   assert.match(con({ datos: { n: 0 }, pantalla: [{ tipo: 'texto', texto: 'nunca', si: 'n > 0' }] }), /no se ve nada/);
+  assert.match(con({ datos: { n: 2 }, pantalla: [{ tipo: 'texto', texto: "{n > 1 ? 'x = {num(n, 1)}' : 'nada'}" }] }), /llaves no hacen nada/);
   assert.equal(con(DADO), '');
 });
 
@@ -115,4 +116,43 @@ test('al cambiar se conserva lo apuntado', async () => {
   assert.deepEqual([p.errores, p.estado.datos.g], [[], [{ q: 'pan', e: 0 }, { q: 'Pedro', e: 2 }]]);
   assert.match(prueba({ ...DADO, datos: { n: 'uno' } }, { actual }).errores[0].mensaje, /se perdería lo apuntado/);
   assert.equal((await pide({ ahora: [{ pon: 'nada_', valor: '1' }] })).ok, false);
+});
+
+test('si piensa demasiado se pide otra a la vez, y se sigue con la primera que empieza', async () => {
+  const lento = TALLER.otraMs;
+  TALLER.otraMs = 20;
+  try {
+    // cada llamada: cuánto tarda en empezar a escribir y qué da
+    const cliente = (llamadas) => {
+      const hechas = [];
+      return { hechas, messages: { stream(_, { signal }) {
+        const { ms, falla } = llamadas[hechas.length];
+        const oye = {};
+        const yo = { cortada: false };
+        hechas.push(yo);
+        const final = new Promise((si, no) => {
+          setTimeout(() => oye.streamEvent?.({ type: 'message_start', message: { usage: { input_tokens: 10, output_tokens: 1 } } }), 1);
+          const t = setTimeout(() => {
+            const texto = JSON.stringify(DADO);
+            oye.text?.(texto);
+            setTimeout(() => (falla ? no(new Error(falla)) : si({ stop_reason: 'end_turn', content: [{ type: 'text', text: texto }], usage: { input_tokens: 10, output_tokens: 5 } })), 5);
+          }, ms);
+          signal.addEventListener('abort', () => { clearTimeout(t); yo.cortada = true; no(new Error('cortada')); });
+        });
+        return { on: (que, fn) => (oye[que] = fn), finalMessage: () => final };
+      } } };
+    };
+    const con = async (llamadas) => {
+      const client = cliente(llamadas);
+      const usos = [];
+      const r = await construye({ peticion: 'un dado' }, { client, onUso: (u) => usos.push(u) }).catch((e) => e);
+      return [r.ok ?? r.message, client.hechas.map((x) => x.cortada), usos.length];
+    };
+    assert.deepEqual(await con([{ ms: 5 }]), [true, [false], 1]); // rápida: una sola
+    assert.deepEqual(await con([{ ms: 500 }, { ms: 5 }]), [true, [true, false], 2]); // se corta la lenta, y se cuenta su gasto
+    assert.deepEqual(await con([{ ms: 45 }, { ms: 500 }]), [true, [false, true], 2]);
+    assert.deepEqual(await con([{ ms: 500 }, { ms: 5, falla: 'averia' }]), ['averia', [true, false], 2]);
+  } finally {
+    TALLER.otraMs = lento;
+  }
 });

@@ -10,6 +10,7 @@ export const TALLER = {
   maxTokens: 24_000,
   arreglos: 2,
   tiempoMs: 120_000, // en total: nadie espera más
+  otraMs: Number(process.env.INVENTO_OTRA_MS) || 7000, // si a estas alturas sigue pensando, se le pide a la vez otra igual
 };
 const ZONA = process.env.SEARCH_TIMEZONE || 'Europe/Madrid';
 const NO_HE_PODIDO = 'No he conseguido que esa herramienta funcione bien. Prueba a pedírmela de otra manera, o más sencilla.';
@@ -152,6 +153,59 @@ const deLoEscrito = (texto, campo) => {
 };
 
 /**
+ * Una respuesta de Claude, sin quedarse esperando a la que piensa de más: si pasado un rato no ha empezado a
+ * escribir, se pide otra igual a la vez y se sigue con la primera que empiece. La que sobra se corta (y se cuenta).
+ */
+async function responde(client, cuerpo, { signal, onTexto, onUso, otraMs }) {
+  const llamadas = [];
+  let elegida = null;
+  let reloj;
+  const lanza = () => {
+    const corta = new AbortController();
+    const x = { corta, desde: Date.now() };
+    llamadas.push(x);
+    const stream = client.messages.stream(cuerpo, { signal: AbortSignal.any([signal, corta.signal]) });
+    stream.on('streamEvent', (e) => e.type === 'message_start' && (x.uso = e.message.usage));
+    stream.on('text', (t) => {
+      if (!elegida) {
+        elegida = x;
+        clearTimeout(reloj);
+        for (const y of llamadas) if (y !== x) y.corta.abort();
+      }
+      if (elegida === x) onTexto(t);
+    });
+    x.final = stream.finalMessage().then(
+      (m) => {
+        onUso(m.usage);
+        return m;
+      },
+      (err) => {
+        x.error = err;
+        // cortada a medias no dice cuánto ha escrito: se calcula por el tiempo, a unos 230 por segundo
+        if (x.uso) onUso({ ...x.uso, output_tokens: Math.round(((Date.now() - x.desde) / 1000) * 230) });
+        throw err;
+      },
+    );
+    return x.final;
+  };
+  try {
+    const primera = lanza();
+    const otra = new Promise((si, no) => {
+      reloj = setTimeout(() => (elegida || signal.aborted ? no(new Error('ya no hace falta')) : lanza().then(si, no)), otraMs);
+      // si la primera acaba, bien o mal, antes de tiempo, no hay segunda
+      primera.catch(() => undefined).then(() => llamadas.length === 1 && (clearTimeout(reloj), no(new Error('no hizo falta'))));
+    });
+    return await Promise.any([primera, otra]);
+  } catch (err) {
+    // si han fallado las dos, importa por qué falló la buena, no el corte de la otra
+    throw (elegida && elegida.error) || (err instanceof AggregateError ? err.errors[0] : err);
+  } finally {
+    clearTimeout(reloj);
+    for (const y of llamadas) if (y !== elegida) y.corta.abort();
+  }
+}
+
+/**
  * Monta un invento (o cambia el que hay) y lo prueba antes de darlo por bueno.
  * → { ok: true, spec, resumen, comoSeUsa, ms, intentos, estado? } | { ok: false, error }
  * Al cambiar uno, `estado` es lo apuntado, ya puesto en la versión nueva.
@@ -172,7 +226,8 @@ export async function construye({ peticion, datos = '', actual = null }, { clien
     let dicho = '';
     let message;
     try {
-      const stream = client.messages.stream(
+      message = await responde(
+        client,
         {
           model,
           max_tokens: TALLER.maxTokens,
@@ -183,26 +238,28 @@ export async function construye({ peticion, datos = '', actual = null }, { clien
           ...(intento > 1 && { cache_control: { type: 'ephemeral' } }),
           messages,
         },
-        { signal: fin },
+        {
+          signal: fin,
+          otraMs: TALLER.otraMs,
+          onUso: (u) => onUso(u, model),
+          onTexto: (t) => {
+            texto += t;
+            if (intento > 1 || dicho === 'todo') return;
+            const nombre = deLoEscrito(texto, 'nombre') || actual?.spec.nombre;
+            const icono = deLoEscrito(texto, 'icono') || actual?.spec.icono;
+            const sabe = nombre && icono ? 'todo' : nombre ? 'nombre' : '';
+            if (sabe && sabe !== dicho) {
+              dicho = sabe;
+              onFase({ fase: 'monta', nombre: frase(nombre, 40), ...(icono && { icono: frase(icono, 16) }) });
+            }
+          },
+        },
       );
-      stream.on('text', (t) => {
-        texto += t;
-        if (intento > 1 || dicho === 'todo') return;
-        const nombre = deLoEscrito(texto, 'nombre') || actual?.spec.nombre;
-        const icono = deLoEscrito(texto, 'icono') || actual?.spec.icono;
-        const sabe = nombre && icono ? 'todo' : nombre ? 'nombre' : '';
-        if (sabe && sabe !== dicho) {
-          dicho = sabe;
-          onFase({ fase: 'monta', nombre: frase(nombre, 40), ...(icono && { icono: frase(icono, 16) }) });
-        }
-      });
-      message = await stream.finalMessage();
     } catch (err) {
       if (signal?.aborted) throw err;
       if (fin.aborted) return { ok: false, error: 'He tardado demasiado en montarla. Prueba a pedírmela más sencilla.' };
       throw err;
     }
-    onUso(message.usage, model);
     if (message.stop_reason === 'refusal') return { ok: false, error: 'Con eso no puedo ayudarte. ¿Montamos otra cosa?' };
 
     let errores;

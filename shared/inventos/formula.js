@@ -19,10 +19,19 @@ const PALABRAS = new Map([['y', '&&'], ['o', '||'], ['no', '!'], ['and', '&&'], 
 
 function trocea(src) {
   const out = [];
+  // una hora sola sin comillas (07:30) es una hora
+  if (/^\s*([01]?\d|2[0-3]):[0-5]\d\s*$/.test(src)) return [{ t: 'txt', v: src.trim().padStart(5, '0') }];
   RE.lastIndex = 0;
   while (RE.lastIndex < src.length) {
     const desde = RE.lastIndex;
     if (!src.slice(desde).trim()) break;
+    // 2026-12-20 sin comillas es una fecha, no una resta
+    const f = /^\s*((?:19|20|21)\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?![\d.\w])/.exec(src.slice(desde, desde + 40));
+    if (f && !/[\w.]$/.test(src.slice(0, desde))) {
+      out.push({ t: 'txt', v: f[1] });
+      RE.lastIndex = desde + f[0].length;
+      continue;
+    }
     const m = RE.exec(src);
     if (!m) throw new FormulaError(`No entiendo «${src.slice(desde, desde + 12).trim()}» en la fórmula`);
     if (m[1] !== undefined) out.push({ t: 'num', v: Number(m[1]) });

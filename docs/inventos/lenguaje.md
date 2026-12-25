@@ -37,6 +37,8 @@ En las funciones de lista, el segundo dato se calcula fila a fila y ve los campo
 
 En un paso, `fila: "fila"` es esa misma fila aunque haya otra igual, y en una lista de textos se puede dar el propio texto.
 
+Dentro de una fórmula, los textos llevan comillas simples. Una fecha entera (`2026-12-20`) o una hora sola (`07:30`) sin comillas se entienden como fecha y hora, no como cuentas. Entre comillas simples las llaves no hacen nada: `'x = ' + num(x, 2)`.
+
 Los textos admiten fórmulas entre llaves: `"Total: {euros(total)}"`.
 
 ## Pasos de una acción
