@@ -384,6 +384,7 @@ test('el foco, lo escrito, la pestaña y el scroll aguantan los cambios', async 
   // falta un dato: se dice y el foco va a él; lo escrito no se pierde
   await page.getByRole('button', { name: 'Añadir' }).click();
   await expect(page.locator('.inv-formulario .inv-error')).not.toBeEmpty();
+  await expect(page.locator('.inv-formulario [aria-invalid=true]')).toBeFocused();
   await expect(page.getByLabel('Cuánto')).toBeFocused();
   await expect(que).toHaveValue('Pan de ceXn');
   await page.keyboard.type('12,5');

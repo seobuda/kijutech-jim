@@ -492,6 +492,7 @@ export class Pintor {
         campos.get(c.id)!.tocado = true;
         pon(error, '');
         campos.get(c.id)!.caja.removeAttribute('data-mal');
+        campos.get(c.id)!.foco()?.removeAttribute('aria-invalid');
       };
       if (c.tipo === 'opciones') {
         const g = el('div', 'inv-c inv-c-ancho');
@@ -549,7 +550,9 @@ export class Pintor {
         pon(error, mal);
         const culpable = [...campos.values()].find((c) => c.obligatorio && (c.lee() === null || c.lee() === '')) ?? [...campos.values()].find((c) => mal.startsWith(`${c.caja.querySelector('.inv-etiqueta')?.textContent}:`));
         culpable?.caja.setAttribute('data-mal', '');
-        culpable?.foco()?.focus();
+        const donde = culpable?.foco();
+        if (donde?.matches('input, textarea, select')) donde.setAttribute('aria-invalid', 'true');
+        donde?.focus();
         return;
       }
       pon(error, '');
