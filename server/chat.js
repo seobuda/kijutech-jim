@@ -121,7 +121,8 @@ async function abreChat(sesion) {
     chat.messages = await hiloReciente(sesion.persona);
     chat.vistos = new Set(); // recuerdos que Claude ya tiene delante
     chat.anterior = '';
-    chat.visto = null; // lo que sabe de la herramienta abierta
+    chat.visto = null; // lo que sabe de la herramienta abierta…
+    chat.bolsillo = false; // …y de las que tiene guardadas
     chat.system = null;
   }
   const version = `${dayKey()} ${versionDe(sesion.persona)}`;
@@ -388,6 +389,7 @@ export async function chatHandler(req, res) {
     if (chat.messages.length < todos.length) {
       chat.vistos.clear();
       chat.visto = null;
+      chat.bolsillo = false;
     } else recuerdos.forEach((r) => chat.vistos.add(r.id));
     chat.anterior = texto;
   }

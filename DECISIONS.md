@@ -522,3 +522,11 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Claude sigue pensando antes de contestar**: sin ello empieza ~0,5 s antes, pero repite lo dicho tras usar una herramienta, y la guía
   avisa de que puede escribir la herramienta en vez de usarla.
 - **Estilo de la voz**: se le pide conversar, no leer, con acento peninsular. La voz sigue siendo `ash` hasta que el usuario elija.
+
+## Hito 28: inventos en el servidor
+- **`json` y no `jsonb`** para guardar la herramienta y sus datos: `jsonb` reordena los campos y el motor depende de su orden.
+- **Caben 60 por persona**: se van las más viejas sin fijar. Si están todas fijadas, se avisa en vez de borrar.
+- **Manda la base**: lo que trae la pantalla se guarda al llegar el mensaje; por voz se hacen todos los pasos o ninguno.
+- **Lo que hay abierto va en el mensaje**, no en las instrucciones, y solo si ha cambiado: así no se pierde la caché.
+- **Los nombres del bolsillo van una vez por conversación** (15 como mucho), para que se entienda «lo del ping-pong».
+- **Deshacer** vuelve un paso atrás, también si el último cambio fue de la propia herramienta.

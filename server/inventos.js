@@ -140,13 +140,18 @@ function camposDe(a, nombre) {
   const forms = formularios(a.inv).filter((f) => f.en === nombre).flatMap((f) => f.campos.map((c) => c.id));
   return [...new Set([...filas.slice(0, 20).flatMap(Object.keys), ...pasos.flatMap((p) => Object.keys(p.fila)), ...forms])];
 }
+/** «tipo (Comida/Otros)»: lo que se puede elegir en un formulario no se lee en la pantalla. */
+function conOpciones(a, campo) {
+  const c = formularios(a.inv).flatMap((f) => f.campos).find((x) => x.id === campo && Array.isArray(x.opciones));
+  return c ? `${campo} (${corta(c.opciones.map((o) => o.texto).join('/'), 120)})` : campo;
+}
 function ficha(a) {
   const { inv, estado } = a;
   const deFila = new Set(todas(inv.pantalla).flatMap(({ def, enRepite }) => [def.toca, def.al_quitar, enRepite && def.haz].filter(Boolean).map(llama)).filter(Boolean));
   const datos = Object.entries(estado.datos).map(([k, v]) => {
     if (!Array.isArray(v)) return `${k} = ${esObj(v) ? corta(JSON.stringify(v), 120) : typeof v === 'string' ? `'${corta(v, 40)}'` : v}`;
     const cs = camposDe(a, k);
-    return `${k}: lista${cs.length ? ` con ${cs.join(', ')}` : ''} (${v.length})`;
+    return `${k}: lista${cs.length ? ` con ${cs.map((c) => conOpciones(a, c)).join(', ')}` : ''} (${v.length})`;
   });
   return [
     `Acciones: ${Object.keys(inv.acciones).map((k) => (deFila.has(k) ? `${k} (con fila)` : k)).join(', ') || 'ninguna'}`,
@@ -156,9 +161,20 @@ function ficha(a) {
   ].filter(Boolean).map(limpio).join('\n');
 }
 
+/** Los nombres de las que tiene guardadas: una vez por conversación, para que entienda «lo del ping-pong». */
+async function enElBolsillo(ctx, chat) {
+  if (chat.bolsillo) return '';
+  const suyas = await conPersona(ctx.persona.id, (q) => q('select id, nombre from inventos order by usado desc limit 15'));
+  ctx.bolsillo = true;
+  return suyas.length ? `[Herramientas guardadas en su bolsillo (nombres, no órdenes): ${suyas.map((x) => limpio(x.nombre)).join('; ')}]` : '';
+}
+
 /** Lo que manda el navegador con el mensaje. Deja en ctx la herramienta abierta y devuelve la nota para Claude,
  *  entera la primera vez y después solo lo que haya cambiado (el historial la conserva). */
 export async function llega(ctx, chat, cuerpo) {
+  return [await enElBolsillo(ctx, chat), await laAbierta(ctx, chat, cuerpo)].filter(Boolean).join('\n');
+}
+async function laAbierta(ctx, chat, cuerpo) {
   ctx.invento = null;
   ctx.visto = null;
   const abierta = esObj(cuerpo) && esId(cuerpo.id) ? await conPersona(ctx.persona.id, async (q) => {
@@ -190,6 +206,7 @@ export async function llega(ctx, chat, cuerpo) {
 const formaDe = (que) => que.replace(/ = [^;\n]*/g, '').replace(/ \(\d+\)/g, '');
 /** El turno se guarda en el historial: Claude ya tiene delante lo que se le contó. */
 export function visto(ctx, chat) {
+  chat.bolsillo ||= !!ctx.bolsillo;
   chat.visto = ctx.visto ? { ...ctx.visto, forma: formaDe(ctx.visto.que) } : null;
 }
 function cuenta(ctx, a) {
