@@ -30,12 +30,17 @@ POST   /api/inventos/:id           { nombre?, fijado? } → { ok }
 DELETE /api/inventos/:id           → { ok }
 ```
 Con cada mensaje, el navegador manda en `/api/chat` el campo `invento: { id, estado }` si hay uno abierto (el estado manda: es lo último que ha tocado).
+Opcionales en `invento`, muy recomendables: `antes` (el estado de un paso atrás, para que «deshaz eso» sepa cómo queda aunque lo último se
+hiciera con el dedo) y `ahora` (`Date.now()` del móvil: los cronómetros van con su reloj).
 
 Eventos SSE nuevos:
 - `{ type: 'taller', fase, nombre?, icono? }` mientras se monta.
 - `{ type: 'tool', name: 'crear_herramienta' | 'cambiar_herramienta', input: { id, nombre, icono, spec, estado } }`
 - `{ type: 'tool', name: 'usar_herramienta', input: { id, estado, efectos } }` (el servidor ya ha hecho los pasos con el motor: el navegador adopta el estado y aplica los efectos; si `deshacer: true`, el navegador vuelve atrás un paso)
 - `{ type: 'tool', name: 'bolsillo', input: { hacer: 'ver' | 'sacar' | 'fijar' | 'renombrar' | 'borrar' | 'cerrar', ... } }` — `ver` trae `inventos`; `sacar` trae lo mismo que crear.
+  (si con `deshacer` no viene `estado`, el servidor no sabe cuál era: manda el que tenga la pantalla). «Deshaz eso» justo después de un cambio
+  llega como un `cambiar_herramienta` con la de antes. `calcula` y `mira` (solo leer) no mandan evento.
+- `{ type: 'taller', fase: 'falla' }`: no ha salido; se quita la animación y sigue lo que hubiera.
 - `volver_a_forma` también cierra la herramienta abierta.
 
 Los efectos `pregunta` se mandan como mensaje automático oculto: `[Aviso automático] La herramienta «X» te pregunta: …`.

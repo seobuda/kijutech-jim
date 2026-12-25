@@ -69,6 +69,10 @@ export const LIMITS = {
     cuaderno: 20,
     memoria: 90,
     cosas: 60,
+    // el estado de una herramienta se guarda según se toca
+    inventos: num(process.env.RATE_INVENTOS_MIN, 120),
+    // montar o cambiar una
+    taller: num(process.env.RATE_TALLER_MIN, 6),
   },
 };
 

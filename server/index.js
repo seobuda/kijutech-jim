@@ -145,8 +145,13 @@ app.post('/api/memoria/_aprende', memoria.aprendeYa); // solo responde en las pr
 app.get('/api/cosas', memoria.verCosas);
 app.put('/api/cosas/:tipo', ritmo('cosas'), express.json({ limit: '300kb' }), memoria.guardaCosa);
 // las herramientas que le ha montado el ente
-app.use('/api/inventos', express.json({ limit: '600kb' }));
+app.use('/api/inventos', ritmo('inventos'), express.json({ limit: '600kb' }));
 app.post('/api/inventos/_taller', inventos.tallerYa); // solo responde en las pruebas
+app.get('/api/inventos', inventos.lista);
+app.get('/api/inventos/:id', inventos.ver);
+app.put('/api/inventos/:id/estado', inventos.ponEstado);
+app.post('/api/inventos/:id', inventos.cambia);
+app.delete('/api/inventos/:id', inventos.borra);
 app.get('/api/cuenta/datos', ritmo('cuaderno'), memoria.misDatos);
 app.post('/api/cuenta/borrar', auth.borraCuenta);
 // quien administra: quién entra y cuánto gasta (nunca lo que recuerda de cada uno)
