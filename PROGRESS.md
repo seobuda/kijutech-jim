@@ -25,8 +25,7 @@
   La wiki Outline de la agencia NO es de este proyecto: la monta el usuario y luego se conecta.
 - Hito 24 (`v0.24`, 24-dic-2026): Mark borrado; cuentas por persona, memoria por niveles y pantalla para
   verla (`server/memoria.js`, `src/ente/recuerdos.ts`). Publicado el 24-dic-2026.
-  La primera cuenta publicada (la que administra) se creó para el hijo del usuario: pendiente de que confirme borrarla para
-  crear la suya. El responsable de privacidad no hace falta de momento (proyecto privado, familia y amigos).
+  La cuenta de prueba que administraba se borró el 25-dic-2026 (con su visto bueno); falta que el usuario cree la suya con el PIN. El responsable de privacidad no hace falta de momento (proyecto privado, familia y amigos).
   Vuelta atrás: imagen `ente:v0.23` y copia `antes-v0.24.dump` en el volumen de copias (borrarla cuando ya no
   haga falta: no caduca sola).
 - No lanzar a la vez en tandas distintas hito14, 15 y 16: comparten el puerto 3198.
