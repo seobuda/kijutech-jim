@@ -495,7 +495,7 @@ export function estadoInicial(inv) {
   return { datos: copia(inv.datos), cronos: Object.fromEntries(Object.keys(inv.cronos).map((k) => [k, { desde: 0, lleva: 0, total: null }])) };
 }
 
-const entorno = (o = {}) => ({ ahora: o.ahora ?? Date.now(), zona: o.zona, azar: o.azar ?? Math.random });
+const entorno = (o = {}) => ({ ahora: o.ahora ?? Date.now(), zona: o.zona, azar: o.azar ?? Math.random, pierde: o.pierde });
 
 /** Lo que ven las fórmulas: datos, cálculos (cada uno se calcula una vez) y cronómetros. */
 function contexto(inv, estado, ent, { azar = false, extra } = {}) {
@@ -505,6 +505,7 @@ function contexto(inv, estado, ent, { azar = false, extra } = {}) {
     zona: ent.zona,
     azar: azar ? ent.azar : undefined,
     gasto: { n: 0 },
+    pierde: ent.pierde, // para el ensayo: nombres que se usan en una fila que no los tiene
     busca(id) {
       if (extra && Object.hasOwn(extra, id)) return extra[id];
       if (Object.hasOwn(estado.datos, id)) return estado.datos[id];
@@ -646,7 +647,7 @@ export function ejecuta(inv, estado, que, opciones = {}) {
   }
 }
 const posicion = (xs, v) => {
-  if (!Array.isArray(xs)) return -1;
+  if (!Array.isArray(xs) || v === null || v === '' || typeof v === 'boolean') return -1;
   // vale la posición o la propia fila
   const i = v !== null && typeof v === 'object' ? xs.findIndex((x) => igual(x, v)) : numero(v);
   return Number.isInteger(i) && i >= -xs.length && i < xs.length ? (i < 0 ? xs.length + i : i) : -1;

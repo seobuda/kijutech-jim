@@ -375,7 +375,7 @@ export const FUNCIONES = {
 };
 
 // ---------- evaluación ----------
-/** `ctx`: { busca(nombre) → valor | undefined, crono(nombre, función), ahora, zona, azar?, gasto: {n} } */
+/** `ctx`: { busca(nombre) → valor | undefined, crono(nombre, función), ahora, zona, azar?, gasto: {n}, pierde?(nombre, fila) } */
 export function evalua(ast, ctx, filas = null) {
   if (++ctx.gasto.n > MAX_PASOS) throw new FormulaError('La herramienta tarda demasiado en calcularse');
   switch (ast.k) {
@@ -384,12 +384,15 @@ export function evalua(ast, ctx, filas = null) {
     case 'id': {
       for (let e = filas; e; e = e.fuera) if (tiene(e.v, ast.v)) return e.v[ast.v];
       const v = ctx.busca(ast.v);
+      if (v === undefined) ctx.pierde?.(ast.v, filas?.v.fila);
       return v === undefined ? null : v;
     }
     case 'campo': {
       const o = evalua(ast.a, ctx, filas);
       if (Array.isArray(o)) return ast.nombre === 'largo' ? o.length : o.map((x) => (tiene(x, ast.nombre) ? x[ast.nombre] : null));
-      return tiene(o, ast.nombre) ? o[ast.nombre] : null;
+      if (tiene(o, ast.nombre)) return o[ast.nombre];
+      if (o !== null && o !== undefined) ctx.pierde?.(ast.nombre, o);
+      return null;
     }
     case 'indice': {
       const o = evalua(ast.a, ctx, filas);
