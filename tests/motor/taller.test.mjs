@@ -41,6 +41,12 @@ test('el ejemplo de los gastos dice bien quién debe a quién', () => {
   assert.ok(lee(inv, e).some((l) => /Marta le da a Ana · 40 €/.test(l)));
 });
 
+test('una acción que nadie puede llamar se quita sin gastar otra vuelta', () => {
+  const spec = { ...structuredClone(DADO), datos: { n: 1, g: [{ q: 'a' }] } };
+  spec.acciones.suelta = [{ quita: 'g', fila: 'fila' }];
+  assert.deepEqual([prueba(spec).errores, Object.keys(spec.acciones)], [[], ['tirar']]);
+});
+
 test('al cambiar, los valores de partida nuevos entran sin pisar lo apuntado', () => {
   const pantalla = [{ tipo: 'cifra', valor: 'meta - suma(g, n)' }, { tipo: 'lista', de: 'g', texto: '{q} {n}' }, { tipo: 'lista', de: 'c', texto: '{fila}' }];
   const v1 = { nombre: 'B', icono: 'x', datos: { meta: 400, g: [{ q: 'Rita', n: 0 }, { q: 'Sam', n: 0 }], c: ['pan'] }, pantalla };
@@ -119,7 +125,7 @@ test('al cambiar se conserva lo apuntado', async () => {
 });
 
 test('si piensa demasiado se pide otra a la vez, y se sigue con la primera que empieza', async () => {
-  const lento = TALLER.otraMs;
+  const [lento, directa] = [TALLER.otraMs, TALLER.directaMs];
   TALLER.otraMs = 20;
   try {
     // cada llamada: cuánto tarda en empezar a escribir y qué da
@@ -150,9 +156,12 @@ test('si piensa demasiado se pide otra a la vez, y se sigue con la primera que e
     };
     assert.deepEqual(await con([{ ms: 5 }]), [true, [false], 1]); // rápida: una sola
     assert.deepEqual(await con([{ ms: 500 }, { ms: 5 }]), [true, [true, false], 2]); // se corta la lenta, y se cuenta su gasto
+    TALLER.directaMs = 40;
+    assert.deepEqual(await con([{ ms: 500 }, { ms: 500 }, { ms: 5 }]), [true, [true, true, false], 3]); // y si ni así, sin pensar
+    TALLER.directaMs = directa;
     assert.deepEqual(await con([{ ms: 45 }, { ms: 500 }]), [true, [false, true], 2]);
     assert.deepEqual(await con([{ ms: 500 }, { ms: 5, falla: 'averia' }]), ['averia', [true, false], 2]);
   } finally {
-    TALLER.otraMs = lento;
+    Object.assign(TALLER, { otraMs: lento, directaMs: directa });
   }
 });

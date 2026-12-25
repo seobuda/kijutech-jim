@@ -10,7 +10,8 @@ export const TALLER = {
   maxTokens: 24_000,
   arreglos: 2,
   tiempoMs: 120_000, // en total: nadie espera más
-  otraMs: Number(process.env.INVENTO_OTRA_MS) || 7000, // si a estas alturas sigue pensando, se le pide a la vez otra igual
+  otraMs: Number(process.env.INVENTO_OTRA_MS) || 6000, // si a estas alturas sigue pensando, se le pide a la vez otra igual
+  directaMs: Number(process.env.INVENTO_DIRECTA_MS) || 13_000, // y si ni así, una que conteste sin pensar (solo Haiku)
 };
 const ZONA = process.env.SEARCH_TIMEZONE || 'Europe/Madrid';
 const NO_HE_PODIDO = 'No he conseguido que esa herramienta funcione bien. Prueba a pedírmela de otra manera, o más sencilla.';
@@ -87,6 +88,7 @@ export function aplicaCambios(spec, parche) {
 
 const clase = (v) => (Array.isArray(v) ? 'una lista' : v === null ? 'nada' : { number: 'un número', string: 'un texto', boolean: 'un sí/no', object: 'un objeto' }[typeof v]);
 
+const HUERFANA = /esta acción no se llama desde ninguna/;
 /** Pone comillas a los textos sueltos de los pasos que se indican. */
 const conComillas = (v, donde, cuales) => {
   if (Array.isArray(v)) return v.map((x, i) => conComillas(x, `${donde}[${i}]`, cuales));
@@ -108,7 +110,12 @@ const alDia = (guardado, viejo, nuevo) => {
 export function prueba(spec, { actual = null, ahora = [] } = {}) {
   // a las filas que ya había les pueden faltar los campos que trae el cambio
   if (actual) for (const [k, v] of Object.entries(esObj(spec.datos) ? spec.datos : {})) if (Array.isArray(v)) completa(v, camposDe(spec, k));
-  const c = compila(spec);
+  let c = compila(spec);
+  // una acción que necesita una fila (o los campos de un formulario) y que nadie llama no sirve: fuera, sin otra vuelta
+  if (!c.ok && c.errores.every((e) => HUERFANA.test(e.mensaje))) {
+    for (const e of c.errores) delete spec.acciones[/^acciones\.([^.[]+)/.exec(e.donde)?.[1]];
+    c = compila(spec);
+  }
   if (!c.ok) return { errores: c.errores };
   let estado = null;
   if (actual) {
@@ -154,13 +161,15 @@ const deLoEscrito = (texto, campo) => {
 
 /**
  * Una respuesta de Claude, sin quedarse esperando a la que piensa de más: si pasado un rato no ha empezado a
- * escribir, se pide otra igual a la vez y se sigue con la primera que empiece. La que sobra se corta (y se cuenta).
+ * escribir, se piden a la vez las de `reserva` ([{ ms, cuerpo }]) y se sigue con la primera que empiece. Las que sobran
+ * se cortan (y se cuentan).
  */
-async function responde(client, cuerpo, { signal, onTexto, onUso, otraMs }) {
+async function responde(client, cuerpo, { signal, onTexto, onUso, reserva }) {
   const llamadas = [];
   let elegida = null;
-  let reloj;
-  const lanza = () => {
+  const relojes = [];
+  const paraRelojes = () => relojes.forEach(clearTimeout);
+  const lanza = (cuerpo) => {
     const corta = new AbortController();
     const x = { corta, desde: Date.now() };
     llamadas.push(x);
@@ -169,7 +178,7 @@ async function responde(client, cuerpo, { signal, onTexto, onUso, otraMs }) {
     stream.on('text', (t) => {
       if (!elegida) {
         elegida = x;
-        clearTimeout(reloj);
+        paraRelojes();
         for (const y of llamadas) if (y !== x) y.corta.abort();
       }
       if (elegida === x) onTexto(t);
@@ -189,18 +198,23 @@ async function responde(client, cuerpo, { signal, onTexto, onUso, otraMs }) {
     return x.final;
   };
   try {
-    const primera = lanza();
-    const otra = new Promise((si, no) => {
-      reloj = setTimeout(() => (elegida || signal.aborted ? no(new Error('ya no hace falta')) : lanza().then(si, no)), otraMs);
-      // si la primera acaba, bien o mal, antes de tiempo, no hay segunda
-      primera.catch(() => undefined).then(() => llamadas.length === 1 && (clearTimeout(reloj), no(new Error('no hizo falta'))));
-    });
-    return await Promise.any([primera, otra]);
+    const primera = lanza(cuerpo);
+    const otras = reserva.map(({ ms, cuerpo: suyo }) => new Promise((si, no) => {
+      let lanzada = false;
+      relojes.push(setTimeout(() => {
+        if (elegida || signal.aborted) return no(new Error('ya no hace falta'));
+        lanzada = true;
+        lanza(suyo).then(si, no);
+      }, ms));
+      // si la primera acaba, bien o mal, las que no han salido ya no salen
+      primera.catch(() => undefined).then(() => lanzada || no(new Error('no hizo falta')));
+    }));
+    return await Promise.any([primera, ...otras]);
   } catch (err) {
     // si han fallado las dos, importa por qué falló la buena, no el corte de la otra
     throw (elegida && elegida.error) || (err instanceof AggregateError ? err.errors[0] : err);
   } finally {
-    clearTimeout(reloj);
+    paraRelojes();
     for (const y of llamadas) if (y !== elegida) y.corta.abort();
   }
 }
@@ -226,21 +240,22 @@ export async function construye({ peticion, datos = '', actual = null }, { clien
     let dicho = '';
     let message;
     try {
+      const cuerpo = {
+        model,
+        max_tokens: TALLER.maxTokens,
+        // «sin»: contesta sin pensar antes
+        thinking: { type: effort === 'sin' ? 'disabled' : 'adaptive' },
+        output_config: { effort: effort === 'sin' ? 'low' : effort },
+        system: [{ type: 'text', text: GUIA, cache_control: { type: 'ephemeral' } }],
+        ...(intento > 1 && { cache_control: { type: 'ephemeral' } }),
+        messages,
+      };
       message = await responde(
         client,
-        {
-          model,
-          max_tokens: TALLER.maxTokens,
-          // «sin»: contesta sin pensar antes
-          thinking: { type: effort === 'sin' ? 'disabled' : 'adaptive' },
-          output_config: { effort: effort === 'sin' ? 'low' : effort },
-          system: [{ type: 'text', text: GUIA, cache_control: { type: 'ephemeral' } }],
-          ...(intento > 1 && { cache_control: { type: 'ephemeral' } }),
-          messages,
-        },
+        cuerpo,
         {
           signal: fin,
-          otraMs: TALLER.otraMs,
+          reserva: [{ ms: TALLER.otraMs, cuerpo }, ...(model.includes('haiku') && effort !== 'sin' ? [{ ms: TALLER.directaMs, cuerpo: { ...cuerpo, thinking: { type: 'disabled' } } }] : [])],
           onUso: (u) => onUso(u, model),
           onTexto: (t) => {
             texto += t;

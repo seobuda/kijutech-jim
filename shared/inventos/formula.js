@@ -240,7 +240,8 @@ function dia(v) {
   const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
   return new Date(t).getUTCMonth() === +m[2] - 1 ? t : NaN;
 }
-const aFecha = (t) => (Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : null);
+// entre los años 0 y 9999: fuera de ahí no hay fecha que valga
+const aFecha = (t) => (t >= -62_167_219_200_000 && t < 253_402_300_800_000 ? new Date(t).toISOString().slice(0, 10) : null);
 const minutos = (h) => {
   const m = /(\d{1,2}):(\d{2})/.exec(String(h ?? ''));
   return m ? +m[1] * 60 + +m[2] : NaN;

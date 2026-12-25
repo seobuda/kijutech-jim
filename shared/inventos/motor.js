@@ -11,6 +11,12 @@ export const TONOS = ['normal', 'luz', 'ente', 'coral', 'suave', 'verde', 'azul'
 /** Colores que se piden por su nombre y aquí se llaman de otra manera. */
 const OTROS_TONOS = { rojo: 'coral', naranja: 'amarillo', ambar: 'amarillo', ámbar: 'amarillo', dorado: 'amarillo', gris: 'suave', blanco: 'normal', negro: 'normal', lila: 'morado', violeta: 'morado', celeste: 'azul' };
 const elTono = (t) => (TONOS.includes(t) ? t : Object.hasOwn(OTROS_TONOS, t) ? OTROS_TONOS[t] : 'normal');
+/** En los datos los textos van tal cual; si llegan con comillas de fórmula ("'2027-02-14'"), sobran. */
+const sinComillas = (v) => {
+  if (typeof v === 'string') return /^'[^']*'$/.test(v) ? v.slice(1, -1) : v;
+  if (Array.isArray(v)) return v.map(sinComillas);
+  return esObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sinComillas(x)])) : v;
+};
 export const CUERPOS = ['pequeno', 'texto', 'emoji', 'balanza', 'montones', 'medidor', 'reloj', 'dado', 'orbe'];
 const ID = /^[\p{L}_][\p{L}\p{N}_]{0,31}$/u;
 const RESERVADOS = new Set(['y', 'o', 'no', 'and', 'or', 'not', 'si', 'verdadero', 'falso', 'nada', 'true', 'false', 'null', 'fila', 'indice', 'fuera', 'constructor', 'prototype', '__proto__']);
@@ -79,7 +85,7 @@ export function compila(entrada) {
     nombre: String(e.nombre ?? '').trim().slice(0, 40),
     icono: String(e.icono ?? '').trim().slice(0, 16),
     resumen: String(e.resumen ?? '').trim().slice(0, 200),
-    datos: esObj(e.datos) ? e.datos : {},
+    datos: esObj(e.datos) ? sinComillas(e.datos) : {},
     calculos: esObj(e.calculos) ? e.calculos : {},
     cronos: {},
     acciones: {},
@@ -213,7 +219,15 @@ export function compila(entrada) {
   // --- pasos ---
   let nPasos = 0;
   const pasos = (v, donde, en, hondo = 0) => {
-    if (v === '' || v === '[]' || (v === 'nada' && !Object.hasOwn(acciones, v))) return [];
+    if (v === '' || v === '[]' || (['nada', 'ninguna', 'ninguno'].includes(v) && !Object.hasOwn(acciones, v))) return [];
+    // los pasos metidos en un texto
+    if (typeof v === 'string' && v.startsWith('[{')) {
+      try {
+        v = JSON.parse(v);
+      } catch {
+        /* se dirá que esa acción no existe */
+      }
+    }
     if (typeof v === 'string') {
       if (!Object.hasOwn(acciones, v)) mal(donde, `No existe la acción «${v}»`);
       return [{ haz: v }];
@@ -362,6 +376,11 @@ export function compila(entrada) {
 
   // --- pantalla ---
   let nPiezas = 0;
+  const anadeEn = (v, lista_, vistas = new Set()) => {
+    if (Array.isArray(v)) return v.some((x) => anadeEn(x, lista_, vistas));
+    if (typeof v === 'string') return Object.hasOwn(acciones, v) && !vistas.has(v) && anadeEn(acciones[v], lista_, vistas.add(v));
+    return esObj(v) && (v.anade === lista_ || anadeEn(v.haz, lista_, vistas) || anadeEn(v.sino, lista_, vistas));
+  };
   const piezas = (v, donde, en, hondo = 0) => {
     if (!Array.isArray(v)) return mal(donde, 'Tiene que ser una lista de piezas'), [];
     if (hondo > 6) return mal(donde, 'Demasiadas piezas unas dentro de otras'), [];
@@ -370,6 +389,12 @@ export function compila(entrada) {
   const pieza = (p, donde, en, hondo) => {
     if (++nPiezas > LIMITES.piezas) return void (nPiezas === LIMITES.piezas + 1 && mal(donde, `Demasiadas piezas: máximo ${LIMITES.piezas}`));
     if (!esObj(p)) return void mal(donde, 'Cada pieza es un objeto con «tipo»');
+    if (p.tipo === 'formulario') {
+      // «al_enviar»: 'gastos', con el nombre de la lista, es querer guardarlo ahí
+      if (typeof p.al_enviar === 'string' && !Object.hasOwn(acciones, p.al_enviar) && Array.isArray(inv.datos[p.al_enviar])) p = { ...p, en: p.en ?? p.al_enviar, al_enviar: undefined };
+      // si lo que se hace al enviar ya lo añade a la misma lista, «en» lo apuntaría dos veces
+      if (p.en && p.al_enviar && anadeEn(p.al_enviar, p.en)) p = { ...p, en: undefined };
+    }
     if (['nota', 'titulo', 'grande'].includes(p.tipo)) p = { ...p, tipo: 'texto', estilo: p.tipo };
     const def = Object.hasOwn(PIEZAS, p.tipo) ? PIEZAS[p.tipo] : null;
     if (!def) return void mal(donde, `Pieza desconocida «${corto(p.tipo)}». Valen: ${TIPOS_PIEZA.join(', ')}`);
