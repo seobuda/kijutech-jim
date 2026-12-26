@@ -16,7 +16,10 @@ export default async function globalSetup() {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const logs: string[] = [];
-  server.stdout.on('data', (d) => logs.push(String(d)));
+  server.stdout.on('data', (d) => {
+    logs.push(String(d));
+    if (process.env.MUESTRA) process.stdout.write(`[servidor] ${d}`);
+  });
   server.stderr.on('data', (d) => {
     logs.push(String(d));
     process.stderr.write(`[servidor] ${d}`);

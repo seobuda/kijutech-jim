@@ -299,6 +299,7 @@ export async function chatHandler(req, res) {
   // lo que va llegando de la vuelta en curso, por si el usuario interrumpe a medias
   let partial = { blocks: [], text: '', ran: null };
   let searches = 0;
+  let dichoFin = '';
   recordChat(persona);
   recordFeature(`chat${imagen ? ':foto' : ''}`);
 
@@ -322,7 +323,10 @@ export async function chatHandler(req, res) {
       );
       stream.on('text', (delta) => {
         partial.text += delta;
-        emit({ type: 'text', text: delta });
+        // lo de antes y lo de después de una herramienta son dos frases: que no salgan pegadas
+        const pega = dichoFin && !/\s$/.test(dichoFin) && partial.text === delta && !/^\s/.test(delta);
+        dichoFin = delta || dichoFin;
+        emit({ type: 'text', text: pega ? ` ${delta}` : delta });
       });
       stream.on('contentBlock', (block) => {
         if (block.type === 'text') {

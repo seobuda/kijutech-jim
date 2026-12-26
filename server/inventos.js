@@ -719,7 +719,7 @@ async function monta(ctx, { peticion, datos, actual }, send) {
     send({ type: 'taller', fase: 'falla' });
     falla(`No ha salido: ${corta(r.error ?? 'algo ha fallado al montarla', 200)}.${actual ? ' La herramienta sigue como estaba.' : ''} Dilo en una frase y propón algo más sencillo; no lo intentes otra vez sin que te lo pida`);
   }
-  console.log(`[inventos] ${actual ? 'cambiada' : 'montada'} en ${r.ms ?? '?'} ms (${r.intentos ?? 1} intentos)`);
+  console.log(`[inventos] ${actual ? 'cambiada' : 'montada'} en ${r.ms ?? '?'} ms (${r.intentos ?? 1} intentos)${enPruebas() ? ` · ${peticion} · ${datos}` : ''}`);
   return { inv: c.invento, spec: r.spec, estado: r.estado, comoSeUsa: corta(limpio(r.comoSeUsa), 300) };
 }
 const pide = (v, n) => String(v ?? '').trim().slice(0, n);

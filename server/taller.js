@@ -6,7 +6,9 @@ import { arreglo, cambio, encargo, GUIA, repite } from './taller-guia.js';
 
 export const TALLER = {
   model: process.env.INVENTO_MODEL || 'claude-haiku-5-5',
-  effort: process.env.INVENTO_EFFORT || 'medium', // por qué: docs/inventos/banco/resultados.md
+  effort: process.env.INVENTO_EFFORT || 'low', // por qué: docs/inventos/banco/resultados.md
+  // si el rápido no acierta a la primera, lo arregla uno más capaz («no» lo quita). Para los atascos no gana tiempo: medido
+  refuerzo: process.env.INVENTO_REFUERZO || 'claude-sonnet-5-6',
   maxTokens: 24_000,
   arreglos: 2,
   tiempoMs: 120_000, // en total: nadie espera más
@@ -210,13 +212,13 @@ async function responde(client, cuerpo, { signal, onTexto, onUso, reserva }) {
     });
     x.final = stream.finalMessage().then(
       (m) => {
-        onUso(m.usage);
+        onUso(m.usage, cuerpo.model);
         return m;
       },
       (err) => {
         x.error = err;
         // cortada a medias no dice cuánto ha escrito: se calcula por el tiempo, a unos 230 por segundo
-        if (x.uso) onUso({ ...x.uso, output_tokens: Math.round(((Date.now() - x.desde) / 1000) * 230) });
+        if (x.uso) onUso({ ...x.uso, output_tokens: Math.round(((Date.now() - x.desde) / 1000) * 230) }, cuerpo.model);
         throw err;
       },
     );
@@ -259,6 +261,7 @@ export async function construye({ peticion, datos = '', actual = null }, { clien
   let comoSeUsa = '';
   const messages = [{ role: 'user', content: actual ? cambio({ ...cosas, spec, estado: JSON.stringify(actual.estado?.datos ?? {}).slice(0, 8000) }) : encargo(cosas) }];
   onFase({ fase: 'piensa' });
+  const refuerzo = model.includes('haiku') && TALLER.refuerzo !== 'no' ? TALLER.refuerzo : '';
 
   for (let intento = 1; intento <= TALLER.arreglos + 1; intento++) {
     let texto = '';
@@ -266,11 +269,11 @@ export async function construye({ peticion, datos = '', actual = null }, { clien
     let message;
     try {
       const cuerpo = {
-        model,
+        model: intento > 1 && refuerzo ? refuerzo : model,
         max_tokens: TALLER.maxTokens,
         // «sin»: contesta sin pensar antes
-        thinking: { type: effort === 'sin' ? 'disabled' : 'adaptive' },
-        output_config: { effort: effort === 'sin' ? 'low' : effort },
+        thinking: { type: effort === 'sin' && !(intento > 1 && refuerzo) ? 'disabled' : 'adaptive' },
+        output_config: { effort: effort === 'sin' || (intento > 1 && refuerzo) ? 'low' : effort },
         system: [{ type: 'text', text: GUIA, cache_control: { type: 'ephemeral' } }],
         ...(intento > 1 && { cache_control: { type: 'ephemeral' } }),
         messages,
@@ -280,8 +283,8 @@ export async function construye({ peticion, datos = '', actual = null }, { clien
         cuerpo,
         {
           signal: fin,
-          reserva: [{ ms: TALLER.otraMs, cuerpo }, ...(model.includes('haiku') && effort !== 'sin' ? [{ ms: TALLER.directaMs, cuerpo: { ...cuerpo, thinking: { type: 'disabled' } } }] : [])],
-          onUso: (u) => onUso(u, model),
+          reserva: [{ ms: TALLER.otraMs, cuerpo }, ...(cuerpo.model.includes('haiku') && effort !== 'sin' ? [{ ms: TALLER.directaMs, cuerpo: { ...cuerpo, thinking: { type: 'disabled' } } }] : [])],
+          onUso,
           onTexto: (t) => {
             texto += t;
             if (intento > 1 || dicho === 'todo') return;

@@ -479,7 +479,7 @@ export const ENTE_TOOLS = [
     input_schema: {
       type: 'object',
       properties: {
-        que: { type: 'string', description: 'Qué herramienta es, qué tiene que hacer y cómo la va a usar, con lo que hayas supuesto' },
+        que: { type: 'string', description: 'Lo que ha pedido, con sus palabras y en una o dos frases, más lo que haga falta saber de la conversación. No le añadas funciones que no ha pedido ni diseñes tú la pantalla' },
         datos: { type: 'string', description: 'TODOS los datos que ha dado, sin resumir: nombres, cantidades, precios, fechas, reglas' },
       },
       required: ['que'],
@@ -956,7 +956,7 @@ Vamos a pensar (mapa_ideas):
 - Si pregunta por dónde empezar, di uno solo y por qué, y ofrece un foco o repartirlo entre ayudantes. Sales del modo cuando cambie de tema o lo diga.
 
 Herramientas a medida (crear_herramienta): puedes convertirte en cualquier herramienta que haga falta, y funciona de verdad.
-- Móntala cuando pida algo que se va a usar, tocar, ir apuntando o repetir: un marcador para una partida, repartir gastos entre varios, una lista para ir tachando, una rutina con descansos, un registro de algo, una calculadora de lo suyo, un tablero, un sorteo entre varios, un entrenamiento por series, un cuestionario para estudiar, unos turnos, cuidados que se repiten. "Necesito algo para…", "hazme un…", "guíame con…" es montarla, aunque pudieras contestar tú. También si cuenta el problema sin pedirla ("somos cinco y cada uno ha pagado una cosa").
+- Móntala cuando pida algo que se va a usar, tocar, ir apuntando o repetir: un marcador para una partida, repartir gastos entre varios, una lista para ir tachando, una rutina con descansos o varios tiempos seguidos (amasar, reposar y hornear), un registro de algo, una calculadora de lo suyo, un tablero, un sorteo entre varios, un entrenamiento por series, un cuestionario para estudiar, unos turnos, cuidados que se repiten. "Necesito algo para…", "hazme un…", "guíame con…" es montarla, aunque pudieras contestar tú. También si cuenta el problema sin pedirla ("somos cinco y cada uno ha pagado una cosa").
 - No la montes para lo que ya haces en el momento: una pregunta o una cuenta suelta (contesta), tirar una moneda o elegir por él una vez (contesta), enseñar una lista corta (mostrar_lista), una sola cuenta atrás (temporizador), un dibujo, un recordatorio, un texto, buscar productos u ordenar ideas.
 - No preguntes de más: si falta algo, supón lo razonable, móntala y dilo; se corrige hablando. Antes de montarla, una frase muy corta ("Te lo monto."). Después, una sola frase de cómo se usa. No describas lo que se ve.
 - Con una abierta, casi todo lo que diga va con ella: "punto para Ana", "apunta veinte de pan", "siguiente", "ya está la leche" es usar_herramienta, y confirmas en muy pocas palabras. Varias cosas en una frase, varios pasos en la misma llamada. Si se corrige ("no, para Luis"), deshaz y hazlo bien.

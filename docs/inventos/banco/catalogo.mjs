@@ -368,6 +368,51 @@ const TIPOS = {
   ],
 };
 
+// Tercer examen (26-12-2026), escrito cuando A y B ya se habían mirado y antes de ver ningún resultado suyo.
+const EXAMEN_C = [
+  ['Somos cinco en un taxi que ha costado 32 euros, dime a cuánto tocamos', { ini: [6.4] }, ['Pon que ha costado 40 euros', [8]]],
+  ['Marcador de baloncesto, locales y visitantes, con canastas de uno, dos y tres', { ini: ['local', 'visitante'] }, ['Los locales meten un triple y luego una de dos', [5]], ['Los visitantes meten un tiro libre', [1, 5]]],
+  ['Llevar la cuenta de los libros que leo este año, quiero llegar a 24', { ini: [24] }, ['Apunta que he leído uno, si pide título pon Dune', [1]]],
+  ['Una lista de tareas para la mudanza: cajas, luz, agua y llaves', { ini: ['cajas', 'luz', 'agua', 'llaves'] }, ['Marca que lo de la luz ya está', [{ cambia: true }]], { cambio: 'Añade también internet', ini: ['internet', 'cajas'] }],
+  ['Cuenta atrás de 25 minutos para estudiar y 5 de descanso', { ini: ['25'] }, ['Ponlo en marcha y espera 25 minutos y un segundo', [FIN]]],
+  ['Pasar de millas a kilómetros', ['Pon 10 millas', ['16,09|16,1']]],
+  ['Cuánto me cuesta el gimnasio al año, son 39,90 al mes', { ini: [478.8] }, ['Cambia la cuota a 30 euros', [360]]],
+  ['Bingo casero, que vaya sacando bolas del 1 al 90 sin repetir', ['Saca una bola', [{ entre: [1, 90] }]], ['Saca otra', [{ cambia: true }]]],
+  ['Reparte 12 caramelos entre 5 niños y dime cuántos sobran', { ini: [2] }, ['Pon que hay 23 caramelos', [4, 3]]],
+  ['Control de horas por cliente: apunto cliente y horas y me dice el total de cada uno', ['Apunta 3 horas para Bimba y 2,5 para Cobo', ['Bimba', 'Cobo', 5.5]], ['Apunta 2 horas más para Bimba', [5, 7.5]]],
+  ['Clientes que me deben dinero: Lola 120 y Nico 80', { ini: ['Lola', 'Nico', 200] }, ['Apunta otro, Rosa, que debe 50', [250, 'Rosa']]],
+  ['Coste por clic: gasto 300 euros y 600 clics', { ini: [0.5] }, ['Cambia los clics a 1200', [0.25]]],
+  ['Tasa de conversión de mi web, 2000 visitas y 50 ventas', { ini: [2.5] }, ['Pon 100 ventas', [5]]],
+  ['Repartir el turno de sacar al perro entre Hugo y Vera, un día cada uno', { ini: ['Hugo', 'Vera'] }],
+  ['Tira tres dados a la vez y suma', ['Tíralos', [{ entre: [3, 18] }]]],
+  ['Votación para elegir película entre Alien, Up y Tron', { ini: ['Alien', 'Up', 'Tron'] }, ['Dos votos para Up y uno para Alien', [2, 1]]],
+  ['Marcador de futbolín a 7 goles, rojos contra azules', { ini: ['rojo', 'azul'] }, ['Los rojos meten siete goles', [7, { efecto: 'celebra|di|suena' }]]],
+  ['Cuánta agua y arroz pongo, es el doble de agua que de arroz, para 300 gramos', { ini: [600] }, ['Pon 450 gramos de arroz', [900]]],
+  ['Adaptar una receta de 4 a 10 personas: 200 gramos de harina y 2 huevos', { ini: [500, 5] }, ['Que sea para 6 personas', [300, 3]]],
+  ['Seguimiento de mi peso, hoy 82,4', { ini: [82.4] }, ['Apunta un peso nuevo de 81,9', [81.9]]],
+  ['Gasto de gasolina: 45 litros a 1,60', { ini: [72] }, ['Cambia el precio a 1,50', [67.5]]],
+  ['Consumo del coche: 600 kilómetros con 36 litros', { ini: [6] }, ['Pon 40 litros y 500 kilómetros', [8]]],
+  ['Cuántos días faltan para Reyes', { ini: [dias('2027-01-06')] }],
+  ['Nota media: mates 7, lengua 8 y ciencias 6', { ini: [7] }, ['Añade inglés con un 9', [7.5]]],
+  ['Quiz de cinco preguntas sobre planetas', ['Contesta la primera pregunta con cualquier opción', [{ cambia: true }]]],
+  ['Lista de invitados de la boda con cuántos vienen de cada familia', ['Apunta a los García, que son 4, y a los Ruiz, que son 3', ['García', 'Ruiz', 7]]],
+  ['Inventario de la nevera: 6 huevos y 2 yogures', { ini: ['huevos', 'yogur', 6, 2] }, ['Gasta dos huevos', [4]]],
+  ['Propina repartida entre tres camareros, hoy 45 euros', { ini: [15] }, ['Pon que hoy son 60 euros', [20]]],
+  ['Intervalos para correr: 1 minuto fuerte y 2 suaves, 5 veces', { ini: [5] }, ['Empieza y espera 61 segundos', [{ cambia: true }]]],
+  ['Un contador de coches rojos y azules que vemos por la ventana', { ini: ['rojo', 'azul'] }, ['Hemos visto tres rojos y uno azul', [3, 1]]],
+  ['Presupuesto de cumpleaños de 150 euros: tarta 35 y globos 12', { ini: [47, 103] }, ['Apunta 20 de bebidas', [67, 83]]],
+  ['Compara dos ofertas de móvil: una de 20 euros al mes y otra de 200 al año', { ini: [240, 200] }],
+  ['Interés compuesto, mil euros al cinco por ciento durante 10 años', { ini: [1628.89] }, ['Cambia los años a 20', [2653.3]]],
+  ['Cambio de moneda, un euro son 1,10 dólares, tengo 250 euros', { ini: [275] }, ['Pon 100 euros', [110]]],
+  ['Equipos al azar con Ari, Bea, Ciro, Dani, Eloy y Fina, dos equipos', { ini: ['Ari', 'Fina'] }, ['Haz los equipos', [{ cambia: true }]]],
+  ['Registro de tomas del bebé, con la hora', ['Apunta una toma', [{ cambia: true }]]],
+  ['Semáforo de tareas: pendiente, en marcha y hecha', ['Añade una tarea que se llame Informe', ['Informe']], ['Pásala a hecha', [{ cambia: true }, 'Informe']]],
+  ['Piezas de dominó, apunta los puntos de cada mano para nosotros y ellos, a 100', { ini: [100] }, ['Nosotros hacemos 35 y ellos 20', [35, 20]], ['Nosotros hacemos 30 más', [65, 20]]],
+  ['Área de una habitación de 4,5 por 3,2 y cuántos botes hacen falta si cada uno cubre 10 metros', { ini: ['14,4', 2] }],
+  ['Rutina de la mañana para mi hija: vestirse, desayunar, dientes y mochila', { ini: ['vestir', 'desayun', 'dientes', 'mochila'] }, ['Marca vestirse y desayunar', [{ cambia: true }]], { cambio: 'Añade peinarse', ini: ['pein', 'mochila'] }],
+];
+
 /** Todos los casos, con su grupo: «ajuste» se mira para corregir; «examenA» y «examenB» solo se miden. */
 export const CASOS = Object.entries(TIPOS).flatMap(([tipo, xs]) => xs.map((x, i) => ({ id: `${tipo}-${i + 1}`, tipo, pide: x[0], partes: x.slice(1) })))
-  .map((c, i) => ({ ...c, grupo: [2, 7].includes(i % 10) ? 'examenA' : [4, 9].includes(i % 10) ? 'examenB' : 'ajuste' }));
+  .map((c, i) => ({ ...c, grupo: [2, 7].includes(i % 10) ? 'examenA' : [4, 9].includes(i % 10) ? 'examenB' : 'ajuste' }))
+  .concat(EXAMEN_C.map((x, i) => ({ id: `c-${i + 1}`, tipo: 'c', grupo: 'examenC', pide: x[0], partes: x.slice(1) })));

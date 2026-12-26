@@ -361,7 +361,7 @@ body.con-invento #ente-avisos { bottom: auto; top: calc(56px + env(safe-area-ins
 .inv-ico[aria-pressed='true'] svg { fill: currentColor; }
 
 .inv-rotulos div { transition: top 0.32s var(--sube); position: absolute; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.2; }
-.inv-rotulos strong { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.inv-rotulos strong { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .inv-rotulos strong:empty { display: none; }
 .inv-rotulos span { max-width: 100%; font-size: 15px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

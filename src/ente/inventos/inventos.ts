@@ -560,7 +560,9 @@ export class Inventos {
     if (!this.a) return;
     this.v = vista(this.a.inv, this.a.estado);
     this.cabecera();
-    this.pintor.pinta(this.v.piezas);
+    // el nombre ya está en la cabecera: un título igual sobra
+    const nombre = this.v.nombre.trim().toLowerCase();
+    this.pintor.pinta(this.v.piezas.filter((p) => !(p.tipo === 'texto' && p.estilo === 'titulo' && p.texto.trim().toLowerCase() === nombre)));
     this.reparte();
   }
   private cabecera() {
