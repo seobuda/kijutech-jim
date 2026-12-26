@@ -38,6 +38,10 @@
   taller en `server/taller.js`, guardado y voz en `server/inventos.js`, pantalla en `src/ente/inventos/`. Lenguaje y contrato en
   `docs/inventos/`; mediciones en `docs/inventos/banco/resultados.md`. Lleva dentro el hito 27. SIN publicar ni fusionar: falta el visto
   bueno del usuario. Al publicar: merge a `main`, tags, copia de la base y `npm run docker`. Sin probar en un iPhone real.
+- Hito 29 (`hito-29-almacen`, sale de `hito-28-inventos`, 26-dic-2026): **almacén** de 418 herramientas hechas (`server/almacen/`, 17 categorías),
+  elegir en menos de un segundo (`server/elige.js`), la que casi sirve se abre y se retoca encima, contadores anónimos de lo que gusta
+  (`npm run uso`) y avisos de cada día. Mediciones en `docs/inventos/almacen.md`. SIN publicar ni fusionar: falta el visto bueno del usuario.
+  Al publicar van juntos los hitos 27, 28 y 29. Vuelta atrás: marcar antes la imagen `ente:v0.26` y copiar la base.
 - Por tandas en paralelo, cada una con su servidor: `TEST_PORT=3111 npx playwright test hito18`.
 - Siguiente: más encargos del becario (`docs/becario/encargos.md`): horarios (trenes), sitios para
   comer, PDFs. Y pasar al NAS.

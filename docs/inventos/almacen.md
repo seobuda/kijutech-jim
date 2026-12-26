@@ -29,3 +29,24 @@ antes de llamar al taller: si una sirve, le pone los datos de la persona y la ab
 - `ALMACEN=viajes TEST_PORT=32xx npx playwright test hito29-almacen`: la abre en un móvil de 390×844, avisa de lo cortado o tapado y deja
   hojas de fotos en `tests/screenshots/almacen/viajes-NN.png`.
 - Mientras se escribe una categoría, `ALMACEN_SOLO=viajes` delante de las dos órdenes: así no molesta otra que esté a medias.
+
+## Medido (26-dic-2026, `claude-haiku-5-5`)
+`node scripts/inventos/elegir.mjs <grupo>` (unos 0,08 $ por 200 peticiones) y `node scripts/inventos/espera.mjs --n=48` (unos céntimos).
+
+| Peticiones | Hechas | Casi | A medida | Mediana de elegir |
+|---|---|---|---|---|
+| Examen D, a ciegas, primera pasada (200, 10 de ellas imposibles) | 131 | 12 | 57 | 0,8 s |
+| Examen D, después de corregir lo que se vio | 126 | 21 | 53 | 0,8 s |
+| Ajuste (190), antes de las 30 últimas | 142 | 10 | 38 | 0,8 s |
+| Ajuste (190), al final | 162 | 5 | 23 | 0,7 s |
+
+- «Hecha» es que ha elegido una y ha rellenado los datos; no que esté comprobado que acierta. Leyendo la primera pasada a mano salieron
+  varias que se dejaban un dato sin decirlo. De ahí el vigilante de números dichos con palabras y las listas que ya se pueden rellenar.
+- El examen D ya no vale para medir a ciegas: 24 se vieron antes de tiempo y las 200 después de la primera pasada.
+- De punta a punta, con el ente hablando (48 peticiones, 14 acaban en herramienta): mediana 6,8 s; las que no se piensa, de 2,3 a 3,4 s;
+  de cero, de 10 a 19 s. Muestra pequeña: entre pasadas de 24 la mediana ha ido de 6,2 a 7,9 s.
+
+## Lo que se sabe que falla
+- Contar tandas («las chicotás») saca el contador de contracciones de parto: funciona, pero el tema no es.
+- El parchís es solo dado y turnos; el trivial tiene 72 preguntas y el rosco 3 juegos.
+- Sin herramienta clara: retención de clientes, gastos anuales del coche, edad del perro, clave de una sala de escape.

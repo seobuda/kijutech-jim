@@ -565,3 +565,7 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Descartado retocar sin pensar**: 3,4 s frente a 8,1, pero borraba datos o decía «hecho» sin cambiar nada.
 - **Los avisos de cada día** llevan el número de día en el id: el móvil y el servidor ponen el mismo y no salen repetidos.
 - **Los contadores no guardan nada de nadie**: solo qué herramienta y cuántas veces. Las retocadas se ofrecen solo a quien las retocó.
+- **Los números dichos con palabras también se vigilan** («trescientos veinte»), pero no los de cinco para abajo ni las horas: salen en
+  cualquier frase y hacían pensar de más. Si algo se queda fuera, se le cuenta al ente para que lo ponga o lo diga.
+- **Se vigila lo que dice la persona, no lo que añade el ente** al contarlo, salvo que ella haya dicho algo muy corto («sí, hazla»).
+- **El azar del motor es el criptográfico**: hay una herramienta que inventa contraseñas.

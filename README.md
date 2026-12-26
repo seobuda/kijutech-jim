@@ -128,7 +128,11 @@ cambio de coche», «un temporizador para el pan: amasar 10, reposar 60 y hornea
 - **Se cambia hablando**: «ponle también una fecha». Lo apuntado se conserva.
 - **Se guarda sola** en «Herramientas»: «saca lo del viaje». Caben 60; las que fijes no se borran.
 - **No puede** usar internet ni datos en directo dentro de una herramienta, y los juegos con muchas reglas a veces no salen bien.
-- **Tarda** entre 6 y 35 segundos en montarla; abrirla otro día es inmediato.
+- **Hay 418 ya hechas** (hito 29), en 17 categorías: si una sirve, sale en 2 a 10 segundos con tus datos puestos, y con el dedo, desde
+  «Herramientas», al momento y sin gastar. Si casi sirve, se abre ya y lo que falta se añade encima.
+- **Si hay que fabricarla**, suele tardar entre 10 y 20 segundos, a veces más; abrirla otro día es inmediato.
+- **Aprende de lo que se usa**: ofrece antes las que gustan, y si retocas una, la próxima vez te ofrece la tuya (`npm run uso`).
+- **Avisos de cada día** a la misma hora, que se pueden quitar.
 
 ### Ayudantes, representaciones y «vamos a pensar» (hitos 17–19)
 - **Ayudantes**: "prepárame un fin de semana en Oporto con tus ayudantes". El ente saca de 2 a 4 entes
