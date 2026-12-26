@@ -681,7 +681,7 @@ function contexto(inv, estado, ent, { azar = false, extra } = {}) {
   return ctx;
 }
 
-const MINIMO = 0.2; // segundos: una cuenta atrás más corta no se nota, y si se repite no deja hacer otra cosa
+const MINIMO = 0.1; // segundos: una cuenta atrás más corta no se nota, y si se repite no deja hacer otra cosa
 const guardable = (v, hondo = 0) => {
   if (v === undefined || hondo > 6) return null;
   if (typeof v === 'number') return Number.isFinite(v) ? v || 0 : null; // tampoco -0

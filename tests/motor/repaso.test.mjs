@@ -49,7 +49,7 @@ test('una cuenta atrás imposible se arregla de una vez, sin quedarse dando vuel
 });
 
 test('una que se repite sin durar nada no deja escribiendo al servidor sin parar', () => {
-  for (const dura of [0, 0.001, 0.01, 0.1, 0.19]) {
+  for (const dura of [0, 0.001, 0.01, 0.05, 0.09]) {
     const inv = REPITE(dura);
     let e = con(inv, { c: { desde: AHORA - 5, lleva: 0, total: dura } });
     let escrituras = 0;

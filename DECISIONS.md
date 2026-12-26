@@ -613,7 +613,7 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Un trozo de otra versión da 404**, no la página: el móvil la guardaba como si fuera el programa.
 - **Volver atrás tiene su SQL** (`despliegue/vuelta-a-v0.29.sql`): con solo la copia se perdía todo lo apuntado después.
 ## Hito 30, repaso
-- **Cuentas atrás**: por debajo de 0,2 s no arrancan. Al despertar se cuentan una a una hasta 1000 vueltas (ocho horas de una de 30 s); si hay más, sigue a compás desde ahora y esas no se cuentan.
+- **Cuentas atrás**: por debajo de 0,1 s no arrancan (la ruleta gira a pasos de 0,12). Al despertar se cuentan una a una hasta 1000 vueltas (ocho horas de una de 30 s); si hay más, sigue a compás desde ahora y esas no se cuentan.
 - **Una partida sin acabar y sin nada que hacer** solo puede ser falsa: empieza otra.
 - **Se va quien la compartió: caen todos los enlaces.** Si se va otra persona, siguen valiendo, también los que mandó ella.
 ## Hito 30, repaso en pantalla
