@@ -2,6 +2,7 @@
 //   MUESTRA=1 … además, una docena de peticiones distintas con su captura, para mirarlas
 import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { compila, lee, type Estado } from '../shared/inventos/motor.js';
 import { entraEnte, SHOTS, watchErrors } from './helpers';
 
 const calla = (page: Page) => page.route('**/api/tts', (r) => r.fulfill({ status: 200, contentType: 'audio/pcm', body: Buffer.alloc(9600) }));
@@ -27,6 +28,13 @@ test('se pide, se convierte, se maneja por voz, se cambia y se saca otro día', 
   expect((await di(page, 'Ana ha pagado 90 euros del hotel y Luis 30 de la cena')).tools).toContain('usar_herramienta');
   expect(await datos(page)).toMatch(/90/);
   expect(await datos(page)).toMatch(/30/);
+  // lo que se calcula al apuntar con el dedo también se tiene que calcular al apuntar hablando
+  const suyas = (await (await page.request.get('/api/inventos')).json()) as { inventos: { id: string }[] };
+  const g = (await (await page.request.get(`/api/inventos/${suyas.inventos[0].id}`)).json()) as { spec: unknown; estado: Estado };
+  fs.writeFileSync(`test-results/viaje-${Date.now()}.json`, JSON.stringify(g, null, 1));
+  const { invento } = compila(g.spec);
+  const leido = lee(invento!, JSON.parse(await page.evaluate(() => JSON.stringify((window.__ente.invento as unknown as { estado: unknown }).estado))) as Estado).join('\n');
+  expect(leido).toMatch(/Marta[^\n]*40/);
   expect((await di(page, '¿Cuánto le debe Marta a Ana?')).texto).toMatch(/40|cuarenta/i);
   await di(page, 'Ponle también una fecha a cada gasto');
   expect(await datos(page)).toMatch(/90/);

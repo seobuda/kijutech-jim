@@ -248,6 +248,29 @@ test.describe('Hito 28: inventos en el servidor', () => {
     await expect(c.usa({ hacer: 'toca', fila: 5 })).rejects.toThrow(/Ahora no se puede/);
   });
 
+  test('por voz también se echan las cuentas: al apuntar, corregir y quitar', async () => {
+    const ana = await persona('Ana');
+    const c = charla(ana);
+    const { EJEMPLOS }: Dato = await import('../server/taller-guia.js');
+    const viaje = EJEMPLOS[0].invento as { datos: Record<string, unknown> };
+    await c.mensaje({ id: await pon(ana.id, viaje) });
+    const pagos = () => c.ultimo().estado.datos.pagos.map((p: Dato) => `${p.de}>${p.a}:${p.cuanto}`).sort();
+    await c.usa({ hacer: 'anade', nombre: 'gastos', campos: { que: 'Hotel', euros: 90, paga: 'Ana' } }, { hacer: 'anade', nombre: 'gastos', campos: { que: 'Cena', euros: 30, paga: 'Luis' } });
+    expect(pagos()).toEqual(['Luis>Ana:10', 'Marta>Ana:40']);
+    await c.usa({ hacer: 'pon', nombre: 'gastos', fila: 'cena', campo: 'euros', valor: 60 });
+    expect(pagos()).toEqual(['Marta>Ana:40', 'Marta>Luis:10']);
+    await c.usa({ hacer: 'quita', nombre: 'gastos', fila: 'cena' });
+    expect(pagos()).toEqual(['Luis>Ana:30', 'Marta>Ana:30']);
+    // con un campo que el formulario no tiene, no pasa por él: las cuentas salen igual
+    const conNota = structuredClone(viaje);
+    conNota.datos.gastos = [{ que: 'Tren', euros: 30, paga: 'Marta', nota: 'ida' }];
+    await c.mensaje({ id: await pon(ana.id, conNota) });
+    await c.usa({ hacer: 'anade', nombre: 'gastos', campos: { que: 'Hotel', euros: 90, paga: 'Ana', nota: 'dos noches' } });
+    expect(pagos()).toEqual(['Luis>Ana:40', 'Marta>Ana:10']);
+    await c.usa({ hacer: 'quita', nombre: 'gastos', fila: 'todas' });
+    expect(pagos()).toEqual([]);
+  });
+
   test('cronómetros: con el reloj del móvil', async () => {
     const ana = await persona('Ana');
     const c = charla(ana);
@@ -297,6 +320,18 @@ test.describe('Hito 28: inventos en el servidor', () => {
     await c.mensaje({ id, estado: con(1, 1) });
     await c.haz('cambiar_herramienta', { cambio: 'algo' });
     const tras = c.ultimo();
+    c.fin();
+    await c.mensaje({ id, estado: tras.estado });
+    // dos retoques en el mismo mensaje son un solo cambio
+    await c.usa({ hacer: 'deshacer' });
+    const original = c.eventos.at(-1).input.spec;
+    await c.haz('cambiar_herramienta', { cambio: 'una cosa' });
+    await c.haz('cambiar_herramienta', { cambio: 'y otra' });
+    await c.usa({ hacer: 'deshacer' });
+    expect(c.eventos.at(-1).input.spec).toEqual(original);
+    c.fin();
+    await c.mensaje({ id, estado: con(1, 1) });
+    await c.haz('cambiar_herramienta', { cambio: 'algo' });
     c.fin();
     await c.mensaje({ id, estado: tras.estado });
     // volver a como estaba no es montar otra: se le recuerda, y no cambia nada

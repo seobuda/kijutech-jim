@@ -186,6 +186,8 @@ export function compila(entrada) {
   /** Un texto que en realidad es una fórmula sin llaves («dias > 0 ? 'Faltan' : 'Ya'») o que trae comillas de fórmula. */
   const conLlaves = (t) => {
     if (/^\s*'[^'{}]*'\s*$/.test(t)) return t.trim().slice(1, -1);
+    // el nombre de un cálculo, tal cual («estado_total»): nadie quiere leer eso
+    if (/^\s*\p{L}[\p{L}\p{N}]*_[\p{L}\p{N}_]*\s*$/u.test(t) && usados.has(t.trim())) return `{${t.trim()}}`;
     if (t.includes('{') || !/[(?]/.test(t)) return t;
     try {
       const ast = analiza(t);

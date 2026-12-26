@@ -543,3 +543,11 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Tocar mientras el ente responde no se pierde**: lo tocado se suma al estado que mande.
 - **Sin red**, los cambios se quedan en cola en el móvil. Si se cambia de cuenta, se borran.
 - **Ideas en reposo**: «Herramientas» sustituye a «25 minutos», que se sigue pudiendo pedir.
+
+## Hito 28: el taller, al juntarlo todo
+- **La herramienta se describe con datos, no con código**: el motor solo hace lo que sabe hacer, así que nada inventado puede romper la app.
+- **Haiku con esfuerzo bajo**, y si no acierta a la primera lo arregla Sonnet (`INVENTO_REFUERZO`): arregló 4 de 5 a la primera.
+- **Descartado pedirle que escriba un plan antes de montarla**: la API lo rechaza (`reasoning_extraction`) y la documentación pide quitarlo.
+- **Sencillas**: nada que no se haya pedido, nada repetido, y primero lo que se toca. Se amplían hablando.
+- **Cambiar una lista por voz echa las cuentas** igual que el formulario (`despues` en `server/inventos.js`).
+- **Compartir herramientas entre cuentas**: fuera por ahora; toca el aislamiento entre personas.

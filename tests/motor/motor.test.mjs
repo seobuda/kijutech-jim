@@ -231,3 +231,8 @@ test('al editar se conserva lo apuntado', () => {
   assert.deepEqual(hereda(b.inv, s).datos, { xs: [{ t: 'uno', precio: 0 }], n: 'ahora es texto', nuevo: 7 });
   assert.deepEqual(estadoValido(b.inv, { datos: { xs: 'roto', nuevo: 9, ajeno: 1 } }).datos, { xs: [{ t: '', precio: 1 }], n: 'ahora es texto', nuevo: 9 });
 });
+
+test('el nombre de un cálculo puesto como texto enseña su valor', () => {
+  const { inv, e } = monta({ ...minimo, datos: { n: 2 }, calculos: { estado_total: "n > 1 ? 'Bien' : 'Mal'" }, pantalla: [{ tipo: 'cifra', valor: 'n', detalle: 'estado_total' }, { tipo: 'texto', texto: 'otra_cosa' }] });
+  assert.deepEqual(vista(inv, e, op).piezas.map((p) => p.detalle ?? p.texto), ['Bien', 'otra_cosa']);
+});

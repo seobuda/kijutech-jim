@@ -1,5 +1,22 @@
 # Banco de los inventos: resultados
 
+## Última medida (26-12-2026, tarde): lo que hay puesto ahora
+Haiku 5.5 con esfuerzo bajo, arreglos con Sonnet 5.6 y la guía que pide herramientas más sencillas.
+
+| | Acierto | p50 | p90 | máx. | $ por herramienta |
+|---|---|---|---|---|---|
+| **Examen C (40, nuevo, una sola pasada)** | 39 = 97,5 % | 5,1 s | 9,0 s | 15,7 s | 0,0009 |
+| Examen B (63, ya mirado antes) | 60 = 95,2 % | 5,8 s | 12,5 s | 20,6 s | 0,0016 |
+| Ajuste (90 de 190), solo Haiku y la guía de antes | 86 = 95,6 % | 6,0 s | 10,7 s | 26,9 s | 0,0009 |
+| Ajuste (90), sin pensar | 73 = 81,1 % | 3,1 s | 5,8 s | 11,1 s | 0,0006 |
+
+- El examen C lo escribió quien ajustó la guía, y sus casos son cortos: puede ser más fácil que los otros.
+- Son los segundos del taller. En la app hay que sumar lo que tarda el ente en entender y contestar (unos 3 a 5 s), y lo que se le
+  encarga suele ser más largo: en 12 peticiones reales, de 6 a 35 s, con la mitad por debajo de 20.
+- El banco no ve si queda bonito ni si sobra algo: para eso, `MUESTRA=1 npx playwright test hito28-junto` y mirar las capturas.
+
+Lo de abajo es la medida anterior, con esfuerzo medio por defecto y sin Sonnet.
+
 Medido el 26 de diciembre de 2026 con `node scripts/inventos/banco.mjs`. Son 316 peticiones: 190 de ajuste, que se
 miran para corregir, y 126 de examen (A y B, 63 cada una). Un modelo juez (Haiku 5.5) maneja la herramienta viendo solo
 la pantalla, y el código comprueba lo que se lee después.

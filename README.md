@@ -121,6 +121,15 @@ Un ser hecho de miles de glifos de código sobre fondo negro, con dos ojos que c
   bostezo, vuelta, jugar, bailar, aplauso, adivinar, piedra-papel-tijera y gestos simulados).
 - Ahorro: en reposo dibuja a 30 fps y se para con la pestaña oculta. Respeta "reducir movimiento".
 
+### Se convierte en la herramienta que necesites (hito 28)
+Pídesela hablando: «hazme un marcador de pádel», «reparte los gastos del viaje, vamos Ana, Luis y Marta», «una balanza para decidir si
+cambio de coche», «un temporizador para el pan: amasar 10, reposar 60 y hornear 40». El ente toma esa forma y funciona.
+- **Se maneja tocando o hablando**: «punto para Ana», «apunta 30 de gasolina», «¿quién va ganando?», «deshaz eso».
+- **Se cambia hablando**: «ponle también una fecha». Lo apuntado se conserva.
+- **Se guarda sola** en «Herramientas»: «saca lo del viaje». Caben 60; las que fijes no se borran.
+- **No puede** usar internet ni datos en directo dentro de una herramienta, y los juegos con muchas reglas a veces no salen bien.
+- **Tarda** entre 6 y 35 segundos en montarla; abrirla otro día es inmediato.
+
 ### Ayudantes, representaciones y «vamos a pensar» (hitos 17–19)
 - **Ayudantes**: "prepárame un fin de semana en Oporto con tus ayudantes". El ente saca de 2 a 4 entes
   que trabajan a la vez, se preguntan y se corrigen. Los mensajes viajan de uno a otro y se leen abajo;
@@ -234,6 +243,9 @@ No tengo un teléfono físico, así que esto queda pendiente. Para cada punto, e
 1. **Cuentas y memoria en el iPhone**: abre el enlace, crea tu cuenta y mira si el llavero ofrece guardar la
    clave. Cuéntale algo tuyo, espera cinco minutos y pregunta "¿qué recuerdas de mí?". Toca un tema,
    corrige un recuerdo y borra otro. Entra con la misma cuenta en otro móvil: debe saberlo todo.
+   **Herramientas en el iPhone (hito 28)**: di «hazme un marcador de pádel», suma puntos con el dedo y hablando, di «deshaz eso»,
+   ciérrala y di «saca el marcador». Escribe en un campo y mira si el teclado tapa algo. Pon un cronómetro, bloquea el móvil y
+   comprueba que al volver ha seguido contando.
 2. **Micrófono y altavoz reales** (iPhone con Safari y Android con Chrome): pulsa **Empezar**, mantén
    pulsado el micrófono, di "Hola, transfórmate en un gato" y suelta. Debe verse lo que has dicho, contestar
    con voz y transformarse. Si falla el permiso en iPhone: Ajustes → Safari → Micrófono.

@@ -350,6 +350,26 @@ function escribe(a, { dato, fila, campo, valor }, op, ps) {
   return directo(a, [{ pon: dato, fila: String(fila), campo, valor: 'v_' }], { v_: encaja(valor, modelo, que) }, op);
 }
 
+/** Cambiar una lista a mano se salta lo que hace su formulario después de apuntar (echar las cuentas): se hace aquí. */
+function despues(a, lista_, r, op, fila) {
+  const defs = todas(a.inv.pantalla).map((x) => x.def);
+  const abre = (ps, hondo = 0) => (ps ?? []).flatMap((p) => (hondo < 5 && typeof p.haz === 'string' && p.si === undefined && p.cada === undefined && anadeA(a.inv, a.inv.acciones[p.haz], lista_) ? abre(a.inv.acciones[p.haz], hondo + 1) : [p]));
+  const form = defs.find((d) => d.tipo === 'formulario' && (d.en === lista_ || anadeA(a.inv, d.al_enviar, lista_)));
+  let pasos = abre(form?.al_enviar).filter((p) => p.anade !== lista_);
+  if (fila) {
+    if (!pasos.length) return r;
+    const extra = Object.fromEntries(form.campos.map((c) => [c.id, fila[c.id] ?? null]));
+    const s = ejecuta(a.inv, r.estado, pasos, { ...op, extra });
+    return s.ok ? { estado: s.estado, efectos: [...r.efectos, ...s.efectos] } : r;
+  }
+  // al corregir o quitar solo se repite lo que se hace tanto al apuntar como al quitar: eso es volver a echar las cuentas
+  const alQuitar = new Set(defs.filter((d) => d.al_quitar).flatMap((d) => pasosDe(d.al_quitar)).map((p) => p.haz).filter((h) => typeof h === 'string'));
+  pasos = pasos.filter((p) => typeof p.haz === 'string' && p.si === undefined && alQuitar.has(p.haz));
+  if (!pasos.length) return r;
+  const s = ejecuta(a.inv, r.estado, pasos, op);
+  return s.ok ? { estado: s.estado, efectos: [...r.efectos, ...s.efectos] } : r;
+}
+
 const HACER = {
   accion(a, p, op) {
     const ps = visibles(a, op);
@@ -405,7 +425,7 @@ const HACER = {
       estado = r.estado;
       efectos.push(...r.efectos);
     }
-    return { estado, efectos };
+    return esLista ? despues(a, dato, { estado, efectos }, op) : { estado, efectos };
   },
   suma(a, p, op) {
     const dato = datoDe(a, p.nombre, visibles(a, op));
@@ -451,18 +471,19 @@ const HACER = {
       extra[`v_${c}`] = encaja(v, modelo[c] ?? undefined, c);
       fila[c] = `v_${c}`;
     }
-    return directo(a, [{ anade: lista_, fila }], extra, op);
+    const r = directo(a, [{ anade: lista_, fila }], extra, op);
+    return despues(a, lista_, r, op, r.estado.datos[lista_].at(-1));
   },
   quita(a, p, op) {
     const lista_ = listaDe(a, p.nombre, 'quitar', p.fila);
-    if (/^tod[oa]s?$/.test(norma(p.fila))) return directo(a, [{ vacia: lista_ }], undefined, op);
+    if (/^tod[oa]s?$/.test(norma(p.fila))) return despues(a, lista_, directo(a, [{ vacia: lista_ }], undefined, op), op);
     const xs = a.estado.datos[lista_];
     const i = filaDe(xs, p.fila, lista_);
     for (const x of visibles(a, op).filter((v) => v.v.tipo === 'lista' && v.v.quitar)) {
       const j = enLaPieza(a, x, lista_, i, op);
       if (j >= 0) return bien(toca(a.inv, a.estado, x.v.clave, { que: 'quita', i: j }, op));
     }
-    return directo(a, [{ quita: lista_, fila: String(i) }], undefined, op);
+    return despues(a, lista_, directo(a, [{ quita: lista_, fila: String(i) }], undefined, op), op);
   },
   marca(a, p, op) {
     const ps = visibles(a, op);
@@ -763,7 +784,10 @@ async function cambiar(ctx, chat, input, send) {
     return { a, antes: ahora };
   });
   const { nombre, icono, resumen, spec, estado } = r.antes;
-  chat.voz = { id, pila: [], tras: huella(r.a.estado), cambio: { nombre, icono, resumen, spec, estado } };
+  // dos retoques en el mismo mensaje son un solo cambio para la persona: deshacer vuelve a antes de los dos
+  const primero = ctx.cambiada === id && chat.voz?.id === id ? chat.voz.cambio : null;
+  chat.voz = { id, pila: [], tras: huella(r.a.estado), cambio: primero ?? { nombre, icono, resumen, spec, estado } };
+  ctx.cambiada = id;
   ctx.invento.antes = null;
   return { input: publico(r.a), result: `Cambiada, con lo que ya tenía apuntado.${m.comoSeUsa ? ` ${m.comoSeUsa}` : ''} Dilo en una frase corta.\n${ficha(r.a)}\nEn pantalla:\n${cuenta(ctx, r.a)}` };
 }

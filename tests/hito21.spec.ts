@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import pg from 'pg';
 import { urlBD } from '../scripts/bd.mjs';
 import { TEST_PORT } from '../playwright.config';
-import { persona, servidor } from './helpers';
+import { dueno, persona, servidor } from './helpers';
 
 const BD = urlBD(`ente_prueba_${TEST_PORT}`);
 const PUERTO = TEST_PORT + 600;
@@ -10,6 +10,7 @@ const json = { 'Content-Type': 'application/json' };
 
 test.describe('Hito 21: base de datos', () => {
   test('un reinicio no pierde la sesión, el gasto, el permiso ni los recordatorios; lo hablado solo va a su memoria', async () => {
+    await dueno(); // la cuenta que administra, en el servidor de la tanda: si no, no se entera de la que crea el otro
     const bd = new pg.Pool({ connectionString: BD, max: 2 });
     let s = await servidor(PUERTO, BD);
     try {
