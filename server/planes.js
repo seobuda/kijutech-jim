@@ -304,7 +304,7 @@ async function montar(ctx, chat, input, send) {
   if ((ctx.montadas ?? 0) >= 2) falla('Ya has montado bastante en este mensaje');
   if (!allowRate(ctx.persona, 'taller')) falla('Va muy deprisa: que espere un minuto antes de montar otro');
   ctx.montadas = (ctx.montadas ?? 0) + 1;
-  send({ type: 'taller', fase: 'piensa', nombre: 'Tu plan', icono: '🗂️' });
+  send({ type: 'taller', fase: 'piensa', nombre: 'Tu plan', icono: '🗂️', plan: true });
   const no = (t) => {
     send({ type: 'taller', fase: 'falla' });
     falla(t);

@@ -61,6 +61,7 @@ const FASES: { fase: FaseTaller; texto: string }[] = [
   { fase: 'monta', texto: 'Montarla' },
   { fase: 'prueba', texto: 'Comprobar que funciona' },
 ];
+const FASES_PLAN: typeof FASES = [{ fase: 'piensa', texto: 'Pensar qué te hace falta' }, { fase: 'monta', texto: 'Montarlo todo' }];
 const HACIENDO: Record<FaseTaller, string> = { piensa: 'Pensando cómo hacerla', monta: 'Montándola', prueba: 'Comprobando que funciona', arregla: 'Arreglando un detalle' };
 const PARTE: Record<FaseTaller, number> = { piensa: 0.2, monta: 0.5, arregla: 0.65, prueba: 0.85 };
 const icono = (d: string) => {
@@ -83,7 +84,7 @@ export class Inventos {
   readonly guardado = new Guardado();
   readonly stats = { abiertas: 0, toques: 0, efectos: [] as string[], fallos: [] as string[] };
   /** montando: fase, y nombre e icono en cuanto se saben */
-  obra: { fase: FaseTaller; nombre: string; icono: string } | null = null;
+  obra: { fase: FaseTaller; nombre: string; icono: string; plan?: boolean } | null = null;
   private pila: { estado: Estado; cronos: boolean; t: number }[] = [];
   private grupo = { clave: '', t: 0 };
   /** sube con cada cambio: así se sabe si se ha tocado algo mientras el ente pensaba */
@@ -167,7 +168,7 @@ export class Inventos {
     return this.visible || !!this.obra || !!this.planes?.visible;
   }
   get haciendo() {
-    return this.obra ? HACIENDO[this.obra.fase] : '';
+    return this.obra ? (this.obra.plan ? 'Montando tu plan' : HACIENDO[this.obra.fase]) : '';
   }
   get zona() {
     return { ...this.caja };
@@ -403,9 +404,9 @@ export class Inventos {
 
   // ---------- mientras se monta ----------
 
-  evento(ev: { fase: FaseTaller; nombre?: string; icono?: string }) {
+  evento(ev: { fase: FaseTaller; nombre?: string; icono?: string; plan?: boolean }) {
     const antes = this.obra;
-    this.obra = { fase: ev.fase, nombre: ev.nombre || antes?.nombre || '', icono: ev.icono || antes?.icono || '' };
+    this.obra = { fase: ev.fase, nombre: ev.nombre || antes?.nombre || '', icono: ev.icono || antes?.icono || '', plan: ev.plan };
     const cuerpo: CuerpoInvento = { forma: 'taller', icono: this.obra.icono, parte: PARTE[ev.fase] ?? 0.5 };
     if (this.visible) {
       // cambiando la que hay: sigue a la vista y se dice qué está haciendo
@@ -442,7 +443,7 @@ export class Inventos {
     const o = this.obra!;
     if (this.taller.hidden || !this.taller.childElementCount) {
       const pasos = el('ol');
-      for (const f of FASES) {
+      for (const f of o.plan ? FASES_PLAN : FASES) {
         const li = el('li');
         li.append(el('i'), el('span', '', f.texto));
         pasos.append(li);
