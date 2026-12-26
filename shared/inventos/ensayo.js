@@ -67,7 +67,7 @@ const DISCULPA = /^(Falta |Ahora no|Esa |Eso |Ya no caben|No se puede)|eso no es
 export function cambiables(spec) {
   const out = new Set();
   JSON.stringify([spec.acciones, spec.cronos, spec.pantalla], (k, v) => {
-    if (typeof v === 'string' && ['pon', 'vacia', 'dato', 'anade', 'quita', 'en'].includes(k)) out.add(v);
+    if (typeof v === 'string' && ['pon', 'vacia', 'dato', 'anade', 'quita', 'en', 'trae'].includes(k)) out.add(v);
     // un «repite» o una lista cambian las filas de donde salen
     return v;
   });

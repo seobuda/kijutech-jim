@@ -25,6 +25,8 @@ export type Efecto =
   | { tipo: 'avisa'; texto: string; minutos: number; cadaDia?: boolean }
   /** quita los avisos que ha puesto esta herramienta: todos ('') o los de ese texto */
   | { tipo: 'no_avises'; texto: string }
+  /** pide otra tanda de un banco para ese dato; al llegar, `llega` */
+  | { tipo: 'trae'; dato: string; banco: string; cuantas: number; temas: string[]; van: string; luego: string }
   | { tipo: 'crono'; id: string; orden: string }
   /** una cuenta atrás ha llegado a cero hace `tarde` segundos */
   | { tipo: 'fin'; id: string; tarde: number };
@@ -90,6 +92,7 @@ export function camposDe(inv: Invento, lista: string): Record<string, Valor>;
 export function completa(filas: Valor[], modelo: Record<string, Valor>): Valor[];
 export function ejecuta(inv: Invento, estado: Estado, que: string | unknown[], opciones?: Opciones): Resultado;
 export function toca(inv: Invento, estado: Estado, clave: string, ev: Toque, opciones?: Opciones): Resultado;
+export function llega(inv: Invento, estado: Estado, efecto: Extract<Efecto, { tipo: 'trae' }>, tanda: { filas: Valor[]; van: string }, opciones?: Opciones): Resultado;
 export function tic(inv: Invento, estado: Estado, opciones?: Opciones): { estado: Estado; efectos: Efecto[]; cambiado: boolean };
 export function proximo(inv: Invento, estado: Estado): number | null;
 export function vista(inv: Invento, estado: Estado, opciones?: Opciones): Vista;

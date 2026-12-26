@@ -1,7 +1,7 @@
 // La herramienta abierta: el ente se convierte en ella. Aquí se junta todo: el motor dice qué pintar y
 // qué pasa al tocar; el pintor lo pone en pantalla; el cuerpo del ente toma su forma; y el estado se
 // guarda, se deshace y se recupera. Aquí no se calcula nada: eso es cosa de shared/inventos/motor.js.
-import { compila, estadoValido, hereda, proximo, tic, toca, vista, type Efecto, type Estado, type Invento, type Toque, type Vista } from '../../../shared/inventos/motor.js';
+import { compila, estadoValido, hereda, llega, proximo, tic, toca, vista, type Efecto, type Estado, type Invento, type Toque, type Valor, type Vista } from '../../../shared/inventos/motor.js';
 import { apiFetch } from '../../chat/session';
 import type { Entity } from '../entity';
 import type { ShapeSpec } from '../shapes';
@@ -91,6 +91,7 @@ export class Inventos {
   private avisoT = 0;
   private caja: Caja = { y: 0, h: 0 };
   private tirada = false;
+  private trayendo = false;
   private altoMax = window.innerHeight;
 
   private raiz = el('section');
@@ -697,6 +698,9 @@ export class Inventos {
         case 'avisa':
           this.nota(this.d.avisa(e.texto, e.minutos, !!e.cadaDia, this.a?.id ?? ''));
           break;
+        case 'trae':
+          void this.trae(e);
+          break;
         case 'no_avises':
           if (this.a) this.d.noAvises(this.a.id, e.texto);
           break;
@@ -711,6 +715,27 @@ export class Inventos {
     if (tarde) this.nota(`Terminó hace ${tarde < 90 ? `${tarde} segundos` : tarde < 5400 ? `${Math.round(tarde / 60)} minutos` : `${Math.round(tarde / 3600)} horas`}`);
     else if (dicho) this.d.di(dicho);
     preguntas.forEach((p) => this.d.pregunta(p));
+  }
+
+  /** Pide otra tanda de preguntas. Sin red no pasa nada: se sigue con las que hay. */
+  private async trae(e: Extract<Efecto, { tipo: 'trae' }>) {
+    const id = this.a?.id;
+    if (!id || this.trayendo) return;
+    this.trayendo = true;
+    try {
+      const r = await apiFetch(`/api/bancos/${encodeURIComponent(e.banco)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cuantas: e.cuantas, temas: e.temas, van: e.van }) });
+      if (!r.ok) throw new Error(String(r.status));
+      const tanda = (await r.json()) as { filas: Valor[]; van: string };
+      if (this.a?.id !== id) return;
+      const s = llega(this.a.inv, this.a.estado, e, tanda);
+      if (!s.ok) throw new Error(s.error);
+      this.cambia(s.estado, false);
+      this.aplica(s.efectos);
+    } catch {
+      if (this.a?.id === id) this.nota('No he podido traer más. Prueba cuando haya conexión');
+    } finally {
+      this.trayendo = false;
+    }
   }
 
   /** Copia al portapapeles. Si el móvil no deja sin un toque, ofrece el botón; y si tampoco, el texto. */

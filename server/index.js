@@ -15,6 +15,7 @@ import { imgHandler, preciosHandler } from './fichas.js';
 import { apuntaDiag, apuntaPeticion, borrarHandler, permisoHandler, startCuaderno, terminaCuaderno } from './cuaderno.js';
 import * as memoria from './memoria.js';
 import * as inventos from './inventos.js';
+import { otraTanda } from './bancos/index.js';
 import { cierraOido, ponOido } from './oido.js';
 import { clave, olvidaMovil, olvidaMovilesDe, suscribir, sincronizar, probar, tickHandler, cargaAvisos, startAvisos } from './avisos.js';
 
@@ -150,6 +151,7 @@ app.post('/api/inventos/_taller', inventos.tallerYa); // solo responde en las pr
 app.get('/api/inventos', inventos.lista);
 app.get('/api/almacen', ritmo('inventos'), inventos.almacen);
 app.post('/api/almacen/:id', ritmo('inventos'), inventos.sacaDelAlmacen);
+app.post('/api/bancos/:nombre', ritmo('inventos'), otraTanda);
 app.get('/api/inventos/:id', inventos.ver);
 app.put('/api/inventos/:id/estado', inventos.ponEstado);
 app.post('/api/inventos/:id', inventos.cambia);
