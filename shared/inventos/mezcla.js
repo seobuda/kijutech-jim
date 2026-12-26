@@ -166,6 +166,14 @@ export function mezcla(base, mia, suya) {
   return { datos, cronos };
 }
 
+/** De un móvil que no sabe que se comparte y no se sabe qué veía: `base`, sin las filas que él no tiene. Así cuentan como puestas por otra persona, y no como quitadas por él. */
+export const sinQuitar = (base, mia) => ({ ...base, datos: Object.fromEntries(Object.entries(base.datos).map(([k, v]) => {
+  const m = mia.datos[k];
+  if (!Array.isArray(v) || !Array.isArray(m) || (esCasillas(v) && v.length === m.length)) return [k, v];
+  const pareja = casa(v, m);
+  return [k, v.filter((_, i) => pareja[i] >= 0)];
+})) });
+
 // ---------- el trato entre el móvil y el servidor ----------
 /** Lo que guarda el móvil de una compartida: `estado`, lo que se ve; `sombra`, lo mismo hasta el último envío. */
 export const comun = (s) => ({ version: s.version, sombra: s.estado, estado: s.estado, envios: [] });

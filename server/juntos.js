@@ -255,6 +255,9 @@ export async function unirse(req, res) {
   res.json(paraMovil(r.a));
 }
 
+/** Por sesión, que es cada móvil: lo último que ha mandado o recibido de las que quizá no sepa que se comparten. */
+export const loQueSabe = (sesion) => (sesion.data.sabe ??= {});
+
 // ---------------------------------------------------------------------------------------------
 // En directo
 // ---------------------------------------------------------------------------------------------
@@ -276,6 +279,7 @@ export async function vivo(req, res) {
   const a = esId(id) ? await lee() : null;
   if (!a?.junto) return noEsta(res);
   const { junto } = a;
+  delete loQueSabe(req.sesion)[id]; // este sí lo sabe
   let forma = 0;
   let [cerrada, ocupada, otra] = [false, false, false];
   const escribeYa = (o) => !cerrada && res.write(`data: ${JSON.stringify(o)}\n\n`);
