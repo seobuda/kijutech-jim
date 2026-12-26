@@ -68,8 +68,8 @@ export function dichos(texto) {
     const { n, de, a } = xs[i];
     const s = xs[i + 1];
     const seguido = s && s.n < 100 && (s.de === a || (s.de === a + 1 && ['con', 'coma'].includes(ps[a])));
-    // la hora dicha («a las siete») se escribe de muchas maneras, y uno y dos salen en cualquier frase
-    if (!['las', 'la'].includes(ps[de - 1]) && (n > 2 || seguido)) r.push(seguido ? [n + s.n / (s.n < 10 ? 10 : 100), n + s.n / 100, n] : [n]);
+    // la hora dicha («a las siete menos diez») se escribe de muchas maneras, y los pequeños salen en cualquier frase
+    if (!['las', 'la', 'menos'].includes(ps[de - 1]) && (n > 5 || seguido)) r.push(seguido ? [n + s.n / (s.n < 10 ? 10 : 100), n + s.n / 100, n] : [n]);
     if (seguido) i++;
   }
   return r;
@@ -77,11 +77,12 @@ export function dichos(texto) {
 
 /** Los números y los nombres propios que ha dicho la persona y no están en ninguna parte de la herramienta. */
 export function perdidos(dicho, spec) {
-  const todo = JSON.stringify(spec);
+  // un valor por línea: pegados, «[7,8]» se leería siete coma ocho
+  const todo = JSON.stringify(spec, null, 1);
   const hay = new Set(cifras(todo));
   const palabras = new Set(llano(todo).match(/[\p{L}\d]+/gu));
   const nombres = [...String(dicho).matchAll(/(?<=[\p{L}\d,;:»"')] )\p{Lu}[\p{L}]{2,}/gu)].map((m) => m[0]);
-  return [...new Set([...cifras(dicho).filter((n) => !hay.has(n)), ...dichos(dicho).filter((ns) => !ns.some((n) => hay.has(Math.round(n * 100) / 100))).map(([n]) => Math.round(n * 100) / 100), ...nombres.filter((n) => !palabras.has(llano(n)))])].slice(0, 12);
+  return [...new Set([...cifras(dicho).filter((n) => !hay.has(n)), ...dichos(dicho).filter((ns) => !ns.some((n) => hay.has(Math.round(n * 100) / 100))).map(([n]) => Math.round(n * 100) / 100), ...nombres.filter((n) => !palabras.has(llano(n)) && !palabras.has(llano(n).replace(/s$/, '')))])].slice(0, 12);
 }
 
 /**
@@ -106,6 +107,8 @@ export async function elige({ peticion, datos = '', dicho = '', suyas = [], peso
     ...del.map(deAlmacen),
   ].join('\n');
   const encargo = `Hoy es ${fecha}.\n\nHerramientas hechas:\n${hechas}\n\n${datos ? `Datos que hacen falta:\n${String(datos).slice(0, 6000)}\n\n` : ''}Pide: ${peticion}${dicho ? `\n\nLo que ha dicho la persona, tal cual: «${dicho.slice(0, 2000)}»\nLo de «Pide» lo ha escrito quien habla con ella, y puede llevar funciones que ella no ha pedido: esas no cuentan, ni para descartar una hecha ni para falta.` : ''}`;
+  // se vigila lo que ha dicho ella, no lo que añade quien lo cuenta; con un «sí, hazla», lo dijo antes y está en los datos
+  const suyo = dicho.length >= 20 ? dicho : `${dicho || peticion}\n${datos}\n`;
   const ms = () => Date.now() - t0;
   /** Una respuesta de Claude ya comprobada: { p, suya, v, falta, sin } · { p: null, parecidas } · null si no vale. */
   const pregunta = async (nota, piensa) => {
@@ -122,7 +125,7 @@ export async function elige({ peticion, datos = '', dicho = '', suyas = [], peso
       if (!p) return { p: null, parecidas: del.filter((x) => x.id === r.parecida) };
       const falta = typeof r.falta === 'string' ? r.falta.trim().slice(0, 600) : '';
       const v = viste(p, r);
-      return { p, suya, v, falta, sin: v.ok ? [...perdidos(`${dicho || peticion}\n${datos}\n`, { ...v.spec, falta }), ...v.sobran.map((k) => `${k} (ese dato no existe en esta herramienta)`)] : [] };
+      return { p, suya, v, falta, sin: v.ok ? [...perdidos(suyo, { ...v.spec, falta }), ...v.sobran.map((k) => `${k} (ese dato no existe en esta herramienta)`)] : [] };
     } catch (err) {
       if (signal?.aborted) throw err;
       if (!(err instanceof SyntaxError)) console.error('[almacen] no he podido elegir:', err?.status ?? '', err?.message);
@@ -134,7 +137,9 @@ export async function elige({ peticion, datos = '', dicho = '', suyas = [], peso
   let r = await pregunta('', false);
   if (r?.p && (!r.v.ok || r.falta || r.sin.length)) {
     const nota = !r.v.ok ? `\n\nOjo con la forma de los datos: en ${r.p.id}, ${r.v.error}.` : r.sin.length ? `\n\nNo te dejes: ${r.sin.join(', ')} (puesto tal cual, o ya contado de otra manera).` : '';
+    const antes = r;
     r = (await pregunta(nota, true)) ?? r;
+    if (process.env.ELIGE_CUENTA) console.log(`[duda] ${antes.p.id} ${antes.v.error ?? ''} falta:${antes.falta} sin:${antes.sin.join('|')} → ${r.p?.id ?? 'nada'} falta:${r.falta ?? ''} sin:${r.sin?.join('|') ?? ''} «${(dicho || peticion).slice(0, 150)}»`);
   } else if (r && !r.p && r.parecidas.length) {
     onDuda();
     r = (await pregunta('', true)) ?? r;

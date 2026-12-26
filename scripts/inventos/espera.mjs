@@ -64,5 +64,5 @@ server.kill();
 for (const r of out.sort((a, b) => (a.sale ?? 1e9) - (b.sale ?? 1e9))) console.log(`${r.sale ? `${(r.sale / 1000).toFixed(1)} s` : '  —  '} ${r.id} · ${r.pide.slice(0, 90)} → ${r.nombre ?? `(sin herramienta) ${r.dijo.slice(0, 160)}`}${r.acaba ? ` (con lo que faltaba, a los ${(r.acaba / 1000).toFixed(1)} s: ${r.dijo.slice(-150)})` : ''}`);
 const s = out.map((r) => r.sale).filter(Boolean).sort((a, b) => a - b);
 console.log(`\n${s.length} de ${out.length} con herramienta · mediana ${s[s.length >> 1]} ms · p90 ${s[Math.floor(s.length * 0.9)]} ms`);
-console.log(bitacora.split('\n').filter((l) => /^\[almacen\]|montada/.test(l)).map((l) => l.slice(0, 170)).join('\n'));
+console.log(bitacora.split('\n').filter((l) => /^\[almacen\]|^\[duda\]|montada/.test(l)).map((l) => l.slice(0, 300)).join('\n'));
 process.exit(0);

@@ -47,6 +47,8 @@ export function viste(p, { datos = {}, nombre = '' } = {}) {
     let nuevo = v;
     if (typeof antes === 'number' && typeof v === 'string' && v.trim() && Number.isFinite(Number(v.replace(',', '.')))) nuevo = Number(v.replace(',', '.'));
     if (typeof antes === 'string' && typeof v === 'number') nuevo = String(v);
+    // «["Paco","yo"]» donde va el nombre de una pareja
+    if (typeof antes === 'string' && Array.isArray(v) && v.length && v.every((x) => typeof x === 'string')) nuevo = new Intl.ListFormat('es').format(v);
     if (clase(nuevo) !== clase(antes)) return { ok: false, error: `${k}: tenía que ser ${clase(antes)}` };
     if (Array.isArray(antes)) {
       // un desplegable no se deja sin opciones: es que no ha dicho cuáles quiere
