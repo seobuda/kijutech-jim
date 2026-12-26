@@ -42,6 +42,7 @@
   elegir en menos de un segundo (`server/elige.js`), la que casi sirve se abre y se retoca encima, contadores anónimos de lo que gusta
   (`npm run uso`) y avisos de cada día. Mediciones en `docs/inventos/almacen.md`. SIN publicar ni fusionar: falta el visto bueno del usuario.
   Al publicar van juntos los hitos 27, 28 y 29. Vuelta atrás: marcar antes la imagen `ente:v0.26` y copiar la base.
+- Lo que flojea y por dónde buscarle solución: `docs/pendientes.md`.
 - Por tandas en paralelo, cada una con su servidor: `TEST_PORT=3111 npx playwright test hito18`.
 - Siguiente: más encargos del becario (`docs/becario/encargos.md`): horarios (trenes), sitios para
   comer, PDFs. Y pasar al NAS.
