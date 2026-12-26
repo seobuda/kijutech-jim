@@ -107,7 +107,7 @@ export default {
   colores,
   // p: lo andado · d: dado · m: lo que toca contar (k: 'd' del dado, 'x' de premio) · q: premios que esperan · s: seises · l: última movida · o: orden de llegada
   nueva: (n) => ({ t: 0, p: Array.from({ length: n }, () => [0, 0, 0, 0]), d: 0, m: 0, k: 'd', q: [], s: 0, l: -1, o: [], u: [] }),
-  valida: (e) => Array.isArray(e.p) && e.p.length === e.n && e.p.every((fs) => Array.isArray(fs) && fs.length === 4 && fs.every((x) => Number.isInteger(x) && x >= 0 && x <= META)) && e.t < e.n && [e.q, e.o, e.u].every(Array.isArray) && e.q.length <= 8 && e.q.every((x) => entre(x, 1, 20)) && e.o.length <= e.n && e.o.every((x) => entre(x, 0, e.n - 1)) && entre(e.m, 0, 20) && entre(e.s, 0, 3) && entre(e.l, -1, 3),
+  valida: (e) => Array.isArray(e.p) && e.p.length === e.n && e.p.every((fs) => Array.isArray(fs) && fs.length === 4 && fs.every((x) => Number.isInteger(x) && x >= 0 && x <= META)) && e.t < e.n && [e.q, e.o, e.u].every(Array.isArray) && e.q.length <= 8 && e.q.every((x) => entre(x, 1, 20)) && e.o.length <= e.n * 4 && e.o.every((x) => entre(x, 0, e.n * 4 - 1)) && entre(e.m, 0, 20) && entre(e.s, 0, 3) && entre(e.l, -1, 3),
   cuadra: (u, e) => u.length <= 24 && u.every((x) => {
     if (!Array.isArray(x) || !entre(x[1], 0, e.n - 1)) return false;
     const [q, , i, de, a, comida] = x;
