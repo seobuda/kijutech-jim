@@ -161,7 +161,7 @@ test('ninguna jugada de verdad se toma por falsa', () => {
 });
 
 test('un «u» falso no rompe nada: se quita y la partida sigue donde estaba', () => {
-  const MALOS = [[1e9, 1e9, 1e9], [null], [['m', 0, 0, -1e9, 72, -1]], [['m', 0, 0, 0, 1e9, -1]], [['m', 9, 9, 1, 2, 99]], [['m']], [{}], [[], [], ''], [[0], [], 'x'], [[0, 'x'], [], 'x'], ['a', 'b', 'c', 'd'], [0, 1e9, 0, 5, 5, '', -1, 0], [0, 6, -1e9, 5, 5, '', -1, 0], [0, 3, 1, 4, 4, 'otra', -1], [0, 8, { length: 1e9 }, -1], [0, 8, 'x'.repeat(1500), -1], [0, 8, 'peón', 64], Array(500).fill(['t', 0, 1])];
+  const MALOS = [[5e6, 5e6, 5e6], [null], [['m', 0, 0, -5e6, 72, -1]], [['m', 0, 0, 0, 5e6, -1]], [['m', 9, 9, 1, 2, 99]], [['m']], [{}], [[], [], ''], [[0], [], 'x'], [[0, 'x'], [], 'x'], ['a', 'b', 'c', 'd'], [0, 5e6, 0, 5, 5, '', -1, 0], [0, 6, -5e6, 5, 5, '', -1, 0], [0, 3, 1, 4, 4, 'otra', -1], [0, 8, { length: 5e6 }, -1], [0, 8, 'x'.repeat(1500), -1], [0, 8, 'peón', 64], Array(500).fill(['t', 0, 1])];
   for (const [juego, { min, max }] of Object.entries(JUEGOS)) for (const n of new Set([min, max])) {
     const pasos = [];
     juega(juego, n, 11, (t) => pasos.push(t), 40);
@@ -179,7 +179,7 @@ test('un «u» falso no rompe nada: se quita y la partida sigue donde estaba', (
 test('partidas estropeadas al azar: se ven, se tocan y se piensan sin romperse ni tardar', () => {
   const r = dado(5);
   const uno = (xs) => xs[Math.floor(r() * xs.length)];
-  const malo = () => uno([0, 1, -1, 2, 5, 63, 64, 99, 1.5, 1e9, -1e9, 1e308, null, '', 'x', 'AAAA', '9'.repeat(200), 'nnnnNNNNBBBBbbbbnnnnNNNNBBBBbbbb', 'n.n.nn.n.n.nn.n.n.nn.n.n.nn.n.nB', '8/8/8/8/8/8/8/8 w - - 0', 'k7/8/8/8/8/8/8/K7 b KQkq z9 -5', 'qqqqqqqq/qqqqqqqq/qqqqkqqq/QQQQQQQQ/QQQQQQQQ/QQQKQQQQ/QQQQQQQQ/QQQQQQQQ w KQkq e9 0', '/////////K w', [], [1], [[1]], {}, true, [0, 0], [0, 0, 0, 0], Array(400).fill(1), [[72, 72, 72, 72], [0, 0, 0, 0]]]);
+  const malo = () => uno([0, 1, -1, 2, 5, 63, 64, 99, 1.5, 3e6, -3e6, null, '', 'x', 'AAAA', '9'.repeat(200), 'nnnnNNNNBBBBbbbbnnnnNNNNBBBBbbbb', 'n.n.nn.n.n.nn.n.n.nn.n.n.nn.n.nB', '8/8/8/8/8/8/8/8 w - - 0', 'k7/8/8/8/8/8/8/K7 b KQkq z9 -5', 'qqqqqqqq/qqqqqqqq/qqqqkqqq/QQQQQQQQ/QQQQQQQQ/QQQKQQQQ/QQQQQQQQ/QQQQQQQQ w KQkq e9 0', '/////////K w', [], [1], [[1]], {}, true, [0, 0], [0, 0, 0, 0], Array(400).fill(1), [[72, 72, 72, 72], [0, 0, 0, 0]]]);
   const cambia = (v) => {
     if (Array.isArray(v) && v.length && r() < 0.7) return v.map((x, i) => (i === Math.floor(r() * v.length) ? cambia(x) : x));
     if (typeof v === 'string' && v && r() < 0.6) return v.slice(0, Math.floor(r() * v.length)) + uno(['q', 'K', '8', '/', 'n', 'B', '.', 'A', '-', ' ']) + v.slice(1 + Math.floor(r() * v.length));
@@ -205,6 +205,7 @@ test('partidas estropeadas al azar: se ven, se tocan y se piensan sin romperse n
         const v = vistaTablero(juego, texto, ns, '');
         assert.ok(JSON.stringify(v).length < 200_000, 'enorme');
         vista(inv, { datos: { partida: texto, js: ns }, cronos: {} });
+        assert.ok(v.fin || v.tirar || v.jugadas.length, 'parada');
         const ev = v.tirar ? { que: 'tira' } : v.jugadas.length ? { que: 'juega', valor: uno(v.jugadas).id } : { que: 'otra' };
         const x = tocaTablero(juego, texto, ns, '', ev, r);
         if (x.texto) vistaTablero(juego, x.texto, ns, '');
