@@ -134,6 +134,8 @@ export class Tablero {
     pon(this.mensaje, p.mensaje);
     pon(this.detalle, p.detalle);
     this.el.classList.toggle('piensa', p.juegaEnte);
+    this.el.classList.toggle('fin', p.fin);
+    this.el.classList.toggle('largos', p.jugadores.some((j) => j.nombre.length > 14));
     if (p.falta) return this.accion.replaceChildren();
     if (cambia) {
       this.elegida = null;
