@@ -67,6 +67,25 @@ export class Pintor {
     for (const h of this.raiz.children) h.classList.toggle('inv-fija', h === (fija && this.nodos.get(fija.clave)?.el));
   }
 
+  /** Se nota, sin molestar, lo que ha cambiado otra persona. `antes`: lo que había pintado. */
+  ajeno(antes: Pieza[], ahora: Pieza[]) {
+    const hojas = (ps: Pieza[]): Pieza[] => ps.flatMap((p) => ('piezas' in p ? hojas(p.piezas) : p.tipo === 'repite' ? p.grupos.flatMap((g) => hojas(g.piezas)) : p.tipo === 'pestanas' ? p.pestanas.flatMap((s) => hojas(s.piezas)) : [p]));
+    const viejas = new Map(hojas(antes).map((p) => [p.clave, p]));
+    for (const p of hojas(ahora)) {
+      const v = viejas.get(p.clave);
+      const nodo = this.nodos.get(p.clave)?.el;
+      if (!nodo || (v && igual(v, p)) || p.tipo === 'separador' || p.tipo === 'crono' || p.tipo === 'boton') continue;
+      // de una lista o un tablero, solo lo que haya cambiado dentro
+      const [filas, eran, sitios] = p.tipo === 'lista' ? [p.filas, v?.tipo === 'lista' ? v.filas : [], nodo.querySelectorAll('li')] : p.tipo === 'rejilla' ? [p.casillas, v?.tipo === 'rejilla' ? v.casillas : [], nodo.querySelectorAll('button')] : [null, null, null];
+      if (!filas) destello(nodo);
+      else {
+        const sin = p.tipo === 'lista'; // en una lista, bajar un puesto no es cambiar
+        const habia = new Set(eran.map((f) => JSON.stringify(sin ? { ...f, i: 0 } : f)));
+        filas.forEach((f, i) => sitios[i] && !habia.has(JSON.stringify(sin ? { ...f, i: 0 } : f)) && destello(sitios[i] as HTMLElement));
+      }
+    }
+  }
+
   vacia() {
     this.nodos.clear();
     this.pestanas.clear();
@@ -849,6 +868,12 @@ function aspa() {
 const calma = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function entra(e: HTMLElement) {
   if (!calma()) e.animate?.([{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+}
+function destello(e: HTMLElement) {
+  e.classList.remove('ajeno');
+  void e.offsetWidth; // si ya estaba, empieza otra vez
+  e.classList.add('ajeno');
+  e.addEventListener('animationend', () => e.classList.remove('ajeno'), { once: true });
 }
 function destella(e: HTMLElement) {
   if (!calma()) e.animate?.([{ opacity: 0.45 }, { opacity: 1 }], { duration: 240 });

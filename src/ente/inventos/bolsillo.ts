@@ -11,6 +11,8 @@ export interface EnBolsillo {
   resumen: string;
   fijado: boolean;
   usado?: string | number;
+  /** compartida con… */
+  con?: string[];
 }
 interface Categoria {
   id: string;
@@ -229,7 +231,7 @@ export class Bolsillo {
     const icono = el('span', 'bolsillo-icono', x.icono || '·');
     icono.setAttribute('aria-hidden', 'true');
     const textos = el('span', 'bolsillo-textos');
-    textos.append(el('span', 'bolsillo-nombre', x.nombre), ...(x.resumen ? [el('span', 'bolsillo-resumen', x.resumen)] : []));
+    textos.append(el('span', 'bolsillo-nombre', x.nombre), ...(x.resumen ? [el('span', 'bolsillo-resumen', x.resumen)] : []), ...(x.con ? [el('span', 'bolsillo-con', x.con.length ? `Con ${x.con.join(', ')}` : 'Compartida')] : []));
     abre.append(icono, textos);
     const nota = el('p', 'inv-error');
     nota.setAttribute('role', 'status');

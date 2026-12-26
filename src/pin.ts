@@ -1,6 +1,7 @@
 // Pantalla de entrada. Cuatro casos: ya hay sesión (solo "Empezar": hace falta un toque para el audio de
 // iOS), entrar con usuario y clave, abrir una invitación (/#invita=…) y crear la primera cuenta con el PIN.
 import { unlockAudio } from './audio';
+import { enlacePendiente } from './ente/inventos/enlace';
 
 export interface Cuenta {
   id: string;
@@ -66,7 +67,7 @@ export function showPinScreen(): Promise<Cuenta> {
     avisoDueno.hidden = modo !== 'primera';
     help.textContent = {
       empezar: `Hola, ${cuenta?.nombre ?? ''}`,
-      entrar: 'Entra con tu cuenta',
+      entrar: enlacePendiente() ? 'Entra con tu cuenta para abrir lo que te han compartido' : 'Entra con tu cuenta',
       invitado: `Hola, ${nombre.value}. Crea tu cuenta`,
       clave: 'Elige una clave nueva',
       primera: 'Crea la primera cuenta',

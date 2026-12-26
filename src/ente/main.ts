@@ -26,6 +26,7 @@ import { EnteTalk } from './talk';
 import { Corro } from './corro';
 import { Bolsillo } from './inventos/bolsillo';
 import { Inventos } from './inventos/inventos';
+import { recogeEnlace } from './inventos/enlace';
 import { setupMotion } from './motion';
 import { setupMood } from './mood';
 import { FaceTracker, type HandGesture } from './face';
@@ -153,6 +154,7 @@ const inventos = new Inventos({
   documento: (titulo, texto) => sheet.showDocument(titulo, texto),
   interrumpe: () => talk.interrupt(),
   onChange: () => renderFichas(),
+  yo: () => cuenta?.nombre ?? '',
 });
 talk.inventos = inventos;
 const bolsillo = new Bolsillo({
@@ -168,6 +170,11 @@ const bolsillo = new Bolsillo({
   },
 });
 inventos.bolsillo = bolsillo;
+// le han mandado el enlace de una compartida: se guarda ya y se atiende cuando haya entrado
+recogeEnlace();
+window.addEventListener('hashchange', () => {
+  if (recogeEnlace() && authenticated) void inventos.hoja.atiende();
+});
 const recuerdos = new Recuerdos({
   corro,
   say: (t) => (subtitle.textContent = t),
@@ -546,6 +553,8 @@ const api = {
       pendientes: inventos.guardado.pendientes,
       ...inventos.stats,
       ...inventos.guardado.stats,
+      junto: inventos.id ? (inventos.guardado.compartida(inventos.id) ?? null) : null,
+      conectado: inventos.directo.conectado,
     };
   },
   recuerdosCtl: recuerdos,
@@ -633,6 +642,7 @@ showPinScreen().then(async (c) => {
   setTimeout(() => entity.setExpression('neutral'), 1600);
   if (isDebug) mountDebug();
   restoreState(inventos.restaura(c.id));
+  void inventos.hoja.atiende();
 });
 // la primera vez: qué es y por dónde empezar (las pruebas automáticas no la ven salvo que la pidan con ?bienvenida)
 const pide = (q: string) => !isDebug && (!navigator.webdriver || new URLSearchParams(location.search).has(q));
