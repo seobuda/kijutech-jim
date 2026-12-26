@@ -569,3 +569,5 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
   cualquier frase y hacían pensar de más. Si algo se queda fuera, se le cuenta al ente para que lo ponga o lo diga.
 - **Se vigila lo que dice la persona, no lo que añade el ente** al contarlo, salvo que ella haya dicho algo muy corto («sí, hazla»).
 - **El azar del motor es el criptográfico**: hay una herramienta que inventa contraseñas.
+- **Olvidar borra también lo que el ente repitió** otro día (dos palabras del recuerdo en una respuesta suya). Fallaba desde el hito 24: quedaba
+  en la conversación si antes se le había preguntado «¿qué recuerdas de mí?». Puede llevarse alguna respuesta de más; nunca lo que dijo la persona.

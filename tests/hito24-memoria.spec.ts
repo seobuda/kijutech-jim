@@ -112,6 +112,17 @@ test.describe('Hito 24: memoria', () => {
     expect(await crudo(p.id)).not.toMatch(/Canela/);
   });
 
+  test('al olvidar se va también lo que el ente repitió otro día, y no lo demás', async () => {
+    const p = await persona('Ana');
+    await hablo(p.id, 3, [['persona', 'Mi pareja, Teo, es alérgico a los frutos secos.'], ['ente', 'Apuntado.']]);
+    await hablo(p.id, 1, [['persona', '¿Qué recuerdas de mí?'], ['ente', 'Que tienes un taller en Gijón y que Teo es tu pareja.'], ['persona', '¿Y qué hago hoy?'], ['ente', 'Una vuelta por el puerto.']]);
+    const [{ id: m }] = (await bd.query("select id from mensajes where persona_id = $1 and texto like 'Mi pareja%'", [p.id])).rows;
+    const [{ id: r }] = (await bd.query("insert into recuerdos (persona_id, texto, mensaje_id) values ($1, 'Teo es su pareja.', $2) returning id", [p.id, m])).rows;
+    expect((await p.pide(`/api/memoria/recuerdos/${r}`, undefined, 'DELETE')).status).toBeLessThan(300);
+    const quedan = (await bd.query('select texto from mensajes where persona_id = $1 order by id', [p.id])).rows.map((x) => x.texto);
+    expect(quedan).toEqual(['¿Qué recuerdas de mí?', '¿Y qué hago hoy?', 'Una vuelta por el puerto.']);
+  });
+
   test('tras volver a entrar sigue el hilo de hace un momento', async () => {
     test.setTimeout(90_000);
     const p = await persona('Ana');
