@@ -3,6 +3,7 @@
 // Devuelve fallos escritos para que quien lo ha montado sepa corregirlos.
 import { analiza, analizaTexto, recorre } from './formula.js';
 import { compila, ejecuta, estadoInicial, estadoValido, lee, proximo, tic, toca, vista } from './motor.js';
+import './juegos/todos.js';
 
 /** Azar que se puede repetir. */
 export function dado(semilla = 1) {
@@ -15,7 +16,7 @@ export function dado(semilla = 1) {
   };
 }
 const uno = (xs, r) => xs[Math.floor(r() * xs.length)];
-const TOCABLES = new Set(['boton', 'contador', 'campo', 'opciones', 'interruptor', 'deslizador', 'lista', 'tabla', 'rejilla', 'formulario', 'crono']);
+const TOCABLES = new Set(['boton', 'contador', 'campo', 'opciones', 'interruptor', 'deslizador', 'lista', 'tabla', 'rejilla', 'formulario', 'crono', 'tablero']);
 
 /** Todas las piezas de una vista, en orden, también las que van dentro de otras. */
 export function aplana(piezas, out = []) {
@@ -53,6 +54,7 @@ export function gesto(p, r, raro = false) {
     }
     case 'formulario':
       return { que: 'envia', valores: Object.fromEntries(p.campos.map((c) => [c.id, c.tipo === 'opciones' ? (c.opciones.length ? uno(c.opciones, r).valor : null) : c.tipo === 'interruptor' ? r() < 0.5 : valorPara(c.tipo, r, raro && r() < 0.6)])) };
+    case 'tablero': return p.falta ? null : p.fin ? { que: 'otra' } : p.juegaEnte ? { que: 'ente' } : p.tirar ? { que: 'tira' } : p.jugadas.length ? { que: 'juega', valor: raro && r() < 0.3 ? 'z9' : uno(p.jugadas, r).id } : null;
     case 'crono': return { que: r() < 0.85 ? 'alterna' : 'reinicia' };
     default: return null;
   }

@@ -1,0 +1,84 @@
+/* Los tableros. El de todos ocupa el ancho entero; lo que se puede hacer va en --luz, y lo último, en un tono más claro. */
+.inv-tablero { --ancho: calc(100% + 16px); }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 -8px; }
+.tab.falta :is(.tab-mesa, .tab-gente, .tab-accion) { display: none; }
+#ente-invento .tab-mensaje { width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.25; }
+.tab-mensaje strong { font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
+.tab-mensaje span { min-height: 19px; font-size: 15px; color: var(--suave); text-wrap: balance; }
+.tab:is([data-juego='parchis'], [data-juego='oca']) .tab-mensaje span { min-height: 38px; }
+.tab.piensa .tab-mensaje strong::after { content: '…'; animation: inv-late 0.7s ease-in-out infinite alternate; }
+
+.tab-mesa { position: relative; width: min(100%, max(300px, calc(var(--inv-alto, 600px) - 92px))); aspect-ratio: 1; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.tab-suelo, .tab-fichas, .tab-cuadros { position: absolute; inset: 0; }
+.tab-fondo { display: block; width: 100%; height: 100%; }
+.tab-fondo text { font-family: inherit; }
+:is([data-juego='ajedrez'], [data-juego='damas']) .tab-suelo { border-radius: 10px; overflow: hidden; }
+
+/* fichas: cada una descansa en su sitio con left y top; al moverse se anima «translate» */
+.tab-ficha { position: absolute; width: var(--ficha); aspect-ratio: 1; margin: calc(var(--ficha) / -2) 0 0 calc(var(--ficha) / -2); pointer-events: none; }
+.tab-ficha svg { display: block; width: 100%; height: 100%; overflow: visible; transform: scale(var(--escala, 1)); transition: transform 0.2s; }
+.tab-ficha.va { z-index: 2; }
+
+/* ajedrez y damas */
+.cu-c { fill: #7d8f87; }
+.cu-o { fill: #42514b; }
+.cu-tc { fill: #cfd8d2; }
+.cu-to { fill: #141817; }
+.cu-tc, .cu-to { font-weight: 600; }
+.tab-cuadros { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); }
+.tab-cuadro { position: relative; min-width: 0; padding: 0; border: 0; background: none; touch-action: manipulation; }
+body.ente .tab-cuadro:focus-visible { outline: 3px solid var(--luz); outline-offset: -3px; }
+.tab-cuadro::before, .tab-cuadro::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.tab-cuadro[data-marca~='ultima']::before { background: #ffdca8; opacity: 0.3; }
+.tab-cuadro[data-marca~='elegida']::before { background: var(--luz); opacity: 0.55; }
+.tab-cuadro[data-marca~='peligro']::before { background: radial-gradient(#ff5a45, #ff5a4500 72%); opacity: 1; }
+.tab-cuadro[data-marca~='obliga']:not([data-marca~='elegida'])::after { inset: 4%; border: 3px solid var(--luz); border-radius: 50%; }
+.tab-cuadro[data-marca~='llega']::after { inset: 34%; border-radius: 50%; background: var(--luz); box-shadow: 0 0 0 2px #0008; }
+.tab-cuadro[data-marca~='pasa']::after { inset: 40%; border-radius: 50%; border: 2px solid var(--luz); }
+.tab-cuadro[data-marca~='come']::after { inset: 3%; border-radius: 50%; border: 4px solid var(--luz); box-shadow: 0 0 0 1.5px #0008, inset 0 0 0 1.5px #0008; }
+/* las piezas no se tocan (se toca la casilla) y van encima de las marcas, para que no las tiñan */
+.tab-fichas { z-index: 1; pointer-events: none; }
+
+/* parchís */
+.pa-c { fill: #222826; }
+.pa-s { fill: none; stroke: #cdd4cf; stroke-width: 0.09; opacity: 0.75; }
+.pa-p { fill-opacity: 0.5; }
+.pa-m { fill-opacity: 0.72; stroke: #000; stroke-width: 0.12; }
+.pa-casa { fill-opacity: 0.13; stroke-width: 0.12; stroke-opacity: 0.7; }
+.pa-h { fill: #000; fill-opacity: 0.35; stroke-width: 0.08; stroke-opacity: 0.5; }
+.tab-casa { position: absolute; width: 34.200%; height: 34.200%; padding: 2.200% 2.500% 1.800%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; align-items: center; pointer-events: none; line-height: 1.1; }
+.tab-casa[data-casa='0'] { right: 1.100%; bottom: 1.100%; }
+.tab-casa[data-casa='1'] { right: 1.100%; top: 1.100%; }
+.tab-casa[data-casa='2'] { left: 1.100%; top: 1.100%; }
+.tab-casa[data-casa='3'] { left: 1.100%; bottom: 1.100%; }
+.tab-casa :is(b, span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.tab-casa b { font-weight: 600; color: var(--bando); }
+.tab-casa span { color: var(--suave); }
+.tab-casa.toca { border-radius: 18px; box-shadow: inset 0 0 0 2.5px var(--bando); }
+
+/* la oca */
+.oc-c { fill: none; stroke: #1d2321; stroke-width: 0.9; stroke-linejoin: round; stroke-linecap: round; }
+.oc-k { fill: #262d2a; }
+.oc-n { fill: #c3c9c4; font-weight: 600; }
+
+/* la que se puede mover late despacio */
+.tab-ficha.puede { z-index: 1; }
+.tab-ficha.puede::before { content: ''; position: absolute; inset: -22%; border-radius: 50%; border: 2.5px solid #fff; background: #fff3; animation: tab-late 0.7s ease-in-out infinite alternate; }
+/* la última que se ha movido */
+.tab-ficha.ultima:not(.puede)::before { content: ''; position: absolute; inset: -14%; border-radius: 50%; border: 2px solid var(--luz); }
+@keyframes tab-late { from { transform: scale(0.8); opacity: 0.7; } }
+
+.tab-gente { align-self: stretch; display: flex; gap: 4px 14px; margin: 0 8px; }
+.tab-gente:empty { display: none; }
+.tab-gente > div { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; font-size: 15px; color: var(--suave); }
+.tab-gente > div::before { content: ''; flex: none; align-self: center; width: 11px; height: 11px; border-radius: 50%; background: var(--bando); box-shadow: 0 0 0 1.5px #9aa39d; }
+.tab-gente b { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-gente .toca b { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--luz); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.tab-gente span { white-space: nowrap; }
+.tab-accion { align-self: stretch; min-height: 52px; display: flex; gap: 6px; margin: 0 8px; }
+.tab-accion .inv-boton { flex: 1 1 0; min-width: 0; padding: 8px 6px; }
+.tab-accion .inv-boton[data-estilo='normal'] { font-size: 16px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-ficha.puede::before, .tab.piensa .tab-mensaje strong::after { animation: none; }
+}

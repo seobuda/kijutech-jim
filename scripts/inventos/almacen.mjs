@@ -13,7 +13,7 @@ const esta = (todo, que) => {
   const q = llano(que).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`${/^\d/.test(q) ? '(?<![\\d.,])' : ''}${q}${/\d$/.test(q) ? '(?![\\d]|[.,]\\d)' : ''}`).test(todo);
 };
-const PLANOS = ['envia', 'pulsa', 'pon', 'marca', 'quita', 'toca', 'casilla', 'accion', 'espera', 'lee'];
+const PLANOS = ['envia', 'pulsa', 'pon', 'marca', 'quita', 'toca', 'casilla', 'accion', 'espera', 'dice', 'tira', 'ente', 'otra', 'lee'];
 
 /** Hace las pruebas de una plantilla. Devuelve los fallos y lo que se ha ido leyendo. */
 export function comprueba(p) {
@@ -95,6 +95,10 @@ export function comprueba(p) {
       } else if (k === 'pon') {
         pieza = cual(piezas().filter((y) => ['contador', 'campo', 'opciones', 'interruptor', 'deslizador'].includes(y.tipo) && es(y.etiqueta)));
         gesto = pieza?.tipo === 'interruptor' ? { que: 'alterna' } : { que: 'pon', valor: s.valor };
+      } else if (['dice', 'tira', 'ente', 'otra'].includes(k)) {
+        // en un tablero: { dice: 'caballo a f3' }, { tira: true }, { ente: true } y { otra: true }
+        pieza = piezas().find((y) => y.tipo === 'tablero');
+        gesto = { que: k, ...(k === 'dice' && { valor: s.dice }) };
       } else if (k === 'casilla') {
         pieza = cual(piezas().filter((y) => y.tipo === 'rejilla').slice(s.rejilla ?? 0));
         gesto = { que: 'toca', i: s.casilla };

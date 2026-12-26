@@ -156,7 +156,7 @@ export class Inventos {
     this.aviso.setAttribute('role', 'status');
     this.raiz.append(this.cabeza, this.rotulos, this.pantalla, this.taller, this.aviso);
     d.stage.append(this.raiz);
-    this.pintor = new Pintor(this.dentro, (clave, ev, o) => this.tocada(clave, ev, o));
+    this.pintor = new Pintor(this.dentro, (clave, ev, o) => this.tocada(clave, ev, o), () => this.visible && this.pinta());
     const mide = new ResizeObserver(() => this.reparte());
     mide.observe(d.stage);
     mide.observe(this.dentro);
@@ -456,7 +456,9 @@ export class Inventos {
         if (r.ok) estado = r.estado;
       }
       const limpia = this.version === this.enviada;
+      this.pintor.propia = true;
       this.cambia(estado, true);
+      this.pintor.propia = false;
       if (limpia) this.enviada = this.version;
     }
     this.aplica(input.efectos ?? []);
@@ -585,7 +587,7 @@ export class Inventos {
 
   // ---------- tocar, deshacer y el paso del tiempo ----------
 
-  private tocada(clave: string, ev: Toque, o: { seguido?: boolean; callado?: boolean; pieza?: string } = {}): string | null {
+  private tocada(clave: string, ev: Toque, o: { seguido?: boolean; callado?: boolean; pieza?: string; junto?: boolean } = {}): string | null {
     if (!this.a) return null;
     this.stats.toques++;
     const r = toca(this.a.inv, this.a.estado, clave, ev);
@@ -602,7 +604,7 @@ export class Inventos {
     this.grupo = { clave: o.seguido ? clave : '', t: performance.now() };
     this.tirada = !!o.pieza && /principal|grande/.test(o.pieza);
     if (!o.callado && !r.efectos.some((e) => e.tipo === 'suena' || e.tipo === 'celebra')) this.d.sfx.tap(ev.que === 'menos' || ev.que === 'quita' ? 0.8 : 0.35);
-    if (JSON.stringify(r.estado) !== JSON.stringify(this.a.estado)) this.cambia(r.estado, !seguido);
+    if (JSON.stringify(r.estado) !== JSON.stringify(this.a.estado)) this.cambia(r.estado, !seguido && !o.junto); // lo que contesta el ente en un tablero se deshace con lo de la persona
     else this.pinta();
     this.tirada = false;
     this.aplica(r.efectos);
@@ -620,6 +622,8 @@ export class Inventos {
       if (p) return this.tocada(p.clave, { que: 'alterna' }) === null;
     }
     if (c.forma === 'dado') {
+      const t = piezas.find((x) => x.tipo === 'tablero');
+      if (t?.tipo === 'tablero') return t.tirar && !t.juegaEnte && this.tocada(t.clave, { que: 'tira', sobre: t.texto }, { pieza: 'boton-principal' }) === null;
       const ps = piezas.filter((x) => x.tipo === 'boton' && x.activo && (x.estilo === 'principal' || x.estilo === 'grande'));
       if (ps.length === 1) return this.tocada(ps[0].clave, { que: 'pulsa' }, { pieza: 'boton-principal' }) === null;
     }
@@ -774,6 +778,8 @@ export class Inventos {
     const pide = this.dentro.offsetHeight;
     let min = Math.min(96, libre * 0.2);
     if (c.forma !== 'pequeno') min = document.body.classList.contains('tecleando') ? 72 : Math.max(118, libre * 0.29);
+    // un tablero pide todo el ancho: el ente se queda en lo justo
+    if (this.dentro.querySelector('.inv-tablero')) min = Math.min(min, 104);
     let h = Math.max(min, libre - pide);
     h = Math.floor(h / 4) * 4;
     // por poco no crece: que no baile con cada línea

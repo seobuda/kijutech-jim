@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { igual, numero } from '../shared/inventos/formula.js';
 import { aplica, es, mezcla } from '../shared/inventos/mezcla.js';
 import { compila, ejecuta, estadoValido, estrena, hereda, lee, LIMITES, toca, vista } from '../shared/inventos/motor.js';
+import '../shared/inventos/juegos/todos.js';
 import { CATEGORIAS, fechas, plantilla, viste } from './almacen/index.js';
 import { apunta, notaTaller, peso } from './aprende.js';
 import { elige } from './elige.js';
@@ -210,10 +211,16 @@ function conOpciones(a, campo) {
   const c = formularios(a.inv).flatMap((f) => f.campos).find((x) => x.id === campo && Array.isArray(x.opciones));
   return c ? `${campo} (${corta(c.opciones.map((o) => o.texto).join('/'), 120)})` : campo;
 }
+const COMO_SE_DICE = {
+  ajedrez: ' (caballo a f3, enroque corto, de e7 a e8 corona dama)', damas: ' (de d3 a e4)',
+  parchis: ' (tira el dado; mueve la ficha 2; come)', oca: ' (tira el dado)',
+};
 function ficha(a) {
   const { inv, estado } = a;
   const deFila = new Set(todas(inv.pantalla).flatMap(({ def, enRepite }) => [def.toca, def.al_quitar, enRepite && def.haz].filter(Boolean).map(llama)).filter(Boolean));
-  const datos = Object.entries(estado.datos).map(([k, v]) => {
+  // la partida de un tablero no se lee: se cuenta lo que hay en la pantalla y se juega diciendo la jugada
+  const tableros = todas(inv.pantalla).map((x) => x.def).filter((d) => d.tipo === 'tablero');
+  const datos = Object.entries(estado.datos).filter(([k]) => !tableros.some((d) => d.dato === k)).map(([k, v]) => {
     if (!Array.isArray(v)) return `${k} = ${esObj(v) ? corta(JSON.stringify(v), 120) : typeof v === 'string' ? `'${corta(v, 40)}'` : v}`;
     const cs = camposDe(a, k);
     return `${k}: lista${cs.length ? ` con ${cs.map((c) => conOpciones(a, c)).join(', ')}` : ''} (${v.length})`;
@@ -222,6 +229,7 @@ function ficha(a) {
     `Acciones: ${Object.keys(inv.acciones).map((k) => (deFila.has(k) ? `${k} (con fila)` : k)).join(', ') || 'ninguna'}`,
     `Datos: ${datos.join('; ') || 'ninguno'}`,
     Object.keys(inv.calculos).length && `Cálculos: ${Object.keys(inv.calculos).join(', ')}`,
+    ...tableros.map((d) => `Tablero: se juega con accion, y en nombre la jugada como la dice la persona${COMO_SE_DICE[d.juego]}. «otra partida» empieza de nuevo. Lo del ente se juega solo, en la pantalla: no lo hagas tú ni digas qué va a mover`),
     Object.keys(inv.cronos).length && `Cronómetros: ${Object.keys(inv.cronos).join(', ')}`,
     a.junto && `Compartida en directo con: ${otros(a).join(', ') || 'nadie todavía, no han abierto el enlace'}`,
   ].filter(Boolean).map(limpio).join('\n');
@@ -437,9 +445,24 @@ function despues(a, lista_, r, op, fila) {
   return s.ok ? { estado: s.estado, efectos: [...r.efectos, ...s.efectos] } : r;
 }
 
+/** En un tablero lo que se dice es una jugada, si no es el nombre de una acción o de un botón. */
+function enElTablero(a, ps, p, op) {
+  const t = ps.find((x) => x.v.tipo === 'tablero')?.v;
+  if (!t) return null;
+  const hay = [...Object.keys(a.inv.acciones), ...ps.filter((x) => x.v.tipo === 'boton').map((x) => x.v.texto)];
+  if (p.nombre !== undefined && hay.some((n) => norma(n) === norma(p.nombre))) return null;
+  const dicho = [p.nombre, p.fila, p.campo, p.valor, ...(esObj(p.campos) ? Object.values(p.campos) : [])].filter((x) => x !== undefined && x !== null).join(' ');
+  const n = norma(dicho);
+  const que = /\b(otra|nueva) partida\b|\b(empieza|empezar|empezamos) (de nuevo|otra vez|de cero)\b/.test(n) ? { que: 'otra' }
+    : /\b(tira\w*|lanza\w*|dado)\b/.test(n) ? { que: 'tira' } : { que: 'dice', valor: dicho };
+  return bien(toca(a.inv, a.estado, t.clave, que, op));
+}
+
 const HACER = {
   accion(a, p, op) {
     const ps = visibles(a, op);
+    const jugada = enElTablero(a, ps, p, op);
+    if (jugada) return jugada;
     const nombres = Object.keys(a.inv.acciones);
     const botones = ps.filter((x) => x.v.tipo === 'boton');
     if (p.nombre === undefined) return HACER.toca(a, p, op);
@@ -469,6 +492,8 @@ const HACER = {
     return directo(a, k, extra, op);
   },
   toca(a, p, op) {
+    const jugada = enElTablero(a, visibles(a, op), p, op);
+    if (jugada) return jugada;
     const ps = visibles(a, op).filter((x) => x.def.toca && (p.nombre === undefined || norma(x.def.de).includes(norma(p.nombre))));
     if (!ps.length) falla('Eso no se toca: usa una acción');
     return tocaFila(a, ps, p.fila, op);

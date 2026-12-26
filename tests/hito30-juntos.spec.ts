@@ -790,4 +790,85 @@ test.describe('Hito 30: compartir, en pantalla', () => {
     await a.ctx.close();
     await l.ctx.close();
   });
+
+  test('juegos con tablero entre dos móviles: cada jugada llega, el ente juega una sola vez y nadie pisa a nadie', async ({ browser }) => {
+    test.setTimeout(150_000);
+    const { plantilla, viste } = await import('../server/almacen/index.js');
+    const juego = (id: string, d: Dato) => (viste(plantilla(id)!, { datos: d }) as Dato).spec as Dato;
+    const mesa = (p: Page) => p.evaluate(() => window.__ente.invento.vista!.piezas.find((x: Dato) => x.tipo === 'tablero') as Dato) as Promise<Dato>;
+    /** Las dos ven la misma partida, distinta de `antes`, y le toca a `turno`. Devuelve cómo está. */
+    const turno = (texto: string) => (texto ? JSON.parse(texto).t : 0) as number;
+    const cuadro = (p: Page, c: string) => p.locator(`.tab-cuadro[aria-label^="${c},"]`);
+    const mueve = async (p: Page, de: string, a: string) => {
+      await cuadro(p, de).click();
+      await cuadro(p, a).click();
+    };
+    const iguales = async (x: Page, y: Page, toca: number, antes = '') => {
+      const lee = async () => (await datos(x)).partida as string;
+      await expect.poll(async () => { const p = await lee(); return p !== antes && p === (await datos(y)).partida && turno(p) === toca; }, { timeout: 9000 }).toBe(true);
+      return lee();
+    };
+
+    // entre dos personas: el mate del loco, cada una en su móvil
+    const d = await dosMoviles(browser, juego('ajedrez', { contra_ente: false, uno: 'Ana', dos: 'Luis' }));
+    const [ana, luis] = [d.a.page, d.l.page];
+    await mueve(ana, 'f2', 'f3');
+    await iguales(ana, luis, 1);
+    await mueve(luis, 'e7', 'e5');
+    await iguales(ana, luis, 0);
+    // las dos mueven a la vez sin verse: vale la que llega primero, y el tablero queda igual en las dos
+    await d.l.ctx.setOffline(true);
+    await mueve(luis, 'a2', 'a3');
+    await mueve(ana, 'g2', 'g4');
+    await expect.poll(async () => turno((await ver(d.ana, d.deAna)).estado.datos.partida)).toBe(1);
+    await d.l.ctx.setOffline(false);
+    await expect.poll(async () => (await datos(luis)).partida === (await datos(ana)).partida, { timeout: 20_000 }).toBe(true);
+    await expect(cuadro(luis, 'g4')).toHaveAttribute('aria-label', /peón blanco/);
+    await expect(cuadro(luis, 'a2')).toHaveAttribute('aria-label', /peón blanco/);
+    await mueve(luis, 'd8', 'h4');
+    await expect.poll(async () => !!(await mesa(ana)).fin && !!(await mesa(luis)).fin).toBe(true);
+    expect((await mesa(ana)).fin).toBeTruthy();
+    await ana.waitForTimeout(900);
+    await foto(ana, 'ajedrez-ana');
+    await foto(luis, 'ajedrez-luis');
+    expect(await revisa(luis)).toEqual([]);
+
+    // las dos contra el ente: contesta una vez, aunque haya dos móviles mirando
+    const e = await dosMoviles(browser, juego('ajedrez', { nivel: 'Fácil' }));
+    let ultima = '';
+    for (const [i, [de, a]] of ([['e2', 'e3'], ['a2', 'a3'], ['h2', 'h3']] as const).entries()) {
+      const p = i % 2 ? e.l.page : e.a.page;
+      if ((await mesa(p)).fin) break;
+      const antes = (await datos(p)).partida;
+      await mueve(p, de, a);
+      ultima = await iguales(e.a.page, e.l.page, 0, antes);
+      await expect(cuadro(p, a)).toHaveAttribute('aria-label', /peón blanco/);
+    }
+    await e.a.page.waitForTimeout(5000); // más de lo que espera el otro móvil por si nadie juega
+    expect(await iguales(e.a.page, e.l.page, 0)).toBe(ultima);
+    // quien mueve se queda sin red antes de que conteste el ente: juega el otro móvil
+    const j = (await mesa(e.a.page)).jugadas[0];
+    const casa = (c: number) => 'abcdefgh'[c & 7] + ((c >> 3) + 1);
+    await e.a.page.evaluate(() => Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }));
+    await mueve(e.a.page, casa(j.de), casa(j.a));
+    await expect.poll(async () => turno((await datos(e.l.page)).partida), { timeout: 5000 }).toBe(1);
+    await expect.poll(async () => turno((await datos(e.l.page)).partida), { timeout: 9000 }).toBe(0);
+
+    // parchís: las dos tiran el dado en el mismo turno
+    const q = await dosMoviles(browser, juego('parchis', { jugadores: [{ nombre: 'Ana' }, { nombre: 'Luis' }] }));
+    for (let i = 0; i < 12; i++) {
+      const v = await mesa(q.a.page);
+      if (v.tirar) await Promise.all([q.a.page, q.l.page].map((p) => p.locator('.tab').getByRole('button', { name: /Tira/ }).click({ timeout: 3000 }).catch(() => undefined)));
+      else await (i % 2 ? q.a.page : q.l.page).evaluate((x) => (window.__ente.inventosCtl as Dato).pintor.toca(x.clave, { que: 'juega', valor: x.jugadas[0].id, sobre: x.texto }), v);
+      await q.a.page.waitForTimeout(700);
+      await expect.poll(async () => (await datos(q.a.page)).partida === (await datos(q.l.page)).partida, { timeout: 8000 }).toBe(true);
+    }
+    expect((await datos(q.a.page)).partida).toBe((await ver(q.ana, q.deAna)).estado.datos.partida);
+    await foto(q.l.page, 'parchis-dos');
+    expect(await revisa(q.l.page)).toEqual([]);
+    for (const m of [d.a, d.l, e.a, e.l, q.a, q.l]) {
+      expect(limpios(m.errores)).toEqual([]);
+      await m.ctx.close();
+    }
+  });
 });

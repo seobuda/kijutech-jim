@@ -41,6 +41,43 @@ export interface Opciones {
   zona?: string;
   azar?: () => number;
 }
+/** Un juego de tablero, listo para pintar. Las casillas son números (de a1 a h8, o de la oca) o nombres (las del parchís). */
+export type Casilla = number | string;
+export interface VistaTablero {
+  juego: 'ajedrez' | 'damas' | 'parchis' | 'oca';
+  titulo: string;
+  /** la partida, tal como se guarda */
+  texto: string;
+  nivel: number;
+  /** false: faltan por cargar sus reglas */
+  listo: boolean;
+  /** por qué no se puede jugar todavía */
+  falta: string;
+  mensaje: string;
+  detalle: string;
+  jugadores: { nombre: string; ente: boolean; bando: string; nota: string; ganadas: number }[];
+  tablas?: number;
+  turno: number;
+  juegaEnte: boolean;
+  fin: boolean;
+  gana: number | null;
+  tirar: boolean;
+  /** qué tiene que elegir ahora */
+  pide: string;
+  dado: number;
+  fichas: { id?: number; n?: number; c: Casilla; que?: string; de: number; nombre: string }[];
+  jugadas: { id: string; ficha?: number; de: Casilla; a: Casilla; pasa?: Casilla[]; quita?: Casilla[]; come: boolean; corona?: string; nombre: string }[];
+  /** cómo se ha llegado hasta aquí desde lo último que se tocó */
+  pasos: { ficha?: number; por: Casilla[]; quita?: Casilla[]; come?: number; junto?: boolean; vuelve?: boolean; salta?: boolean }[];
+  /** en lo último se ha tirado el dado */
+  rodado: boolean;
+  marca: Casilla[];
+  /** casilla en peligro (jaque), o -1 */
+  aviso: Casilla;
+  abajo: number;
+  va: string;
+  lineas: string[];
+}
 interface Base { clave: string }
 export interface OpcionVista { texto: string; valor: Valor; elegida?: boolean }
 export type Pieza = Base & (
@@ -59,6 +96,7 @@ export type Pieza = Base & (
   | { tipo: 'progreso'; etiqueta: string; parte: number; tono: Tono }
   | { tipo: 'crono'; crono: string; etiqueta: string; segundos: number; total: number | null; texto: string; enMarcha: boolean; terminado: boolean; botones: boolean }
   | { tipo: 'rejilla'; columnas: number; tocable: boolean; casillas: { i: number; texto: string; tono: Tono; activa: boolean }[] }
+  | ({ tipo: 'tablero' } & VistaTablero)
   | { tipo: 'fila'; piezas: Pieza[] }
   | { tipo: 'grupo'; titulo: string; piezas: Pieza[] }
   | { tipo: 'repite'; vacia: string; grupos: { i: number; piezas: Pieza[] }[] }
@@ -75,7 +113,7 @@ export type CuerpoVista =
   | { forma: 'dado'; valor: number }
   | { forma: 'reloj'; crono: string; parte: number; enMarcha: boolean };
 export interface Vista { nombre: string; icono: string; piezas: Pieza[]; cuerpo: CuerpoVista; fallos: string[] }
-export interface Toque { que: 'pulsa' | 'mas' | 'menos' | 'pon' | 'toca' | 'marca' | 'quita' | 'envia' | 'alterna' | 'reinicia'; valor?: Valor; i?: number; valores?: Record<string, Valor> }
+export interface Toque { que: 'pulsa' | 'mas' | 'menos' | 'pon' | 'toca' | 'marca' | 'quita' | 'envia' | 'alterna' | 'reinicia' | 'tira' | 'juega' | 'dice' | 'ente' | 'otra'; valor?: Valor; i?: number; sobre?: string; valores?: Record<string, Valor> }
 
 export const LIMITES: Record<string, number>;
 export const TONOS: Tono[];

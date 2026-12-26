@@ -27,7 +27,7 @@ antes de llamar al taller: si una sirve, le pone los datos de la persona y la ab
 - `pruebas`: `con` son datos de `ajusta`; `lee`, lo que se tiene que leer (texto; `a|b` vale cualquiera; `{ no: 'x' }`; `{ efecto: 'celebra|di|suena|avisa' }`
   de lo último hecho). Los resultados se calculan a mano, no se copian de lo que sale.
 - Pasos: `{envia: 'Botón', valores: {…}}` `{pulsa: 'Botón'}` `{pon: 'Etiqueta', valor}` `{marca|quita|toca: 'texto de la fila'}` `{casilla: 0}`
-  `{accion: 'nombre'}` `{espera: segundos}` `{lee: […]}`. Si hay varios iguales, `cual: 1`.
+  `{accion: 'nombre'}` `{espera: segundos}` `{lee: […]}`. En un tablero: `{dice: 'caballo a f3'}` `{tira: true}` `{ente: true}` (su turno) `{otra: true}`. Si hay varios iguales, `cual: 1`.
 
 ## Comprobar
 - `node scripts/inventos/almacen.mjs viajes [--id=gastos_viaje] [--ver]`: la compila, la maneja al azar y hace sus pruebas.

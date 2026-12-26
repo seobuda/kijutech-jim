@@ -3,6 +3,7 @@
 // la hace funcionar y dice qué hay que pintar. No toca la pantalla ni la red: devuelve «efectos».
 // Es el mismo en el servidor y en el navegador. El lenguaje se explica en docs/inventos/lenguaje.md.
 import { ambito, analiza, analizaTexto, cierto, compara, duracion, enTexto, escribe, evalua, FormulaError, FUNCIONES, igual, MAX_LISTA, numero, recorre } from './formula.js';
+import { JUEGOS, leeTablero, tocaTablero, vistaTablero } from './tablero.js';
 
 export { duracion, enTexto, numero, FormulaError };
 
@@ -46,6 +47,8 @@ const PIEZAS = {
   grafico: { forma: ['barras', 'linea', 'tarta'], de: 'L!', etiqueta: 'T', valor: 'E!', texto: 'T', tono: 'E' },
   progreso: { valor: 'E!', max: 'E!', etiqueta: 'T', tono: 'E' },
   crono: { crono: 'C!', etiqueta: 'T', botones: 'B' },
+  // G = juego de tablero (sus reglas, en juegos/): la partida entera va en un dato de texto
+  tablero: { juego: 'G!', dato: 'D!', jugadores: 'E!', nivel: 'E', al_cambiar: 'P' },
   rejilla: { de: 'L!', columnas: 'E', texto: 'T', tono: 'E', toca: 'P', activo: 'E' },
   fila: { piezas: 'H!' },
   grupo: { titulo: 'T', piezas: 'H!' },
@@ -523,6 +526,10 @@ export function compila(entrada) {
         case 'O':
           o[k] = opciones(v, d, en);
           break;
+        case 'G':
+          if (!Object.hasOwn(JUEGOS, v)) mal(d, `Tiene que ser uno de: ${Object.keys(JUEGOS).join(', ')}`);
+          o[k] = String(v);
+          break;
         case 'K':
           if (!Array.isArray(v) || !v.length || v.length > 6) mal(d, 'De 1 a 6 columnas');
           else o[k] = v.map((c, i) => ({ titulo: String(c?.titulo ?? '').slice(0, 30), texto: plantilla(c?.texto ?? '', `${d}[${i}].texto`, enFila) }));
@@ -544,6 +551,7 @@ export function compila(entrada) {
       }
     }
     if (p.tipo === 'lista' && (o.quitar || o.marca) && !sale(p.de)) mal(donde, '«quitar» y «marca» necesitan que «de» salga de una lista de los datos (entera, filtrada u ordenada)');
+    if (p.tipo === 'tablero' && typeof inv.datos[o.dato] !== 'string') mal(`${donde}.dato`, 'La partida se guarda en un dato de texto que empieza vacío');
     if (p.tipo === 'formulario' && !o.al_enviar && !o.en) mal(donde, 'Falta «en» (la lista donde se guarda) o «al_enviar» (qué se hace)');
     return o;
   };
@@ -960,6 +968,8 @@ export function vista(inv, estado, opciones = {}) {
       }
       case 'rejilla':
         return { ...o, columnas: Math.max(1, Math.min(12, Math.round(numero(p.columnas === undefined ? 3 : F(p.columnas))) || 3)), tocable: !!p.toca, casillas: filasDe().map(({ x, i, en }) => ({ i, texto: p.texto === undefined ? enTexto(x) : T(p.texto, en), tono: tono(en), activa: p.activo === undefined || cierto(F(p.activo, en)) })) };
+      case 'tablero':
+        return { ...o, ...vistaTablero(p.juego, dato(), F(p.jugadores), p.nivel === undefined ? '' : enTexto(F(p.nivel))) };
       case 'fila':
         return { ...o, piezas: pinta(p.piezas, clave, filas) };
       case 'grupo':
@@ -1019,6 +1029,7 @@ function leeDato(ref, estado, filas) {
 /**
  * Lo que hace la persona sobre una pieza de la vista. `que`:
  *  pulsa (boton) · mas/menos (contador) · pon {valor} (campo, contador, deslizador, interruptor, opciones) ·
+ *  tira · juega/dice/ente {valor} · otra (tablero, en tablero.js) ·
  *  toca {i} · marca {i} · quita {i} (lista, tabla, rejilla) · envia {valores} (formulario) · alterna/reinicia (crono)
  */
 export function toca(inv, estado, clave, ev, opciones = {}) {
@@ -1114,6 +1125,12 @@ export function toca(inv, estado, clave, ev, opciones = {}) {
         const v = numero(ev.valor);
         return Number.isFinite(v) ? pon(v) : nada('Eso no es un número');
       }
+      case 'tablero': {
+        const j = tocaTablero(p.juego, leeDato(p.dato, estado, filas), F(p.jugadores), p.nivel === undefined ? '' : enTexto(F(p.nivel)), ev, ent.azar);
+        if (j.error) return nada(j.error);
+        const r = pon(j.texto);
+        return r.ok ? { ...r, efectos: [...j.efectos, ...r.efectos] } : r;
+      }
       case 'interruptor':
         return pon(ev.valor === undefined ? !cierto(leeDato(p.dato, estado, filas)) : !!ev.valor);
       case 'opciones': {
@@ -1201,6 +1218,7 @@ export function lee(inv, estado, opciones = {}) {
       case 'progreso': return out.push(`${e}${Math.round(p.parte * 100)} %`);
       case 'crono': return out.push(`${e}${p.texto}${p.enMarcha ? ' (en marcha)' : ''}`);
       case 'rejilla': return out.push(`Casillas: ${p.casillas.map((c) => c.texto || '·').join(' ')}`);
+      case 'tablero': return out.push(...leeTablero(p));
       case 'fila': return pasa(p.piezas);
       case 'grupo': return p.titulo && out.push(p.titulo), pasa(p.piezas);
       case 'repite': return p.grupos.length ? p.grupos.forEach((g) => pasa(g.piezas)) : p.vacia && out.push(p.vacia);

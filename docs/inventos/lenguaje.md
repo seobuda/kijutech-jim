@@ -73,6 +73,7 @@ Todas admiten `si` (fórmula: solo se ve si se cumple). `tono`: normal luz ente 
 | progreso | valor, max, etiqueta, tono |
 | crono | crono, etiqueta, botones |
 | rejilla | de, columnas, texto, tono, toca, activo (tableros, dados, cartas) |
+| tablero | juego (ajedrez, damas, parchis, oca), dato (texto que empieza vacío: la partida entera), jugadores (fórmula: nombres o filas con nombre; «El ente» lo juega el ente), nivel (fórmula: Fácil, Normal o Difícil), al_cambiar. Trae sus reglas, sus mensajes y sus botones. Para sacar algo de la partida: `de_partida(partida, 'dado')`, 'turno', 'gana', 'fin' o 'ganadas'. Solo para el almacén: el taller no la usa |
 | fila / grupo | piezas (y titulo en grupo) |
 | repite | de, piezas, vacia. Si `de` sale de una lista de los datos (entera, filtrada u ordenada), dentro vale `dato: "fila.campo"` |
 | pestanas | pestanas `[{titulo, piezas}]` |
