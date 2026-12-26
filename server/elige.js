@@ -41,15 +41,16 @@ export function perdidos(dicho, spec) {
 
 /**
  * → { como: 'hecha', de, spec, comoSeUsa } · { como: 'casi', de, spec, falta } · { como: 'nada', parecidas: [plantillas] }
+ * `dicho`: el mensaje de la persona tal cual; `peticion` es como lo cuenta quien habla con ella, que a veces lo adorna.
  * `onDuda()`: parece que no hay ninguna, pero se lo va a pensar: quien llama puede ir empezando a fabricarla.
  * `suyas`: [{ id, nombre, resumen, pedido, spec }]. `peso(id)`: cuánto ha gustado cada una (1 = ni fu ni fa).
  */
-export async function elige({ peticion, datos = '', suyas = [], peso = () => 1 }, { client, signal, onUso = () => {}, onDuda = () => {} }) {
+export async function elige({ peticion, datos = '', dicho = '', suyas = [], peso = () => 1 }, { client, signal, onUso = () => {}, onDuda = () => {} }) {
   const t0 = Date.now();
   const todo = `${peticion} ${String(datos).slice(0, 600)}`;
   const vistos = new Map();
   // lo que se pide manda; lo que venga en los datos (nombres, listas) solo ayuda
-  for (const [xs, parte] of [[busca(peticion, 8), 1], [busca(todo, 8), 0.5]]) for (const x of xs) vistos.set(x.id, Math.max(vistos.get(x.id) ?? 0, x.punto * parte * peso(x.id)));
+  for (const [xs, parte] of [[busca(peticion, 8), 1], [busca(dicho, 8), 1], [busca(todo, 8), 0.5]]) for (const x of xs) vistos.set(x.id, Math.max(vistos.get(x.id) ?? 0, x.punto * parte * peso(x.id)));
   const del = [...vistos].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id]) => plantilla(id));
   const mias = new Map(indice(suyas.map((x) => ({ x, frases: [[x.nombre, 2], [x.resumen, 1], [x.pedido, 1]] })))(peticion, 2).map(({ x }, i) => [`suya${i + 1}`, x]));
   const nada = { como: 'nada', parecidas: [], ms: 0 };
@@ -59,7 +60,7 @@ export async function elige({ peticion, datos = '', suyas = [], peso = () => 1 }
     ...[...mias].map(([k, x]) => cuenta(k, { ...x, resumen: `(suya) ${x.resumen}` }, Object.entries(x.spec.datos ?? {}).map(([d, v]) => `${d} (trae ${corta(JSON.stringify(v), 160)})`).join(' · '))),
     ...del.map(deAlmacen),
   ].join('\n');
-  const encargo = `Hoy es ${fecha}.\n\nHerramientas hechas:\n${hechas}\n\n${datos ? `Datos que hacen falta:\n${String(datos).slice(0, 6000)}\n\n` : ''}Pide: ${peticion}`;
+  const encargo = `Hoy es ${fecha}.\n\nHerramientas hechas:\n${hechas}\n\n${datos ? `Datos que hacen falta:\n${String(datos).slice(0, 6000)}\n\n` : ''}Pide: ${peticion}${dicho ? `\n\nLo que ha dicho la persona, tal cual: «${dicho.slice(0, 2000)}»\nLo de «Pide» lo ha escrito quien habla con ella, y puede llevar funciones que ella no ha pedido: esas no cuentan, ni para descartar una hecha ni para falta.` : ''}`;
   const ms = () => Date.now() - t0;
   /** Una respuesta de Claude ya comprobada: { p, suya, v, falta, sin } · { p: null, parecidas } · null si no vale. */
   const pregunta = async (nota, piensa) => {
@@ -76,7 +77,7 @@ export async function elige({ peticion, datos = '', suyas = [], peso = () => 1 }
       if (!p) return { p: null, parecidas: del.filter((x) => x.id === r.parecida) };
       const falta = typeof r.falta === 'string' ? r.falta.trim().slice(0, 600) : '';
       const v = viste(p, r);
-      return { p, suya, v, falta, sin: v.ok ? perdidos(`${peticion}\n${datos}\n`, { ...v.spec, falta }) : [] };
+      return { p, suya, v, falta, sin: v.ok ? perdidos(`${dicho || peticion}\n${datos}\n`, { ...v.spec, falta }) : [] };
     } catch (err) {
       if (signal?.aborted) throw err;
       if (!(err instanceof SyntaxError)) console.error('[almacen] no he podido elegir:', err?.status ?? '', err?.message);

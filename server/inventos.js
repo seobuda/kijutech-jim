@@ -771,7 +771,7 @@ async function monta(ctx, { peticion, datos, actual }, send) {
 }
 const pide = (v, n) => String(v ?? '').trim().slice(0, n);
 
-/** Si ya está hecha, se saca; si casi, se retoca; y si no, se monta. */
+/** Si ya está hecha, o casi, se saca (`falta`: lo que hay que añadirle); y si no, se monta. */
 async function sacaOMonta(ctx, { peticion, datos }, send) {
   if (enPruebas() && process.env.TALLER_DOBLE && !process.env.ALMACEN_SI) return { m: await monta(ctx, { peticion, datos, actual: null }, send), origen: '' };
   send({ type: 'taller', fase: 'piensa' });
@@ -789,15 +789,14 @@ async function sacaOMonta(ctx, { peticion, datos }, send) {
   };
   let r;
   try {
-    r = overBudget(ctx.persona) ? { como: 'nada', parecidas: [], ms: 0 } : await elige({ peticion, datos, suyas, peso }, { client: ctx.client, signal: ctx.signal, onDuda, onUso: (u, modelo) => recordClaude(ctx.persona, u, modelo) });
+    r = overBudget(ctx.persona) ? { como: 'nada', parecidas: [], ms: 0 } : await elige({ peticion, datos, dicho: ctx.dicho, suyas, peso }, { client: ctx.client, signal: ctx.signal, onDuda, onUso: (u, modelo) => recordClaude(ctx.persona, u, modelo) });
   } finally {
     if (r?.como !== 'nada') suelta.abort();
   }
   if (ctx.signal.aborted) falla('La persona te ha interrumpido: no se ha montado nada');
   console.log(`[almacen] ${r.como}${r.de ? ` ${r.de}` : ''} en ${r.ms} ms${enPruebas() ? ` · ${peticion}${r.falta ? ` · falta: ${r.falta}` : ''}` : ''}`);
   const c = r.spec && compila(r.spec);
-  if (r.como === 'hecha') return { m: { inv: c.invento, spec: r.spec, comoSeUsa: corta(limpio(r.comoSeUsa), 300) }, origen: r.de };
-  if (r.como === 'casi') return { m: await monta(ctx, { peticion: r.falta, datos: `Lo que ha pedido entero: ${peticion}\n${datos}`, actual: { spec: r.spec, estado: estrena(c.invento) } }, send), origen: '' };
+  if (r.como !== 'nada') return { m: { inv: c.invento, spec: r.spec, comoSeUsa: corta(limpio(r.comoSeUsa), 300) }, origen: r.de, falta: r.como === 'casi' ? r.falta : '' };
   if (!adelanto) return { m: await deCero(ctx, send), origen: '' };
   ctx.montadas = (ctx.montadas ?? 0) + 1;
   callado.forEach(send);
@@ -825,10 +824,22 @@ async function crear(ctx, chat, input, send) {
   if (!peticion) falla('Falta qué herramienta');
   if (!(await haySitio(ctx.persona))) falla(`Tiene ${MAX} herramientas guardadas y no caben más: que borre alguna`);
   const datos = pide(input?.datos, 6000);
-  const { m, origen } = await sacaOMonta(ctx, { peticion, datos }, send);
+  const { m, origen, falta } = await sacaOMonta(ctx, { peticion, datos }, send);
   const a = { nombre: m.inv.nombre, icono: m.inv.icono, resumen: m.inv.resumen, spec: m.spec, inv: m.inv, estado: estrena(m.inv), fijado: false };
   a.id = await guardaNuevo(ctx.persona, m.inv, m.spec, a.estado, { origen, pedido: peticion });
   abreEn(ctx, chat, a);
+  if (falta) {
+    // ya se puede usar: se abre, y lo que le falta llega encima, sin perder lo que toque mientras
+    send({ type: 'tool', name: 'crear_herramienta', input: publico(a) });
+    try {
+      const r = await cambiar(ctx, chat, { cambio: falta, datos: `Lo que ha pedido entero: ${peticion}\n${datos}` }, send);
+      return { ...r, result: r.result.replace('Cambiada, con lo que ya tenía apuntado.', 'Montada y abierta en pantalla.') };
+    } catch (err) {
+      if (ctx.signal.aborted) throw err;
+      console.error('[inventos] se queda sin el retoque:', err.message);
+      return { input: publico(a), result: `Abierta en pantalla: «${limpio(a.nombre)}», pero no he podido añadirle esto: ${limpio(falta)}. Díselo en una frase, con naturalidad.\n${ficha(a)}\nEn pantalla:\n${cuenta(ctx, a)}` };
+    }
+  }
   return { input: publico(a), result: `Montada y abierta en pantalla: «${limpio(a.nombre)}».${m.comoSeUsa ? ` Cómo se usa: ${m.comoSeUsa}` : ''} Di en una sola frase cómo se usa, sin leer lo que ya se ve.\n${ficha(a)}\nEn pantalla:\n${cuenta(ctx, a)}` };
 }
 function abreEn(ctx, chat, a) {

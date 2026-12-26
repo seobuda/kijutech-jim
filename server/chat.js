@@ -235,6 +235,7 @@ export async function chatHandler(req, res) {
     buscar: () => webSearchTool().map((t) => ({ ...t, max_uses: 2 })),
     signal: abort.signal,
     persona,
+    dicho: automatico(texto) ? '' : texto,
   };
   try {
     chat = await abreChat(sesion);
