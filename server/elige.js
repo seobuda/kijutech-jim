@@ -34,9 +34,9 @@ const cifras = (t) => (String(t).replace(/(\d)[.](?=\d{3}(?!\d))/g, '$1').replac
 export function perdidos(dicho, spec) {
   const todo = JSON.stringify(spec);
   const hay = new Set(cifras(todo));
-  const letras = llano(todo);
+  const palabras = new Set(llano(todo).match(/[\p{L}\d]+/gu));
   const nombres = [...String(dicho).matchAll(/(?<=[\p{L}\d,;:»"')] )\p{Lu}[\p{L}]{2,}/gu)].map((m) => m[0]);
-  return [...new Set([...cifras(dicho).filter((n) => !hay.has(n)), ...nombres.filter((n) => !letras.includes(llano(n)))])].slice(0, 12);
+  return [...new Set([...cifras(dicho).filter((n) => !hay.has(n)), ...nombres.filter((n) => !palabras.has(llano(n)))])].slice(0, 12);
 }
 
 /**
