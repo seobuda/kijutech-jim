@@ -27,7 +27,11 @@ test('las del almacén se ven enteras y sin errores', async ({ page, context }) 
     expect(v.error, p.id).toBeUndefined();
     const spec = v.spec!;
     const estado = estrena(compila(spec).invento!);
-    await page.evaluate((t) => void window.__ente.inventosCtl.abre(t), { id: p.id, nombre: spec.nombre, icono: spec.icono, spec, estado } as never);
+    const abierta = await page.evaluate((t) => window.__ente.inventosCtl.abre(t), { id: p.id, nombre: spec.nombre, icono: spec.icono, spec, estado } as never);
+    if (!abierta) {
+      mal[p.id] = ['no se abre'];
+      continue;
+    }
     await expect(page.locator('#ente-invento .inv-dentro')).toBeVisible();
     await page.waitForTimeout(pide ? 1500 : 1900);
     const m = [...(await page.evaluate(() => window.__ente.invento.vista?.fallos ?? [])), ...(await revisa(page))];

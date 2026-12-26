@@ -62,7 +62,7 @@ export default [
       'Control de la medicación de mi madre', 'Tengo que tomar el antibiótico cada ocho horas', 'Lista de medicinas de la mañana y la noche',
     ],
     para: 'Tachar las tomas de medicinas de cada día a sus horas. Las horas y cantidades las pone la persona como le hayan recetado.',
-    ajusta: { tomas: 'una fila por toma, como se la han recetado: [{"medicina":"Antibiótico","a_las":"08:00","nota":"con comida"}]; cada 8 horas son tres filas' },
+    ajusta: { tomas: 'una fila por toma, como se la han recetado: [{"medicina":"Antibiótico","a_las":"08:00","nota":"con comida"}]; cada 8 horas son tres filas; si solo dice mañana, mediodía y noche, 08:00, 14:00 y 21:00, con «mañana», «mediodía»… en nota' },
     invento: {
       nombre: 'Mis pastillas', icono: '💊', resumen: 'Las tomas de hoy, para saber cuáles llevas',
       datos: { tomas: [], hechas: [] },
@@ -425,47 +425,20 @@ export default [
     ],
   },
   {
-    id: 'hora_de_acostarse',
-    pide: [
-      'Me levanto a las siete, a qué hora me acuesto', 'A qué hora me tengo que dormir', 'Ciclos de sueño de 90 minutos', 'Si me duermo ahora, cuándo pongo el despertador', 'Quiero dormir ocho horas y madrugo', 'Calculadora de sueño',
-    ],
-    para: 'A qué hora acostarse para levantarse a una hora, o a qué hora poner el despertador. No apunta lo dormido.',
-    ajusta: { modo: '"Me levanto" o "Me acuesto"', a_las: 'la hora, "07:00"', tardo: 'minutos que tarda en dormirse' },
-    invento: {
-      nombre: 'Hora de acostarse', icono: '🛏️', resumen: 'Cuándo acostarte para despertarte descansado',
-      datos: { modo: 'Me levanto', a_las: '07:00', tardo: 15 },
-      calculos: { signo: "modo == 'Me levanto' ? -1 : 1" },
-      cuerpo: { forma: 'texto', texto: '{suma_minutos(a_las, signo * (5 * 90 + tardo))}' },
-      pantalla: [
-        { tipo: 'opciones', dato: 'modo', opciones: [{ texto: 'Me levanto a las', valor: 'Me levanto' }, { texto: 'Me acuesto a las', valor: 'Me acuesto' }] },
-        { tipo: 'campo', dato: 'a_las', formato: 'hora' },
-        { tipo: 'lista', de: '[6, 5, 4]', texto: "{modo == 'Me levanto' ? 'Acuéstate' : 'Despertador'} a las {suma_minutos(a_las, signo * (fila * 90 + tardo))}", detalle: "{num(fila * 1.5)} horas durmiendo{fila == 5 ? ', lo más normal' : fila == 4 ? ', solo si no hay otra' : ''}", tono: "fila == 5 ? 'luz' : 'normal'" },
-        { tipo: 'contador', dato: 'tardo', etiqueta: 'Tardo en dormirme (min)', min: '0', max: '120', paso: 5 },
-        { tipo: 'boton', texto: 'Avísame media hora antes', haz: [{ avisa: 'En media hora, a la cama', minutos: 'max(1, minutos_entre(hora(), suma_minutos(a_las, -(5 * 90 + tardo))) - 30)' }], estilo: 'suave', si: "modo == 'Me levanto'" },
-        { tipo: 'texto', texto: 'Cuenta ciclos de hora y media, que es lo que duran más o menos. A un adulto le van bien entre 7 y 9 horas.', estilo: 'nota' },
-      ],
-      como_se_usa: 'Dime a qué hora te levantas y te digo cuándo acostarte.',
-    },
-    pruebas: [
-      { con: { a_las: '07:00' }, lee: ['23:15', '21:45', '00:45'], pasos: [{ pon: 'Tardo en dormirme (min)', valor: 0 }, { lee: ['23:30', '22:00', '01:00'] }, { pulsa: 'Avísame media hora antes' }, { lee: [{ efecto: 'avisa' }] }] },
-      { con: { modo: 'Me acuesto', a_las: '23:30', tardo: 30 }, lee: ['07:30', '09:00', '06:00', 'Despertador'], pasos: [{ pon: '', valor: 'Me levanto' }, { lee: ['15:30'] }] },
-    ],
-  },
-  {
     id: 'respiracion_guiada',
     pide: [
-      'Ayúdame a respirar, estoy nervioso', 'Ejercicio de respiración 4 7 8', 'Respiración cuadrada', 'Necesito calmarme un momento', 'Guíame para respirar despacio', 'Tengo ansiedad, algo para relajarme', 'Respirar antes de dormir',
+      'Ayúdame a respirar, estoy nervioso', 'Ejercicio de respiración 4 7 8', 'Respiración cuadrada', 'Necesito calmarme un momento', 'Guíame para respirar despacio', 'Tengo ansiedad, algo para relajarme', 'Respirar antes de dormir', 'Coger aire cinco segundos y soltarlo en otros cinco',
     ],
     para: 'Guía la respiración por fases (coger, aguantar, soltar) durante unas vueltas. Para estar en silencio con un tiempo, la meditación.',
-    ajusta: { tecnica: '"Calma" (4-6), "Cuadrada" (4-4-4-4) o "4-7-8"', vueltas: 'cuántas respiraciones' },
+    ajusta: { tecnica: '"Calma" (4-6), "Cuadrada" (4-4-4-4), "4-7-8" o "A mi manera" si da otros segundos', coger: 'con «A mi manera», segundos cogiendo aire', aguantar: 'y aguantando; 0 si no', soltar: 'y soltando', esperar: 'y vacío antes de volver a coger; 0 si no', vueltas: 'cuántas respiraciones' },
     invento: {
       nombre: 'Respira conmigo', icono: '🌬️', resumen: 'Te guío la respiración, fase a fase',
       datos: {
-        tecnica: 'Calma', vueltas: 10, vuelta: 1, fase: 0, acabado: false, voz: false,
+        tecnica: 'Calma', coger: 5, aguantar: 0, soltar: 5, esperar: 0, vueltas: 10, vuelta: 1, fase: 0, acabado: false, voz: false,
         tecnicas: [{ nombre: 'Calma', tiempos: [4, 0, 6, 0] }, { nombre: 'Cuadrada', tiempos: [4, 4, 4, 4] }, { nombre: '4-7-8', tiempos: [4, 7, 8, 0] }],
         fases: ['Coge aire', 'Aguanta', 'Suelta', 'Espera'],
       },
-      calculos: { tiempos: 'busca(tecnicas, nombre == tecnica).tiempos' },
+      calculos: { tiempos: "tecnica == 'A mi manera' ? [coger, aguantar, soltar, esperar] : busca(tecnicas, nombre == tecnica).tiempos" },
       cronos: { ritmo: { segundos: 'tiempos[fase]', al_terminar: 'cambia_fase' } },
       acciones: {
         empezar: [{ si: 'acabado', haz: 'de_cero' }, { crono: 'ritmo', orden: 'empieza' }, { si: 'voz', haz: [{ di: '{fases[fase]}' }] }],
@@ -484,7 +457,11 @@ export default [
         { tipo: 'texto', estilo: 'grande', texto: "{acabado ? 'Hecho' : fases[fase]}", tono: "fase == 0 ? 'azul' : fase == 2 ? 'verde' : 'luz'" },
         { tipo: 'crono', crono: 'ritmo', etiqueta: "{acabado ? 'Quédate así un momento' : 'Respiración ' + vuelta + ' de ' + vueltas}", botones: false },
         { tipo: 'fila', piezas: mandos('ritmo') },
-        { tipo: 'opciones', dato: 'tecnica', opciones: 'tecnicas.nombre', al_cambiar: 'de_cero' },
+        { tipo: 'opciones', dato: 'tecnica', opciones: "une(tecnicas.nombre, 'A mi manera')", al_cambiar: 'de_cero' },
+        { tipo: 'grupo', si: "tecnica == 'A mi manera'", piezas: [
+          { tipo: 'contador', dato: 'coger', etiqueta: 'Coger aire (segundos)', min: '1', max: '20' }, { tipo: 'contador', dato: 'aguantar', etiqueta: 'Aguantar', min: '0', max: '20' },
+          { tipo: 'contador', dato: 'soltar', etiqueta: 'Soltar', min: '1', max: '20' }, { tipo: 'contador', dato: 'esperar', etiqueta: 'Esperar', min: '0', max: '20' },
+        ] },
         { tipo: 'contador', dato: 'vueltas', etiqueta: 'Respiraciones', min: '1', max: '60' },
         { tipo: 'interruptor', dato: 'voz', etiqueta: 'Decírtelo en voz alta' },
         { tipo: 'texto', texto: 'Si te mareas, para y respira normal.', estilo: 'nota' },
@@ -494,6 +471,7 @@ export default [
     pruebas: [
       { con: { tecnica: 'Cuadrada', vueltas: 1 }, lee: ['Coge aire', 'Respiración 1 de 1', '00:04'], pasos: [{ pulsa: 'Empezar' }, { espera: 4 }, { lee: ['Aguanta'] }, { espera: 4 }, { espera: 4 }, { lee: ['Espera'] }, { espera: 4 }, { lee: ['Hecho', { efecto: 'suena' }] }, { pulsa: 'Empezar' }, { lee: ['Coge aire'] }] },
       { con: { vueltas: 2 }, lee: ['1 de 2'], pasos: [{ pulsa: 'Empezar' }, { espera: 4 }, { lee: ['Suelta', '00:06'] }, { espera: 6 }, { lee: ['Coge aire', '2 de 2'] }] },
+      { con: { tecnica: 'A mi manera', coger: 5, aguantar: 2, soltar: 7 }, lee: ['00:05', 'Aguantar: 2'], pasos: [{ pon: 'Aguantar', valor: 0 }, { pulsa: 'Empezar' }, { espera: 5 }, { lee: ['Suelta', '00:07'] }] },
     ],
   },
   {
@@ -531,43 +509,11 @@ export default [
     ],
   },
   {
-    id: 'pausa_para_la_vista',
-    pide: [
-      'Me canso los ojos con el ordenador', 'Regla 20 20 20', 'Avísame para descansar la vista', 'Recuérdame mirar lejos cada veinte minutos', 'Paso muchas horas delante de la pantalla', 'Pausas para los ojos en el trabajo',
-    ],
-    para: 'Cada 20 minutos de pantalla, avisa para mirar lejos 20 segundos, y vuelta a empezar solo.',
-    ajusta: { cada: 'minutos de pantalla entre pausas', descanso: 'segundos mirando lejos' },
-    invento: {
-      nombre: 'Descansa la vista', icono: '👀', resumen: 'Cada rato de pantalla, unos segundos mirando lejos',
-      datos: { cada: 20, descanso: 20, mirando: false, pausas: [] },
-      calculos: { de_hoy: 'cuenta(pausas, dia == hoy())' },
-      cronos: { turno: { segundos: 'mirando ? descanso : cada * 60', al_terminar: 'cambia' } },
-      acciones: {
-        cambia: [{ crono: 'turno', orden: 'reinicia' }, { si: 'mirando', haz: [{ anade: 'pausas', fila: { dia: 'hoy()' } }, { pon: 'mirando', valor: 'falso' }, { suena: 'bien' }], sino: [{ pon: 'mirando', valor: 'verdadero' }, { suena: 'campana' }, { vibra: true }, { di: 'Mira algo lejano, a unos seis metros, y parpadea.' }] }, { crono: 'turno', orden: 'empieza' }],
-        empezar: [{ crono: 'turno', orden: 'empieza' }], parar: [{ crono: 'turno', orden: 'para' }],
-        de_cero: [{ crono: 'turno', orden: 'reinicia' }, { pon: 'mirando', valor: 'falso' }],
-      },
-      cuerpo: { forma: 'reloj', crono: 'turno' },
-      pantalla: [
-        { tipo: 'texto', estilo: 'grande', texto: "{mirando ? 'Mira lejos' : 'Rato de pantalla'}", tono: "mirando ? 'verde' : 'normal'" },
-        { tipo: 'crono', crono: 'turno', etiqueta: "Hoy, {de_hoy} {de_hoy == 1 ? 'pausa' : 'pausas'}", botones: false },
-        { tipo: 'fila', piezas: mandos('turno') },
-        { tipo: 'contador', dato: 'cada', etiqueta: 'Cada (minutos)', min: '5', max: '120', paso: 5 },
-        { tipo: 'contador', dato: 'descanso', etiqueta: 'Mirar lejos (segundos)', min: '10', max: '300', paso: 10 },
-        { tipo: 'texto', texto: 'Deja el móvil a la vista, con la pantalla encendida, y te voy avisando.', estilo: 'nota' },
-      ],
-      como_se_usa: 'Dale a empezar y sigue a lo tuyo: yo te aviso.',
-    },
-    pruebas: [
-      { con: { cada: 20, descanso: 30 }, lee: ['20:00', 'Hoy, 0 pausas'], pasos: [{ pulsa: 'Empezar' }, { espera: 1200 }, { lee: ['Mira lejos', '00:30', { efecto: 'di' }] }, { espera: 30 }, { lee: ['Rato de pantalla', '20:00', 'Hoy, 1 pausa'] }] },
-    ],
-  },
-  {
     id: 'estiramientos_guiados',
     pide: [
       'Estiramientos para el cuello', 'Me duele la espalda de estar sentado, unos estiramientos', 'Rutina para estirar las piernas después de correr', 'Estirar al levantarme', 'Cinco minutos de estiramientos en la oficina', 'Ejercicios suaves para la espalda cargada',
     ],
-    para: 'Rutinas cortas de estiramientos guiadas con su tiempo: cuello, espalda o piernas. No sustituye al fisio.',
+    para: 'Aliviar una zona cargada (cuello, espalda o piernas) con unos estiramientos suaves guiados. Para estirar todo el cuerpo antes o después del deporte, estiramientos. No sustituye al fisio.',
     ajusta: { zona: '"Cuello", "Espalda" o "Piernas"', segundos: 'cuánto dura cada estiramiento' },
     invento: {
       nombre: 'Estiramientos', icono: '🤸', resumen: 'Te guío uno a uno, con su tiempo',
@@ -600,35 +546,6 @@ export default [
     },
     pruebas: [
       { con: { zona: 'Piernas', segundos: 30 }, lee: ['Gemelo derecho', '1 de 6', '00:30'], pasos: [{ pulsa: 'Empezar' }, { espera: 30 }, { lee: ['Gemelo izquierdo', '2 de 6', { efecto: 'di' }] }, { espera: 120 }, { lee: ['Mariposa', '6 de 6'] }, { espera: 30 }, { lee: ['¡Hecho!', { efecto: 'celebra' }] }, { pulsa: 'Empezar' }, { lee: ['Gemelo derecho'] }] },
-    ],
-  },
-  {
-    id: 'cepillado_de_dientes',
-    pide: [
-      'Dos minutos para lavarse los dientes', 'Que el niño se cepille bien los dientes', 'Cronómetro de cepillado', 'Avísame para cambiar de lado al cepillarme', 'Lavarnos los dientes como un juego', 'Cuánto tiempo hay que cepillarse',
-    ],
-    para: 'Dos minutos de cepillado, avisando para cambiar de zona de la boca. Vale para niños.',
-    ajusta: { segundos: 'segundos por zona (30 son dos minutos en total)' },
-    invento: {
-      nombre: 'Dientes limpios', icono: '🪥', resumen: 'Dos minutos, zona a zona',
-      datos: { segundos: 30, cual: 0, acabado: false, zonas: ['Arriba a la derecha', 'Arriba a la izquierda', 'Abajo a la izquierda', 'Abajo a la derecha'] },
-      cronos: { cepillo: { segundos: 'segundos', al_terminar: [{ crono: 'cepillo', orden: 'reinicia' }, { si: 'cual < 3', haz: [{ pon: 'cual', valor: 'cual + 1' }, { suena: 'campana' }, { di: '{zonas[cual]}' }, { crono: 'cepillo', orden: 'empieza' }], sino: [{ pon: 'acabado', valor: 'verdadero' }, { celebra: true }, { di: '¡Dientes relucientes!' }] }] } },
-      acciones: {
-        empezar: [{ si: 'acabado', haz: 'de_cero' }, { crono: 'cepillo', orden: 'empieza' }], parar: [{ crono: 'cepillo', orden: 'para' }],
-        de_cero: [{ crono: 'cepillo', orden: 'reinicia' }, { pon: 'cual', valor: '0' }, { pon: 'acabado', valor: 'falso' }],
-      },
-      cuerpo: { forma: 'emoji', emoji: "{acabado ? '😁' : '🦷'}" },
-      pantalla: [
-        { tipo: 'texto', estilo: 'grande', texto: "{acabado ? '¡Relucientes!' : zonas[cual]}", tono: "acabado ? 'verde' : 'luz'" },
-        { tipo: 'crono', crono: 'cepillo', botones: false, si: 'no acabado' },
-        { tipo: 'progreso', valor: 'acabado ? 4 : cual', max: '4', etiqueta: '{acabado ? 4 : cual} de 4 zonas', tono: 'verde' },
-        { tipo: 'fila', piezas: mandos('cepillo') },
-        { tipo: 'contador', dato: 'segundos', etiqueta: 'Segundos por zona', min: '10', max: '60', paso: 5 },
-      ],
-      como_se_usa: 'Pasta en el cepillo y dale a empezar. Te digo cuándo cambiar de lado.',
-    },
-    pruebas: [
-      { con: { segundos: 30 }, lee: ['Arriba a la derecha', '0 de 4 zonas'], pasos: [{ pulsa: 'Empezar' }, { espera: 30 }, { lee: ['Arriba a la izquierda', '1 de 4'] }, { espera: 90 }, { lee: ['¡Relucientes!', '4 de 4', { efecto: 'celebra' }] }, { pulsa: 'De cero' }, { lee: ['0 de 4'] }] },
     ],
   },
   // ---------- diarios ----------
@@ -668,24 +585,24 @@ export default [
       'Apuntar cuándo me duele la cabeza', 'Diario de migrañas', 'Otra vez migraña, apúntalo', 'Cuántos días me ha dolido la cabeza este mes', 'Saber qué me provoca las jaquecas', 'Registro del dolor para el neurólogo',
     ],
     para: 'Apuntar cada dolor de cabeza con su fuerza y posible causa, y contar los días del mes. No diagnostica.',
-    ajusta: { dolores: 'los que ya diga: [{"dia":"$hoy","fuerza":6,"por":"Dormir mal","tome":""}]; fuerza del 1 al 10', causas: 'sus posibles causas, lista de textos' },
+    ajusta: { dolores: 'los que ya diga: [{"dia":"$hoy","fuerza":6,"por":"Dormir mal","tome":"","comido":"queso"}]; fuerza del 1 al 10; comido, qué había comido', causas: 'sus posibles causas, lista de textos' },
     invento: {
       nombre: 'Dolor de cabeza', icono: '🤕', resumen: 'Cuándo te duele, cuánto y qué lo provoca',
       datos: { dolores: [], causas: ['No lo sé', 'Dormir mal', 'Estrés', 'Pantallas', 'Comida o alcohol', 'La regla', 'El tiempo'] },
       calculos: { mes_ultimo: 'filtra(dolores, dia > suma_dias(hoy(), -30) y dia <= hoy())', dias_mes: 'cuenta(unicos(mes_ultimo.dia))', vistas: 'filtra(causas, alguna(mes_ultimo, por == fuera))' },
-      acciones: { copiar_para_el_medico: [{ copia: "Dolores de cabeza\n{junta(mapa(ordena(dolores, dia), fecha(dia) + ': ' + fuerza + ' de 10, ' + minusculas(por) + (tome == '' ? '' : ', tomé ' + tome)), '\n')}" }] },
+      acciones: { copiar_para_el_medico: [{ copia: "Dolores de cabeza\n{junta(mapa(ordena(dolores, dia), fecha(dia) + ': ' + fuerza + ' de 10, ' + minusculas(por) + (tome == '' ? '' : ', tomé ' + tome) + (vacio(comido) ? '' : ', había comido ' + comido)), '\n')}" }] },
       cuerpo: { forma: 'medidor', valor: 'dias_mes', max: '30', texto: "{dias_mes} {dias_mes == 1 ? 'día' : 'días'} de los últimos 30" },
       pantalla: [
-        { tipo: 'formulario', campos: [{ id: 'fuerza', etiqueta: 'Fuerza, 1 a 10', tipo: 'numero', inicial: '5' }, { id: 'dia', etiqueta: 'Día', tipo: 'fecha', inicial: 'hoy()' }, { id: 'por', etiqueta: 'Puede ser por', tipo: 'opciones', opciones: 'causas', inicial: 'causas[0]' }, { id: 'tome', etiqueta: 'Qué tomé', pista: 'Si tomaste algo' }], boton: 'Me duele', al_enviar: [{ anade: 'dolores', fila: { dia: 'dia', fuerza: 'limita(fuerza, 1, 10)', por: 'por', tome: 'tome' } }] },
+        { tipo: 'formulario', campos: [{ id: 'fuerza', etiqueta: 'Fuerza, 1 a 10', tipo: 'numero', inicial: '5' }, { id: 'dia', etiqueta: 'Día', tipo: 'fecha', inicial: 'hoy()' }, { id: 'por', etiqueta: 'Puede ser por', tipo: 'opciones', opciones: 'causas', inicial: 'causas[0]' }, { id: 'tome', etiqueta: 'Qué tomé', pista: 'Si tomaste algo' }, { id: 'comido', etiqueta: 'Qué había comido', obligatorio: false }], boton: 'Me duele', al_enviar: [{ anade: 'dolores', fila: { dia: 'dia', fuerza: 'limita(fuerza, 1, 10)', por: 'por', tome: 'tome', comido: 'comido' } }] },
         { tipo: 'grafico', forma: 'barras', de: 'ordena(vistas, -cuenta(mes_ultimo, por == fuera))', etiqueta: '{fila}', valor: 'cuenta(mes_ultimo, por == fuera)', si: 'cuenta(mes_ultimo) > 1' },
-        { tipo: 'lista', de: 'invierte(ordena(dolores, dia))', texto: '{fecha(dia)}', detalle: "{por}{tome == '' ? '' : ' · tomé ' + tome}", derecha: '{fuerza}/10', tono: "fuerza >= 8 ? 'coral' : 'normal'", quitar: true, vacia: 'Ojalá esto se quede vacío' },
+        { tipo: 'lista', de: 'invierte(ordena(dolores, dia))', texto: '{fecha(dia)}', detalle: "{por}{tome == '' ? '' : ' · tomé ' + tome}{vacio(comido) ? '' : ' · había comido ' + comido}", derecha: '{fuerza}/10', tono: "fuerza >= 8 ? 'coral' : 'normal'", quitar: true, vacia: 'Ojalá esto se quede vacío' },
         { tipo: 'boton', texto: 'Copiar para el médico', haz: 'copiar_para_el_medico', estilo: 'suave', si: 'cuenta(dolores) > 0' },
         { tipo: 'texto', texto: 'Si es repentino y muy fuerte, o distinto a todos los demás, llama al 112.', estilo: 'nota' },
       ],
       como_se_usa: 'Dime «me duele, un seis» y lo apunto con la fecha.',
     },
     pruebas: [
-      { con: { dolores: [{ dia: '$hoy-2', fuerza: 8, por: 'Estrés', tome: 'ibuprofeno' }, { dia: '$hoy-50', fuerza: 4, por: 'Pantallas', tome: '' }] }, lee: ['1 día de los últimos 30', '8/10', 'tomé ibuprofeno'], pasos: [{ envia: 'Me duele', valores: { fuerza: 15, por: 'Estrés' } }, { lee: ['2 días de los últimos 30', '10/10', 'Estrés 2'] }, { envia: 'Me duele' }, { lee: ['2 días de los últimos 30', '5/10', 'No lo sé 1'] }] },
+      { con: { dolores: [{ dia: '$hoy-2', fuerza: 8, por: 'Estrés', tome: 'ibuprofeno' }, { dia: '$hoy-50', fuerza: 4, por: 'Pantallas', tome: '' }] }, lee: ['1 día de los últimos 30', '8/10', 'tomé ibuprofeno'], pasos: [{ envia: 'Me duele', valores: { fuerza: 15, por: 'Estrés', comido: 'queso' } }, { lee: ['2 días de los últimos 30', 'había comido queso', '10/10', 'Estrés 2'] }, { envia: 'Me duele' }, { lee: ['2 días de los últimos 30', '5/10', 'No lo sé 1'] }] },
     ],
   },
   {

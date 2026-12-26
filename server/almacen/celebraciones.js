@@ -212,92 +212,6 @@ export default [
     ],
   },
   {
-    id: 'amigo_invisible',
-    pide: [
-      'Sortea el amigo invisible', 'Amigo invisible de la oficina con 20 euros de tope', 'Que cada uno vea a quién le tiene que regalar sin que lo vean los demás', 'Haz el sorteo del amigo secreto entre Ana, Luis, Eva y Paco',
-      'El amigo invisible, pero que las parejas no se toquen', 'Santa secreto en familia', 'A quién le hago el regalo este año, por sorteo',
-    ],
-    para: 'Sorteo del amigo invisible: pasando el móvil, cada persona ve solo a quién le regala. No sirve para sortear un premio.',
-    ajusta: { gente: 'quiénes participan: [{"nombre":"Ana"}]', tope: 'euros por regalo', juntos: 'parejas que no se pueden tocar: [{"uno":"Ana","otro":"Luis"}]' },
-    invento: {
-      nombre: 'Amigo invisible', icono: '🤫', resumen: 'Cada uno ve a quién regala, sin enseñar los demás',
-      datos: { gente: [], tope: 20, juntos: [], vuelta: [], soy: '', viendo: false, vistos: [] },
-      calculos: {
-        hecho: 'cuenta(vuelta) >= 3 y cuenta(vuelta) == cuenta(gente)',
-        choca: 'alguna(vuelta, contiene(mapa(juntos, uno + \'>\' + otro), fila + \'>\' + vuelta[resto(indice + 1, cuenta(vuelta))]) o contiene(mapa(juntos, otro + \'>\' + uno), fila + \'>\' + vuelta[resto(indice + 1, cuenta(vuelta))]))',
-      },
-      acciones: {
-        sortear: [
-          { vacia: 'vistos' }, { vacia: 'soy' }, { pon: 'viendo', valor: 'falso' }, { pon: 'vuelta', valor: 'baraja(gente.nombre)' },
-          { cada: 'rango(1, 60)', haz: [{ si: 'choca', haz: [{ pon: 'vuelta', valor: 'baraja(gente.nombre)' }] }] },
-          { si: 'choca', haz: [{ vacia: 'vuelta' }, { di: 'Con esas parejas no me sale el sorteo. Quita alguna' }], sino: [{ suena: 'fanfarria' }, { di: 'Sorteo hecho. Id pasando el móvil' }] },
-        ],
-        verlo: [{ si: "soy != ''", haz: [{ pon: 'viendo', valor: 'verdadero' }, { si: 'no contiene(vistos, soy)', haz: [{ anade: 'vistos', valor: 'soy' }] }] }],
-        ocultar: [{ pon: 'viendo', valor: 'falso' }, { vacia: 'soy' }],
-        deshacer_sorteo: [{ vacia: 'vuelta' }, { vacia: 'vistos' }, { vacia: 'soy' }, { pon: 'viendo', valor: 'falso' }],
-      },
-      cuerpo: { forma: 'emoji', emoji: '🎁' },
-      pantalla: [
-        { tipo: 'grupo', si: 'hecho y viendo', piezas: [
-          { tipo: 'texto', texto: '{soy}, le regalas a' }, { tipo: 'texto', estilo: 'grande', texto: '{vuelta[resto(posicion(vuelta, fila == soy) + 1, cuenta(vuelta))]}', tono: 'luz' },
-          { tipo: 'texto', texto: 'Hasta {euros(tope)}', tono: 'suave' },
-          { tipo: 'boton', texto: 'Ocultar y pasar el móvil', haz: 'ocultar', estilo: 'grande' },
-        ] },
-        { tipo: 'grupo', si: 'hecho y no viendo', piezas: [
-          { tipo: 'opciones', dato: 'soy', etiqueta: '¿Quién tiene el móvil?', opciones: 'gente.nombre' },
-          { tipo: 'boton', texto: 'Ver a quién regalo', haz: 'verlo', estilo: 'principal', activo: "soy != ''" },
-          { tipo: 'texto', texto: "{cuenta(vistos) >= cuenta(gente) ? 'Ya lo habéis visto todos' : 'Faltan por mirar: ' + junta(filtra(gente.nombre, no contiene(vistos, fila)))}", tono: 'suave' },
-          { tipo: 'boton', texto: 'Repetir el sorteo', haz: 'deshacer_sorteo', estilo: 'suave' },
-        ] },
-        { tipo: 'grupo', si: 'no hecho', piezas: [
-          { tipo: 'formulario', campos: [{ id: 'nombre', etiqueta: 'Nombre' }], boton: 'Añadir', al_enviar: [{ si: 'no contiene(gente.nombre, nombre)', haz: [{ anade: 'gente', fila: { nombre: 'nombre' } }] }] },
-          { tipo: 'lista', de: 'gente', texto: '{nombre}', quitar: true, vacia: 'Tenéis que ser tres o más' },
-          { tipo: 'boton', texto: 'Sortear', haz: 'sortear', estilo: 'principal', activo: 'cuenta(gente) >= 3' },
-          { tipo: 'contador', dato: 'tope', etiqueta: 'Euros por regalo', min: 0, max: 500, paso: 5 },
-          { tipo: 'grupo', titulo: 'No se pueden tocar', piezas: [
-            { tipo: 'lista', de: 'juntos', texto: '{uno} y {otro}', quitar: true, vacia: 'Por ejemplo, una pareja' },
-            { tipo: 'formulario', si: 'cuenta(gente) >= 3', campos: [{ id: 'uno', etiqueta: 'Uno', tipo: 'opciones', opciones: 'gente.nombre' }, { id: 'otro', etiqueta: 'Otro', tipo: 'opciones', opciones: 'gente.nombre' }], boton: 'Que no se toquen', en: 'juntos' },
-          ] },
-        ] },
-      ],
-      como_se_usa: 'Dime quiénes sois, dale a sortear y pasad el móvil: cada uno ve solo el suyo.',
-    },
-    pruebas: [
-      { con: { gente: ['Ana', 'Luis', 'Eva', 'Paco'], tope: 15, juntos: [{ uno: 'Ana', otro: 'Luis' }] }, lee: ['Ana y Luis', { no: 'le regalas a' }],
-        pasos: [{ pulsa: 'Sortear' }, { lee: ['Faltan por mirar: Ana, Luis, Eva, Paco', { no: 'le regalas a' }] }, { pon: '¿Quién tiene el móvil?', valor: 'Ana' }, { pulsa: 'Ver a quién regalo' }, { lee: ['Ana, le regalas a\nEva|Ana, le regalas a\nPaco', 'Hasta 15 €'] }, { pulsa: 'Ocultar y pasar el móvil' }, { lee: ['Faltan por mirar: Luis, Eva, Paco', { no: 'le regalas a' }] }] },
-      { con: { gente: ['Ana', 'Luis', 'Eva'], juntos: [{ uno: 'Ana', otro: 'Luis' }] }, pasos: [{ pulsa: 'Sortear' }, { lee: [{ efecto: 'di' }, '[Sortear]', { no: 'Faltan por mirar' }] }] },
-      { lee: ['[Sortear] (apagado)'], pasos: [{ envia: 'Añadir', valores: { nombre: 'Rosa' } }, { envia: 'Añadir', valores: { nombre: 'Rosa' } }, { lee: ['1. Rosa', { no: '2. Rosa' }] }] },
-    ],
-  },
-  {
-    id: 'regalos',
-    pide: [
-      'Lista de regalos de Navidad con presupuesto', 'Qué le compro a cada uno y cuánto me gasto', 'Tengo 300 euros para regalos', 'Ideas de regalo para mi padre, mi hermana y los niños',
-      'Qué regalos me faltan por comprar', 'Apunta un perfume para mamá, 45 euros', 'Controlar el gasto en regalos',
-    ],
-    para: 'Los regalos que voy a hacer yo: para quién, qué, cuánto cuesta y si está comprado. No es un regalo entre varios ni un sorteo.',
-    ajusta: { tope: 'euros para todos los regalos', regalos: 'los que diga: [{"para_quien":"Mamá","idea":"Perfume","euros":45}]; idea vacía si no la sabe' },
-    invento: {
-      nombre: 'Regalos', icono: '🎁', resumen: 'Para quién, qué y cuánto llevas gastado',
-      datos: { tope: 200, regalos: [] },
-      calculos: { total: 'suma(regalos, euros)', gastado: 'suma(filtra(regalos, comprado), euros)', faltan: 'cuenta(regalos, no comprado)' },
-      cuerpo: { forma: 'medidor', valor: 'total', max: 'tope', texto: '{euros(total)}' },
-      pantalla: [
-        { tipo: 'fila', piezas: [
-          { tipo: 'cifra', valor: 'euros(abs(tope - total))', etiqueta: "{total > tope ? 'Te pasas' : 'Te quedan'}", tono: "total > tope ? 'coral' : 'luz'" },
-          { tipo: 'cifra', valor: 'faltan', etiqueta: 'Por comprar' }, { tipo: 'cifra', valor: 'euros(gastado)', etiqueta: 'Ya pagado' },
-        ] },
-        { tipo: 'lista', si: 'cuenta(regalos) > 0', de: 'ordena(regalos, comprado ? 1 : 0)', texto: '{para_quien}', detalle: "{idea == '' ? 'Sin idea todavía' : idea}", derecha: "{euros > 0 ? euros(euros) : ''}", marca: 'comprado', quitar: true },
-        { tipo: 'formulario', campos: [{ id: 'para_quien', etiqueta: 'Para quién' }, { id: 'idea', etiqueta: 'Qué', obligatorio: false }, { id: 'euros', etiqueta: 'Euros', tipo: 'numero', inicial: '0', obligatorio: false }], boton: 'Apuntar', al_enviar: [{ anade: 'regalos', fila: { para_quien: 'para_quien', idea: 'idea', euros: 'max(0, numero(euros))', comprado: 'falso' } }] },
-        { tipo: 'contador', dato: 'tope', etiqueta: 'Euros en total', min: 0, max: 10000, paso: 10 },
-      ],
-      como_se_usa: 'Dime «un perfume para mamá, 45 euros» y tócalo cuando lo tengas.',
-    },
-    pruebas: [
-      { con: { tope: 100, regalos: [{ para_quien: 'Mamá', idea: 'Perfume', euros: 45 }, { para_quien: 'Leo' }] }, lee: ['Te quedan: 55 €', 'Por comprar: 2', 'Leo · Sin idea todavía'], pasos: [{ marca: 'Mamá' }, { lee: ['Por comprar: 1', 'Ya pagado: 45 €', '2. [x] Mamá'] }, { envia: 'Apuntar', valores: { para_quien: 'Papá', idea: 'Libro', euros: '60,50' } }, { lee: ['Te pasas: 5,50 €', '105,50 €'] }] },
-    ],
-  },
-  {
     id: 'quien_trae_que',
     pide: [
       'Quién trae qué a la cena', 'Que cada uno traiga algo a la barbacoa', 'Ana pone el postre y Luis el vino', 'Repartir lo que lleva cada invitado',
@@ -445,49 +359,6 @@ export default [
     ],
   },
   {
-    id: 'discurso',
-    pide: [
-      'Tengo que dar un discurso en la boda de mi hermano', 'Ensayar el brindis en tres minutos', 'Ayúdame con unas palabras para el cumpleaños de mi padre', 'Cronometra mi discurso y dime por dónde voy',
-      'Guion para un brindis', 'Que no me enrolle hablando delante de todos', 'Palabras de despedida para una jubilación',
-    ],
-    para: 'Preparar y ensayar un brindis o discurso: qué decir en cada parte y un reloj que dice por dónde vas.',
-    ajusta: { minutos: 'cuánto tiene que durar', partes: 'si da su guion: [{"que":"Saludo","peso":10,"notas":"Gracias por venir"}]; peso, en tanto por ciento' },
-    invento: {
-      nombre: 'Mi discurso', icono: '🎤', resumen: 'Un guion por partes y un reloj para ensayarlo',
-      datos: {
-        minutos: 3,
-        partes: [['Saluda y da las gracias', 10, 'Buenas tardes a todos y gracias por venir.'], ['Di quién eres', 15, 'Para quien no me conozca, soy…'], ['Cuenta una anécdota', 40, 'Una sola, corta y con cariño.'], ['Di lo que admiras', 20, 'Lo que más me gusta de vosotros es…'], ['Brinda', 15, 'Levantad las copas. ¡Por…!']].map(([que, peso, notas]) => ({ que, peso, notas })),
-      },
-      calculos: {
-        todo: 'max(1, suma(partes, peso))', llevas: '(1 - quedan(tiempo) / (max(1, minutos) * 60)) * todo',
-        por: 'min(cuenta(partes) - 1, cuenta(partes, suma(primeros(partes, indice + 1), peso) <= llevas + 0.0001))',
-      },
-      cronos: { tiempo: { segundos: 'max(1, minutos) * 60', al_terminar: [{ vibra: true }, { suena: 'campana' }] } },
-      acciones: {
-        empezar: [{ si: 'quedan(tiempo) <= 0', haz: [{ crono: 'tiempo', orden: 'reinicia' }] }, { crono: 'tiempo', orden: 'empieza' }],
-        parar: [{ crono: 'tiempo', orden: 'para' }], de_cero: [{ crono: 'tiempo', orden: 'reinicia' }],
-      },
-      cuerpo: { forma: 'reloj', crono: 'tiempo' },
-      pantalla: [
-        { tipo: 'crono', crono: 'tiempo', botones: false },
-        { tipo: 'texto', si: 'cuenta(partes) > 0', estilo: 'grande', texto: "{quedan(tiempo) <= 0 ? '¡Tiempo! Un aplauso' : partes[por].que}", tono: 'luz' },
-        { tipo: 'texto', si: 'cuenta(partes) > 0 y quedan(tiempo) > 0', texto: '{partes[por].notas}' },
-        { tipo: 'fila', piezas: [
-          { tipo: 'boton', texto: 'Empezar', haz: 'empezar', estilo: 'principal', si: 'no en_marcha(tiempo)' }, { tipo: 'boton', texto: 'Parar', haz: 'parar', si: 'en_marcha(tiempo)' },
-          { tipo: 'boton', texto: 'De cero', haz: 'de_cero', estilo: 'suave' },
-        ] },
-        { tipo: 'contador', dato: 'minutos', etiqueta: 'Minutos', min: 1, max: 30 },
-        { tipo: 'grupo', titulo: 'Tu guion', piezas: [{ tipo: 'repite', de: 'partes', piezas: [{ tipo: 'campo', dato: 'fila.notas', formato: 'largo', etiqueta: '{indice + 1}. {que}' }] }] },
-      ],
-      como_se_usa: 'Escribe tus notas en cada parte y dale a empezar para ensayarlo.',
-    },
-    pruebas: [
-      // 5 minutos: saludo hasta 0:30, quién eres hasta 1:15, anécdota hasta 3:15
-      { con: { minutos: 5 }, lee: ['05:00', 'Saluda y da las gracias\nBuenas tardes'], pasos: [{ pon: '3. Cuenta una anécdota', valor: 'Lo de la tienda de campaña' }, { pulsa: 'Empezar' }, { espera: 60 }, { lee: ['04:00', 'Di quién eres\nPara quien'] }, { espera: 60 }, { lee: ['03:00', 'Cuenta una anécdota\nLo de la tienda'] }, { espera: 180 }, { lee: ['¡Tiempo!', '00:00', { efecto: 'suena' }] }] },
-      { con: { minutos: 1, partes: [{ que: 'Brindis', peso: 100, notas: '¡Por Pepe!' }] }, lee: ['Brindis\n¡Por Pepe!', '01:00'], pasos: [{ accion: 'empezar' }, { espera: 30 }, { lee: ['00:30'] }] },
-    ],
-  },
-  {
     id: 'uvas_nochevieja',
     pide: [
       'Las doce campanadas de Nochevieja', 'Ensayar las uvas antes de fin de año', 'Que suenen las campanadas para comernos las uvas', 'No me da tiempo a comer las uvas, quiero practicar',
@@ -519,50 +390,6 @@ export default [
     pruebas: [
       { lee: ['Uvas', 'faltan 12 h y 0 min'], pasos: [{ pulsa: 'Que suenen' }, { lee: ['Cuartos', '¡Todavía no comas!'] }, { espera: 9.1 }, { lee: ['Cuartos'] }, { espera: 3 }, { lee: ['texto 1', '¡Una uva!'] }, { espera: 33 }, { lee: ['texto 12', '¡La última!'] }, { espera: 3 }, { lee: ['¡Feliz año nuevo!', { efecto: 'celebra' }] }] },
       { con: { cuartos: false, segundos: 5 }, pasos: [{ accion: 'empezar_campanadas' }, { lee: ['texto 1'] }, { espera: 10.1 }, { lee: ['texto 3'] }, { pulsa: 'Parar' }, { lee: ['Prepara doce uvas'] }] },
-    ],
-  },
-  {
-    id: 'porra_amigos',
-    pide: [
-      'Haz una porra para el partido', 'Porra del Madrid-Barça a dos euros', 'Quién ha acertado el resultado', 'Apunta que Luis dice 2-1 y Ana 0-0',
-      'Apuestas entre amigos para la final', 'Cuánto se lleva el que gane la porra', 'Una quiniela del partido con los del bar',
-    ],
-    para: 'Una porra entre amigos: lo que pronostica cada uno, el resultado y quién se lleva el bote.',
-    ajusta: { local: 'equipo de casa', visitante: 'equipo de fuera', precio: 'euros por persona', porras: 'los pronósticos: [{"quien":"Luis","suyos":2,"otros":1}]; suyos son goles del de casa y otros los del de fuera' },
-    invento: {
-      nombre: 'Porra del partido', icono: '⚽', resumen: 'Los pronósticos, el bote y quién acierta',
-      datos: { local: 'Local', visitante: 'Visitante', precio: 1, porras: [], goles_local: 0, goles_visitante: 0, final: false },
-      calculos: { bote: 'cuenta(porras) * precio', aciertan: 'filtra(porras, suyos == goles_local y otros == goles_visitante)' },
-      acciones: {
-        final_del_partido: [{ pon: 'final', valor: 'verdadero' }, { si: 'cuenta(aciertan) > 0', haz: [{ celebra: true }, { suena: 'fanfarria' }, { di: 'Acierta {junta(aciertan.quien)}' }], sino: [{ di: 'No ha acertado nadie' }] }],
-        gol_local: [{ pon: 'goles_local', valor: 'goles_local + 1' }], gol_visitante: [{ pon: 'goles_visitante', valor: 'goles_visitante + 1' }],
-        otra_porra: [{ vacia: 'porras' }, { vacia: 'goles_local' }, { vacia: 'goles_visitante' }, { pon: 'final', valor: 'falso' }],
-      },
-      cuerpo: { forma: 'texto', texto: '{goles_local}-{goles_visitante}' },
-      pantalla: [
-        { tipo: 'texto', estilo: 'grande', texto: "{final ? (cuenta(aciertan) == 0 ? 'Nadie acierta: bote para la próxima' : '¡Gana ' + junta(aciertan.quien, ' y ') + '!') : local + ' - ' + visitante}", tono: 'luz' },
-        { tipo: 'fila', piezas: [{ tipo: 'cifra', valor: 'euros(bote)', etiqueta: 'Bote' }, { tipo: 'cifra', valor: 'cuenta(aciertan) > 0 ? euros(bote / cuenta(aciertan)) : 0', etiqueta: "{final ? 'Para cada uno' : 'Si acaba así, a cada uno'}", si: 'cuenta(aciertan) > 0' }] },
-        { tipo: 'pestanas', pestanas: [
-          { titulo: 'Porras', piezas: [
-            { tipo: 'formulario', si: 'no final', campos: [{ id: 'quien', etiqueta: 'Quién' }, { id: 'suyos', etiqueta: 'Local', tipo: 'numero', inicial: '0' }, { id: 'otros', etiqueta: 'Visitante', tipo: 'numero', inicial: '0' }], boton: 'Apostar', en: 'porras' },
-            { tipo: 'lista', de: 'porras', texto: '{quien}', derecha: '{suyos}-{otros}', tono: "suyos == goles_local y otros == goles_visitante ? 'verde' : 'normal'", quitar: true, vacia: 'Nadie ha apostado todavía' },
-          ] },
-          { titulo: 'Partido', piezas: [
-            { tipo: 'contador', dato: 'goles_local', etiqueta: '{local}', min: 0, max: 30 }, { tipo: 'contador', dato: 'goles_visitante', etiqueta: '{visitante}', min: 0, max: 30 },
-            { tipo: 'boton', texto: 'Final del partido', haz: 'final_del_partido', estilo: 'principal', si: 'no final', activo: 'cuenta(porras) > 0' }, { tipo: 'boton', texto: 'Otra porra', haz: 'otra_porra', si: 'final' },
-          ] },
-          { titulo: 'Ajustes', piezas: [
-            { tipo: 'fila', piezas: [{ tipo: 'campo', dato: 'local', etiqueta: 'Equipo local' }, { tipo: 'campo', dato: 'visitante', etiqueta: 'Equipo visitante' }] },
-            { tipo: 'contador', dato: 'precio', etiqueta: 'Euros por persona', min: 0, max: 100 },
-          ] },
-        ] },
-      ],
-      como_se_usa: 'Dime «Luis dice dos a uno». Al acabar, pon los goles y dale a final.',
-    },
-    pruebas: [
-      { con: { local: 'Betis', visitante: 'Sevilla', precio: 2, porras: [{ quien: 'Luis', suyos: 2, otros: 1 }, { quien: 'Ana', suyos: 1, otros: 2 }] }, lee: ['Betis - Sevilla', 'Bote: 4 €'],
-        pasos: [{ envia: 'Apostar', valores: { quien: 'Eva', suyos: 2, otros: 1 } }, { pon: 'Betis', valor: 2 }, { pon: 'Sevilla', valor: 1 }, { lee: ['texto 2-1', 'a cada uno: 3 €'] }, { pulsa: 'Final del partido' }, { lee: ['¡Gana Luis y Eva!', 'Para cada uno: 3 €', { efecto: 'celebra' }] }, { pulsa: 'Otra porra' }, { lee: ['0-0', 'Nadie ha apostado'] }] },
-      { con: { porras: [{ quien: 'Leo', suyos: 0, otros: 1 }] }, pasos: [{ accion: 'final_del_partido' }, { lee: ['Nadie acierta'] }] },
     ],
   },
   {
@@ -755,34 +582,6 @@ export default [
     },
     pruebas: [
       { con: { pedidos: [{ nino: 'Leo', que: 'Patinete' }] }, lee: ['Patinete · Para Leo, sin nadie'], pasos: [{ pon: 'Patinete, para Leo', valor: 'Abuelos' }, { lee: ['lo compra Abuelos'] }, { envia: 'A la carta', valores: { que: 'Puzle', nino: 'Ana', lo_trae: 'Tía' } }, { marca: 'Puzle' }, { lee: ['1. [x] Puzle'] }] },
-    ],
-  },
-  {
-    id: 'regalo_en_comun',
-    pide: [
-      'Regalo entre todos para la jubilación de Carmen', 'Hacemos un bote para comprarle una bici', 'A cuánto tocamos para el regalo', 'Quién ha puesto ya su parte del regalo',
-      'Recoger dinero para el detalle de la profe', 'Bote común para el regalo de boda', 'Faltan tres por pagar el regalo',
-    ],
-    para: 'Un regalo que se paga entre varios: a cuánto toca cada uno, quién ha pagado y quién falta.',
-    ajusta: { precio: 'lo que cuesta el regalo', gente: 'quiénes ponen dinero: [{"nombre":"Ana","pagado":true}]' },
-    invento: {
-      nombre: 'Regalo en común', icono: '🎀', resumen: 'A cuánto tocáis y quién falta por pagar',
-      datos: { precio: 50, gente: [] },
-      calculos: { parte_de: 'cuenta(gente) > 0 ? techo(precio * 100 / cuenta(gente)) / 100 : 0', han: 'cuenta(gente, pagado)', recogido: 'min(precio, han * parte_de)', deben: 'filtra(gente, no pagado)' },
-      acciones: { copiar_mensaje: [{ copia: "Para el regalo tocamos a {euros(parte_de)}. {cuenta(deben) == 0 ? 'Ya está todo, ¡gracias!' : 'Faltan ' + junta(deben.nombre) + '.'}" }, { di: 'Mensaje copiado' }] },
-      cuerpo: { forma: 'medidor', valor: 'recogido', max: 'precio', texto: '{euros(recogido)}' },
-      pantalla: [
-        { tipo: 'fila', piezas: [{ tipo: 'cifra', valor: 'euros(parte_de)', etiqueta: 'Tocáis a', tono: 'luz' }, { tipo: 'cifra', valor: 'cuenta(deben)', etiqueta: 'Faltan por pagar' }] },
-        { tipo: 'campo', dato: 'precio', formato: 'numero', etiqueta: 'Precio del regalo' },
-        { tipo: 'lista', si: 'cuenta(gente) > 0', de: 'gente', texto: '{nombre}', marca: 'pagado', quitar: true },
-        { tipo: 'formulario', campos: [{ id: 'nombre', etiqueta: 'Quién pone' }], boton: 'Añadir', al_enviar: [{ anade: 'gente', fila: { nombre: 'nombre', pagado: 'falso' } }] },
-        { tipo: 'boton', texto: 'Copiar mensaje para el grupo', haz: 'copiar_mensaje', activo: 'cuenta(gente) > 0' },
-      ],
-      como_se_usa: 'Dime el precio y quiénes sois, y toca a cada uno cuando pague.',
-    },
-    pruebas: [
-      { con: { precio: 100, gente: ['Ana', 'Luis', 'Eva'] }, lee: ['Tocáis a: 33,34 €', 'Faltan por pagar: 3', 'medidor 0 100 0 0 €'], pasos: [{ marca: 'Ana' }, { lee: ['33,34 €', 'Faltan por pagar: 2'] }, { marca: 'Luis' }, { marca: 'Eva' }, { lee: ['100 €', 'Faltan por pagar: 0'] }, { pulsa: 'Copiar mensaje para el grupo' }, { lee: [{ efecto: 'copia' }] }] },
-      { con: { precio: 0 }, lee: ['Tocáis a: 0 €'] },
     ],
   },
   {

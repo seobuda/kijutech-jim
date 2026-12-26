@@ -616,7 +616,13 @@ const finito = (v) => {
   return Number.isFinite(n) ? n : null;
 };
 
-const entorno = (o = {}) => ({ ahora: o.ahora ?? Date.now(), zona: o.zona, azar: o.azar ?? Math.random, pierde: o.pierde });
+/** De 0 a 1 sin llegar, con el azar bueno del aparato: hay herramientas que inventan contraseñas. */
+const azarBueno = () => {
+  const [a, b] = globalThis.crypto.getRandomValues(new Uint32Array(2));
+  return (a * 2 ** 21 + (b >>> 11)) / 2 ** 53;
+};
+
+const entorno = (o = {}) => ({ ahora: o.ahora ?? Date.now(), zona: o.zona, azar: o.azar ?? azarBueno, pierde: o.pierde });
 
 /** Lo que ven las fórmulas: datos, cálculos (cada uno se calcula una vez) y cronómetros. */
 function contexto(inv, estado, ent, { azar = false, extra } = {}) {

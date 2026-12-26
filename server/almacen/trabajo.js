@@ -116,7 +116,7 @@ export default [
     id: 'cronometro_proyectos',
     pide: [
       'Un cronómetro para cada proyecto, que al tocar uno se pare el otro', 'Mide cuánto tiempo dedico a cada tarea hoy', 'Pon el contador en marcha con el proyecto de la web', 'Como Toggl, pero sencillo',
-      'Quiero saber en qué se me va el día', 'Temporizador de trabajo por cliente en directo', 'Ve contando el tiempo que paso en cada cosa',
+      'Quiero saber en qué trabajos se me va el día', 'Temporizador de trabajo por cliente en directo', 'Ve contando el tiempo que paso en cada cosa',
     ],
     para: 'Medir en directo el tiempo de cada proyecto o tarea, cambiando de uno a otro con un toque. Para apuntar horas a mano y cobrarlas, mejor horas por cliente.',
     ajusta: { proyectos: 'proyectos o tareas: [{"nombre":"Web nueva"}]' },
@@ -684,50 +684,6 @@ export default [
     ],
   },
   {
-    id: 'votacion_ideas',
-    pide: [
-      'Votemos qué idea nos gusta más', 'Votación secreta en el equipo pasando el móvil', 'Tenemos cuatro propuestas y no nos ponemos de acuerdo', 'Que cada uno reparta tres votos entre las ideas', 'Elegir el nombre de la campaña entre todos', 'Votar por puntos en una lluvia de ideas',
-      'Encuesta rápida en la reunión',
-    ],
-    para: 'Elegir entre varias ideas votando en secreto: el móvil pasa de mano en mano y al final salen los resultados. No puntúa por criterios.',
-    ajusta: { ideas: 'ideas u opciones: [{"que":"Campaña de verano"}]', personas: 'cuántas personas votan', votos_cada: 'votos que tiene cada una' },
-    invento: {
-      nombre: 'Votación', icono: '🗳️', resumen: 'Votos secretos y el resultado al final',
-      datos: { ideas: [{ que: 'Idea 1', votos: 0, mios: 0 }, { que: 'Idea 2', votos: 0, mios: 0 }, { que: 'Idea 3', votos: 0, mios: 0 }], personas: 4, votos_cada: 1, turno: 1 },
-      calculos: {
-        acabada: 'turno > personas', puestos: 'suma(ideas, mios)', le_quedan: 'votos_cada - puestos', mejor: 'max(ideas, votos)',
-        ganan: 'filtra(ideas, votos == mejor)',
-      },
-      acciones: {
-        siguiente_persona: [{ si: 'no acabada y puestos > 0', haz: [
-          { cada: 'ideas', haz: [{ pon: 'ideas', fila: 'indice', campo: 'votos', valor: 'votos + mios' }, { pon: 'ideas', fila: 'indice', campo: 'mios', valor: '0' }] },
-          { pon: 'turno', valor: 'turno + 1' },
-          { si: 'acabada', haz: [{ celebra: true }, { suena: 'fanfarria' }, { di: "{cuenta(ganan) == 1 ? 'Gana ' + ganan[0].que : 'Empate entre ' + junta(ganan.que, ' y ')}" }], sino: [{ di: 'Pasa el móvil a la persona {turno}' }] },
-        ] }],
-        votar_de_nuevo: [{ cada: 'ideas', haz: [{ pon: 'ideas', fila: 'indice', campo: 'votos', valor: '0' }, { pon: 'ideas', fila: 'indice', campo: 'mios', valor: '0' }] }, { pon: 'turno', valor: '1' }],
-      },
-      cuerpo: { forma: 'montones', de: 'ideas', valor: 'acabada ? votos : 0', etiqueta: '{que}', texto: "{acabada ? votos : '?'}" },
-      pantalla: [
-        { tipo: 'texto', estilo: 'grande', texto: "{acabada ? (cuenta(ganan) == 1 ? 'Gana ' + ganan[0].que : 'Empate: ' + junta(ganan.que, ' y ')) : 'Vota la persona ' + turno + ' de ' + personas}", tono: "'luz'" },
-        { tipo: 'lista', si: 'no acabada', de: 'ideas', texto: '{que}', derecha: "{mios == 0 ? 'Votar' : mios == 1 ? '1 voto' : mios + ' votos'}", tono: "mios > 0 ? 'verde' : 'normal'", toca: [{ si: 'le_quedan > 0', haz: [{ pon: 'ideas', fila: 'indice', campo: 'mios', valor: 'mios + 1' }], sino: [{ pon: 'ideas', fila: 'indice', campo: 'mios', valor: '0' }] }], quitar: false, vacia: 'Añade las ideas' },
-        { tipo: 'texto', estilo: 'nota', si: 'no acabada', texto: "{le_quedan == 1 ? 'Te queda 1 voto' : le_quedan > 0 ? 'Te quedan ' + le_quedan + ' votos' : 'Listo. Toca una votada para quitarle los votos'}" },
-        { tipo: 'lista', si: 'acabada', de: 'ordena(ideas, 0 - votos)', texto: '{que}', derecha: "{votos == 1 ? '1 voto' : votos + ' votos'}", quitar: false },
-        boton("{turno < personas ? 'Votado: que pase otro' : 'Ver el resultado'}", 'siguiente_persona', 'principal', { si: 'no acabada', activo: 'puestos > 0' }),
-        boton('Votar de nuevo', 'votar_de_nuevo', 'normal', { si: 'acabada' }),
-        { tipo: 'grupo', titulo: 'Preparar', si: 'turno == 1 y puestos == 0', piezas: [
-          { tipo: 'formulario', campos: [{ id: 'que', etiqueta: 'Otra idea' }], boton: 'Añadir', al_enviar: [{ anade: 'ideas', fila: { que: 'que', votos: '0', mios: '0' } }] },
-          { tipo: 'contador', dato: 'personas', etiqueta: 'Personas', min: 1, max: 50 }, { tipo: 'contador', dato: 'votos_cada', etiqueta: 'Votos cada una', min: 1, max: 10 },
-          { tipo: 'lista', de: 'ideas', texto: '{que}', quitar: true, vacia: 'Todavía no hay ideas' },
-        ] },
-      ],
-      como_se_usa: 'Cada persona toca sus favoritas y pasa el móvil. Al final digo cuál gana.',
-    },
-    pruebas: [
-      { con: { ideas: ['Verano', 'Otoño'], personas: 2, votos_cada: 2 }, lee: ['Vota la persona 1 de 2', 'Verano ?'], pasos: [{ toca: 'Verano' }, { toca: 'Otoño' }, { lee: ['Listo', 'Verano ?'] }, { pulsa: 'Votado: que pase otro' }, { lee: ['Vota la persona 2 de 2', { no: '1 voto' }] }, { toca: 'Otoño' }, { pulsa: 'Ver el resultado' }, { lee: ['Gana Otoño', 'Otoño · 2 votos', 'Verano · 1 voto', { efecto: 'celebra' }] }, { pulsa: 'Votar de nuevo' }, { lee: ['Vota la persona 1 de 2', 'Te quedan 2'] }] },
-      { con: { ideas: ['Rojo', 'Azul'], personas: 2 }, pasos: [{ toca: 'Rojo' }, { toca: 'Rojo' }, { toca: 'Azul' }, { pulsa: 'Votado: que pase otro' }, { toca: 'Rojo' }, { pulsa: 'Ver el resultado' }, { lee: ['Empate: Rojo y Azul'] }] },
-    ],
-  },
-  {
     id: 'matriz_riesgos',
     pide: [
       'Qué puede salir mal en el proyecto', 'Matriz de riesgos', 'Apunta los riesgos con su probabilidad y su impacto', 'Análisis de riesgos del lanzamiento', 'Qué problemas pueden aparecer y qué haríamos', 'Mapa de calor de riesgos',
@@ -766,7 +722,7 @@ export default [
       'Apunta los gastos de empresa que tengo que pasar', 'Nota de gastos con tickets y kilometraje', 'Cuánto me debe la empresa por los kilómetros', 'He hecho 120 kilómetros para ver a un cliente', 'Dietas y desplazamientos del trabajo', 'Hoja de gastos para que me los devuelvan',
       'He pagado la comida con el cliente, 45 euros',
     ],
-    para: 'Gastos que adelantas por trabajo (tickets, dietas, kilómetros) y lo que te tienen que devolver. No es para gastos de casa ni entre amigos.',
+    para: 'Gastos que adelantas por trabajo (tickets, dietas y también kilómetros) y lo que te tienen que devolver. Para llevar solo los kilómetros mes a mes, kilometros_trabajo. No es para gastos de casa ni entre amigos.',
     ajusta: { precio_km: 'euros por kilómetro', gastos: 'gastos ya hechos: [{"que":"Comida","tipo":"Comida","euros":45,"dia":"2026-12-20"}]' },
     invento: {
       nombre: 'Gastos de empresa', icono: '🚗', resumen: 'Tickets y kilómetros que te tienen que devolver',
@@ -916,7 +872,7 @@ export default [
       'Qué facturas me deben', 'Controla las facturas emitidas y cuáles están cobradas', 'Qué clientes no me han pagado', 'Apunta una factura de 1500 euros a 30 días', 'Facturas vencidas sin cobrar', 'Seguimiento de cobros de los clientes',
       'Cuánto dinero tengo pendiente de cobrar',
     ],
-    para: 'Facturas ya emitidas: cuáles faltan por cobrar, cuáles han vencido y cuánto suman. No calcula el IVA de una factura nueva.',
+    para: 'Lo que me deben los clientes: facturas ya emitidas, cuáles faltan por cobrar, cuáles han vencido y cuánto suman. Lo que tengo que pagar yo, facturas_vencen. No calcula el IVA de una factura nueva.',
     ajusta: { facturas: 'facturas: [{"cliente":"Café Sol","importe":1500,"vence":"2027-01-20","cobrada":false}]', plazo: 'días de plazo de pago habituales' },
     invento: {
       nombre: 'Facturas por cobrar', icono: '🏦', resumen: 'Lo que te deben, lo vencido y lo cobrado',

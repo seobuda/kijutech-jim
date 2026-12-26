@@ -293,7 +293,7 @@ export default [
   },
   {
     id: 'marcador_varios',
-    pide: ['Un marcador para varios jugadores', 'Lleva los puntos de cada uno', 'Somos cinco jugando, apunta el tanteo', 'Contador de puntos para un juego de mesa', 'Quién va ganando entre Ana, Luis y Marta', 'Suma y resta puntos a cada equipo', 'Tanteador general para lo que sea', 'Marcador a 100 puntos para cuatro'],
+    pide: ['Un marcador para varios jugadores', 'Lleva los puntos de cada uno', 'Somos cinco jugando, apunta el tanteo', 'Contador de puntos para un juego de mesa', 'Quién va ganando entre Ana, Luis y Marta', 'Suma y resta puntos a cada equipo', 'Tanteador general para lo que sea', 'Marcador a 100 puntos para cuatro', 'Los puntos del Scrabble', 'Las vidas de Magic, empezando en 20'],
     para: 'Marcador para cualquier juego o deporte, de dos a muchos jugadores: se suman puntos sueltos o de golpe. Si es un deporte o un juego de cartas con reglas propias, mejor el suyo.',
     ajusta: { jugadores: 'quiénes juegan: [{"nombre":"Ana"}]', meta: 'puntos para ganar; 0 si no hay meta', gana_menos: 'true si gana quien tenga menos puntos' },
     invento: {

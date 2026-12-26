@@ -76,61 +76,12 @@ export default [
     ],
   },
   {
-    id: 'porcentaje_rapido',
-    pide: ['Calcular porcentajes', 'Cuánto es el 15 por ciento de 80', 'Súmale un 21 % a 350', 'Quítale el diez por ciento a esto', 'Qué tanto por ciento es 30 de 120', 'Quiero sacar el porcentaje de una cantidad', '18 de 24 en tanto por ciento'],
-    para: 'Todas las cuentas de un tanto por ciento a la vez, sin explicar la operación: el tanto por ciento de una cantidad, sumarlo, restarlo, quitarlo si ya iba incluido, y qué parte es un número de otro.',
-    ajusta: { tanto: 'el tanto por ciento', de: 'la cantidad a la que se le aplica', parte_a: 'para «qué % es A de B»: A', todo_b: 'para «qué % es A de B»: B' },
-    invento: {
-      nombre: 'Porcentajes', icono: '💯', resumen: 'El tanto por ciento de una cantidad, y todo lo que sale de ahí',
-      datos: { tanto: 20, de: 100, parte_a: 25, todo_b: 200 },
-      calculos: { sale: 'tanto * de / 100' },
-      cuerpo: { forma: 'texto', texto: '{num(sale)}' },
-      pantalla: [
-        fila(num('tanto', 'El … %'), num('de', 'de…')),
-        { tipo: 'lista', de: "[['Sumándolo', de + sale], ['Restándolo', de - sale], ['Si ya iba sumado, sin él', tanto > -100 ? de / (1 + tanto / 100) : 0]]", texto: '{fila[0]}', derecha: '{num(fila[1])}' },
-        { tipo: 'grupo', titulo: 'Qué parte es', piezas: [
-          fila(num('parte_a', 'Este número'), num('todo_b', 'de este otro')),
-          { tipo: 'texto', texto: '{num(parte_a)} de {num(todo_b)} es el {todo_b == 0 ? 0 : pct(parte_a / todo_b * 100)}', tono: 'luz' },
-        ] },
-      ],
-      como_se_usa: 'Pon el tanto por ciento y la cantidad.',
-    },
-    pruebas: [
-      // 21 % de 350 = 73,5; 423,5; 276,5; 350 / 1,21 = 289,26. 30 de 120 = 25 %
-      { con: { tanto: 21, de: 350, parte_a: 30, todo_b: 120 }, lee: ['73,5', '423,5', '276,5', '289,26', '25 %'], pasos: [{ pon: 'El … %', valor: 0 }, { lee: ['Sumándolo · 350', 'texto 0'] }, { pon: 'de este otro', valor: 0 }, { lee: [{ no: '—' }] }, { pon: 'El … %', valor: '12,5' }, { pon: 'de…', valor: -80 }, { lee: ['texto -10', 'Sumándolo · -90'] }] },
-    ],
-  },
-  {
-    id: 'regla_de_tres_rapida',
-    pide: ['Una regla de tres', 'Si 3 kilos cuestan 7 euros, ¿cuánto cuestan 5?', 'Si dos pintores tardan seis días, cuánto tardan tres', 'Calcular en proporción', 'Regla de tres inversa', 'Si 100 gramos son 250 calorías, 40 gramos cuántas son'],
-    para: 'Tres números conocidos y uno que falta, en proporción directa (a más, más) o inversa (a más, menos). Da el resultado sin explicar la cuenta; para estudiar, regla_de_tres.',
-    ajusta: { a: 'el primer número', b: 'lo que corresponde al primero', c: 'el número nuevo', inversa: 'true si a más de uno, menos del otro (obreros y días)' },
-    invento: {
-      nombre: 'Regla de tres', icono: '🔀', resumen: 'Con tres números, sale el cuarto',
-      datos: { a: 2, b: 10, c: 5, inversa: false },
-      calculos: { x: 'inversa ? (c == 0 ? 0 : a * b / c) : (a == 0 ? 0 : b * c / a)' },
-      cuerpo: { forma: 'texto', texto: '{num(x)}' },
-      pantalla: [
-        fila(num('a', 'Si esto…'), num('b', 'es esto…')),
-        num('c', 'entonces esto… es lo de arriba'),
-        { tipo: 'interruptor', dato: 'inversa', etiqueta: 'A más de uno, menos del otro' },
-        { tipo: 'texto', estilo: 'nota', texto: "{(inversa ? c : a) == 0 ? 'Con un cero ahí no se puede calcular.' : inversa ? 'Al revés: el doble de uno es la mitad del otro. Como obreros y días.' : 'El doble de uno es el doble del otro. Como kilos y precio.'}" },
-      ],
-      como_se_usa: 'Dime, por ejemplo, «si tres son siete, cinco cuántos son».',
-    },
-    pruebas: [
-      { con: { a: 3, b: 7, c: 5 }, lee: ['11,67'], pasos: [{ pon: 'Si esto…', valor: 0 }, { lee: ['no se puede calcular', { no: '—' }] }] },
-      // 2 pintores, 6 días → 3 pintores, 4 días
-      { con: { a: 2, b: 6, c: 3, inversa: true }, lee: ['texto 4', 'Como obreros y días'], pasos: [{ pon: 'entonces esto… es lo de arriba', valor: '1,5' }, { lee: ['texto 8'] }, { pon: 'A más de uno, menos del otro' }, { lee: ['texto 4,5'] }] },
-    ],
-  },
-  {
     id: 'conversor_unidades',
-    pide: ['Pasa 5 millas a kilómetros', 'Cuántos centímetros son 6 pulgadas', 'Conversor de unidades', 'Cuánto pesan 150 libras en kilos', 'Tres galones en litros', 'Una hectárea cuántos metros cuadrados son', 'De nudos a kilómetros por hora', 'Convertir pies, yardas, onzas y otras medidas raras'],
-    para: 'Pasar medidas de una unidad a otra: longitud, peso, volumen, superficie y velocidad. Los grados van en temperatura y los gigas en tamano_archivos.',
+    pide: ['Pasa 5 millas a kilómetros', 'Cuántos centímetros son 6 pulgadas', 'Conversor de unidades', 'Cuánto pesan 150 libras en kilos', 'Tres galones en litros', 'Una hectárea cuántos metros cuadrados son', 'De nudos a kilómetros por hora', 'Convertir pies, yardas, onzas y otras medidas raras', 'Las ruedas llevan 32 psi, cuántos bares son'],
+    para: 'Pasar medidas de una unidad a otra: longitud, peso, volumen, superficie, velocidad y presión de las ruedas. Los grados van en temperatura y los gigas en tamano_archivos.',
     ajusta: {
-      cantidad: 'cuánto', clase: '«Longitud», «Peso», «Volumen», «Superficie» o «Velocidad»',
-      de: 'unidad de partida, tal cual: milímetros, centímetros, metros, kilómetros, pulgadas, pies, yardas, millas, millas náuticas · gramos, kilos, toneladas, onzas, libras, arrobas · mililitros, centilitros, litros, metros cúbicos, onzas líquidas, pintas, galones · centímetros cuadrados, metros cuadrados, hectáreas, kilómetros cuadrados, pies cuadrados, acres, campos de fútbol · km por hora, metros por segundo, millas por hora, nudos',
+      cantidad: 'cuánto', clase: '«Longitud», «Peso», «Volumen», «Superficie», «Velocidad» o «Presión»',
+      de: 'unidad de partida, tal cual: milímetros, centímetros, metros, kilómetros, pulgadas, pies, yardas, millas, millas náuticas · gramos, kilos, toneladas, onzas, libras, arrobas · mililitros, centilitros, litros, metros cúbicos, onzas líquidas, pintas, galones · centímetros cuadrados, metros cuadrados, hectáreas, kilómetros cuadrados, pies cuadrados, acres, campos de fútbol · km por hora, metros por segundo, millas por hora, nudos · bares, psi, kilopascales, atmósferas',
       a: 'unidad a la que se pasa, de la misma clase y con esas mismas palabras',
     },
     invento: {
@@ -142,7 +93,8 @@ export default [
           ['Peso', 'gramos', 'g', 0.001], ['Peso', 'kilos', 'kg', 1], ['Peso', 'toneladas', 't', 1000], ['Peso', 'onzas', 'oz', 0.028349523125], ['Peso', 'libras', 'lb', 0.45359237], ['Peso', 'arrobas', '@', 11.502],
           ['Volumen', 'mililitros', 'ml', 0.001], ['Volumen', 'centilitros', 'cl', 0.01], ['Volumen', 'litros', 'l', 1], ['Volumen', 'metros cúbicos', 'm³', 1000], ['Volumen', 'onzas líquidas', 'fl oz', 0.0295735295625], ['Volumen', 'pintas', 'pt', 0.473176473], ['Volumen', 'galones', 'gal', 3.785411784],
           ['Superficie', 'centímetros cuadrados', 'cm²', 0.0001], ['Superficie', 'metros cuadrados', 'm²', 1], ['Superficie', 'hectáreas', 'ha', 10000], ['Superficie', 'kilómetros cuadrados', 'km²', 1000000], ['Superficie', 'pies cuadrados', 'pies²', 0.09290304], ['Superficie', 'acres', 'acres', 4046.8564224], ['Superficie', 'campos de fútbol', '⚽', 7140],
-          ['Velocidad', 'km por hora', 'km/h', 1], ['Velocidad', 'metros por segundo', 'm/s', 3.6], ['Velocidad', 'millas por hora', 'mph', 1.609344], ['Velocidad', 'nudos', 'nudos', 1.852],
+          ['Presión', 'bares', 'bar', 1], ['Presión', 'psi', 'psi', 0.0689475729], ['Presión', 'kilopascales', 'kPa', 0.01], ['Presión', 'atmósferas', 'atm', 1.01325],
+        ['Velocidad', 'km por hora', 'km/h', 1], ['Velocidad', 'metros por segundo', 'm/s', 3.6], ['Velocidad', 'millas por hora', 'mph', 1.609344], ['Velocidad', 'nudos', 'nudos', 1.852],
         ].map(([clase, nombre, sim, factor]) => ({ tipo: clase, nombre, sim, factor })),
       },
       calculos: {
@@ -155,7 +107,7 @@ export default [
       pantalla: [
         num('cantidad', 'Cuánto'),
         { tipo: 'opciones', dato: 'de', opciones: 'estas.nombre' },
-        { tipo: 'opciones', dato: 'clase', etiqueta: 'Qué mides', opciones: ['Longitud', 'Peso', 'Volumen', 'Superficie', 'Velocidad'], al_cambiar: 'cambiar_clase' },
+        { tipo: 'opciones', dato: 'clase', etiqueta: 'Qué mides', opciones: ['Longitud', 'Peso', 'Volumen', 'Superficie', 'Velocidad', 'Presión'], al_cambiar: 'cambiar_clase' },
         { tipo: 'texto', estilo: 'nota', texto: 'Son… (toca la que quieras ver en grande)' },
         { tipo: 'lista', de: 'estas', texto: '{nombre}', derecha: `{num(sale[indice], numero(busca(rango(0, 6), redondea(sale[fuera.indice], fila) == redondea(sale[fuera.indice], 6))))}`, tono: "indice == cual ? 'luz' : 'normal'", toca: [{ pon: 'a', valor: 'nombre' }] },
       ],
@@ -164,6 +116,7 @@ export default [
     pruebas: [
       { con: { cantidad: 5, clase: 'Longitud', de: 'millas', a: 'kilómetros' }, lee: ['texto 8,05 km', 'kilómetros · 8,04672', 'metros · 8046,72', '«millas»'], pasos: [{ pon: 'Cuánto', valor: 1 }, { toca: 'pulgadas' }, { lee: ['63.360 pulg'] }, { pon: 'Qué mides', valor: 'Peso' }, { lee: ['0,001 kg', '«gramos»'] }] },
       { con: { cantidad: 150, clase: 'Peso', de: 'libras', a: 'kilos' }, lee: ['texto 68,04 kg'], pasos: [{ pon: 'Cuánto', valor: 0 }, { lee: ['0 kg', { no: '—' }] }] },
+      { con: { cantidad: 32, clase: 'Presión', de: 'psi', a: 'bares' }, lee: ['texto 2,21 bar'], pasos: [{ toca: 'kilopascales' }, { lee: ['texto 220,63 kPa'] }] },
       { con: { cantidad: 100, clase: 'Velocidad', de: 'nudos', a: 'km por hora' }, lee: ['185,2 km/h', 'metros por segundo · 51,444444'], pasos: [{ toca: 'metros por segundo' }, { lee: ['texto 51,44 m/s'] }] },
     ],
   },
@@ -274,7 +227,7 @@ export default [
           { tipo: 'interruptor', dato: 'nacionales', etiqueta: 'Saltar los nacionales' },
           { tipo: 'formulario', campos: [{ id: 'dia', etiqueta: 'Festivo de tu comunidad o ciudad', tipo: 'fecha' }], boton: 'Añadir', en: 'festivos' },
           { tipo: 'lista', de: 'ordena(festivos, dia)', texto: '{fecha(dia)}', quitar: true, si: 'cuenta(festivos) > 0' },
-          { tipo: 'texto', estilo: 'nota', texto: 'Es orientativo: mira siempre lo que dice el escrito.' },
+          { tipo: 'texto', estilo: 'nota', texto: 'Es orientativo: mira siempre lo que dice el escrito. En los juzgados no suelen contar agosto ni del 24 de diciembre al 6 de enero, y aquí sí se cuentan.' },
         ] },
       ],
       como_se_usa: 'Dime cuándo lo recibiste y cuántos días te dan.',
@@ -331,84 +284,6 @@ export default [
     pruebas: [
       // 38 / 620 · 100 = 6,129; · 1,6 = 9,81 €; 45 / 6,129 · 100 = 734 km; 72 €
       { con: { km: 620, litros: 38, precio: 1.6, deposito: 45 }, lee: ['6,1 L', '9,81 €', '734 km', '72 €', 'Lo normal'], pasos: [{ pon: 'Es eléctrico' }, { pon: 'Litros (o kWh)', valor: 80 }, { lee: ['12,9 kWh', 'Muy eficiente'] }, { pon: 'Kilómetros hechos', valor: 0 }, { lee: ['0,0 kWh', { no: '—' }] }] },
-    ],
-  },
-  {
-    id: 'pintura_pared',
-    pide: ['Cuánta pintura necesito para el salón', 'Voy a pintar una habitación de 4 por 3', 'Litros de pintura para una pared', 'Cuántos botes de pintura compro', 'Quiero pintar el piso, calcula los metros', 'Pintar el dormitorio con dos manos, cuánto gasto'],
-    para: 'Los litros y botes de pintura para paredes y techo de una habitación. Para baldosas, azulejos o suelo, azulejos_suelo.',
-    ajusta: { largo_h: 'metros de largo de la habitación', ancho_h: 'metros de ancho', alto: 'metros de alto', puertas: 'cuántas puertas', ventanas: 'cuántas ventanas', manos: 'cuántas manos', techo_si: 'true si también el techo' },
-    invento: {
-      nombre: 'Pintura para paredes', icono: '🎨', resumen: 'Los litros que necesitas para una habitación',
-      datos: { largo_h: 4, ancho_h: 3, alto: 2.5, puertas: 1, ventanas: 1, manos: 2, techo_si: false, cunde: 10 },
-      calculos: { metros: 'max(0, 2 * (largo_h + ancho_h) * alto - puertas * 1.6 - ventanas * 1.5 + (techo_si ? largo_h * ancho_h : 0))', litros: 'cunde > 0 ? metros * manos / cunde : 0' },
-      cuerpo: { forma: 'texto', texto: '{num(litros, 1)} L' },
-      pantalla: [
-        { tipo: 'texto', estilo: 'titulo', texto: "{litros <= 0 ? 'Pon las medidas' : 'Compra ' + techo(litros / 4) + (techo(litros / 4) == 1 ? ' bote de 4 litros' : ' botes de 4 litros')}", tono: 'luz' },
-        fila(num('largo_h', 'Largo (m)'), num('ancho_h', 'Ancho (m)'), num('alto', 'Alto (m)')),
-        { tipo: 'texto', texto: 'Son {num(metros, 1)} m² que pintar, quitando puertas y ventanas.' },
-        { tipo: 'contador', dato: 'manos', etiqueta: 'Manos', min: 1, max: 5 },
-        { tipo: 'interruptor', dato: 'techo_si', etiqueta: 'Pintar también el techo' },
-        fila({ tipo: 'contador', dato: 'puertas', etiqueta: 'Puertas', min: 0, max: 20 }, { tipo: 'contador', dato: 'ventanas', etiqueta: 'Ventanas', min: 0, max: 20 }),
-        num('cunde', 'Metros que cubre un litro (lo pone el bote)'),
-      ],
-      como_se_usa: 'Dime las medidas de la habitación y cuántas manos vas a dar.',
-    },
-    pruebas: [
-      // 2·7·2,5 = 35 − 1,6 − 1,5 = 31,9 m²; dos manos a 10 m²/L = 6,38 L; con techo, 43,9 → 8,78
-      { con: { largo_h: 4, ancho_h: 3, alto: 2.5, manos: 2 }, lee: ['6,4 L', '31,9 m²', '2 botes'], pasos: [{ pon: 'Pintar también el techo' }, { lee: ['8,8 L', '3 botes'] }, { pon: 'Alto (m)', valor: 0 }, { lee: ['8,9 m²'] }, { pon: 'Metros que cubre un litro (lo pone el bote)', valor: 0 }, { lee: ['0,0 L', 'Pon las medidas'] }] },
-    ],
-  },
-  {
-    id: 'azulejos_suelo',
-    pide: ['Cuántos azulejos necesito para el baño', 'Baldosas para un suelo de 5 por 4', 'Cuántas cajas de tarima compro', 'Alicatar una pared de tres metros', 'Calcula las losetas de 30 por 60', 'Poner parquet en el pasillo, cuántas lamas'],
-    para: 'Cuántas piezas y cajas hacen falta para cubrir un suelo o una pared con azulejos, baldosas o tarima, con el desperdicio de los cortes. Para pintar, pintura_pared.',
-    ajusta: { largo_s: 'metros de largo', ancho_s: 'metros de ancho (o de alto)', pieza_a: 'centímetros de un lado de la pieza', pieza_b: 'centímetros del otro lado', caja: 'piezas por caja', sobra: '% de más para cortes' },
-    invento: {
-      nombre: 'Azulejos y suelos', icono: '🧱', resumen: 'Las piezas y cajas que tienes que comprar',
-      datos: { largo_s: 3, ancho_s: 2.5, pieza_a: 30, pieza_b: 60, caja: 6, sobra: 10 },
-      calculos: { metros: 'max(0, largo_s * ancho_s)', pieza: 'pieza_a * pieza_b / 10000', piezas: 'pieza > 0 ? techo(metros * (1 + sobra / 100) / pieza) : 0', cajas: 'caja > 0 ? techo(piezas / caja) : 0' },
-      cuerpo: { forma: 'texto', texto: '{num(piezas)}' },
-      pantalla: [
-        { tipo: 'texto', estilo: 'titulo', texto: "{piezas == 0 ? 'Pon las medidas' : 'piezas' + (cajas > 0 ? ', en ' + num(cajas) + (cajas == 1 ? ' caja' : ' cajas') : '')}", tono: 'luz' },
-        fila(num('largo_s', 'Largo (m)'), num('ancho_s', 'Ancho o alto (m)')),
-        fila(num('pieza_a', 'Pieza: un lado (cm)'), num('pieza_b', 'El otro (cm)')),
-        fila(num('caja', 'Piezas por caja'), num('sobra', 'De más, para cortes (%)')),
-        { tipo: 'texto', estilo: 'nota', texto: 'Cubres {num(metros)} m². Con un 10 % de más suele bastar; en diagonal, un 15 %.' },
-      ],
-      como_se_usa: 'Dime lo que mide el suelo o la pared y lo que mide cada pieza.',
-    },
-    pruebas: [
-      // 7,5 m² · 1,1 = 8,25 / 0,18 = 45,8 → 46 piezas → 8 cajas de 6
-      { con: { largo_s: 3, ancho_s: 2.5, pieza_a: 30, pieza_b: 60, caja: 6 }, lee: ['texto 46', 'en 8 cajas', '7,5 m²'], pasos: [{ pon: 'De más, para cortes (%)', valor: 0 }, { lee: ['texto 42', 'en 7 cajas'] }, { pon: 'Piezas por caja', valor: 0 }, { lee: [{ no: 'cajas' }] }, { pon: 'El otro (cm)', valor: 0 }, { lee: ['Pon las medidas'] }] },
-    ],
-  },
-  {
-    id: 'gasto_electrodomestico',
-    pide: ['Cuánto gasta de luz el aire acondicionado', 'Lo que cuesta tener la tele encendida', 'Cuánta electricidad consume un radiador de 1500 vatios', 'Cuánto me sube la factura el horno', 'Coste de un aparato al mes', 'Qué gasta más, el calefactor o la secadora', 'Es caro dejar el ordenador puesto todo el día'],
-    para: 'Lo que cuesta en la factura de la luz un aparato según sus vatios y las horas que está encendido.',
-    ajusta: { que: 'qué aparato es', vatios: 'potencia en vatios', horas: 'horas encendido al día', precio: 'euros por kWh' },
-    invento: {
-      nombre: 'Lo que gasta un aparato', icono: '🔌', resumen: 'Lo que te cuesta de luz al mes y al año',
-      datos: {
-        que: 'Radiador', vatios: 1500, horas: 4, precio: 0.15,
-        tipicos: [{ nombre: 'Radiador', w: 1500, h: 4 }, { nombre: 'Aire frío', w: 1000, h: 6 }, { nombre: 'Tele', w: 100, h: 4 }, { nombre: 'Horno', w: 2000, h: 0.5 }, { nombre: 'Nevera', w: 40, h: 24 }, { nombre: 'Ordenador', w: 150, h: 6 }],
-      },
-      calculos: { al_dia: 'max(0, vatios * horas / 1000 * precio)', al_mes: 'al_dia * 365 / 12' },
-      cuerpo: { forma: 'texto', texto: '{euros(al_mes, al_mes < 10 ? 2 : 0)}' },
-      pantalla: [
-        { tipo: 'texto', texto: "{que == '' ? 'Eso' : que}, al mes. Son {euros(al_dia, 2)} al día y {euros(al_dia * 365, 0)} al año." },
-        { tipo: 'deslizador', dato: 'horas', etiqueta: 'Encendido al día', min: 0, max: 24, paso: 0.5, valor: '{num(horas)} h' },
-        fila(num('vatios', 'Vatios'), num('precio', 'Euros por kWh')),
-        { tipo: 'rejilla', de: 'tipicos', columnas: 3, texto: '{nombre}', tono: "nombre == que ? 'luz' : 'normal'", toca: [{ pon: 'que', valor: 'nombre' }, { pon: 'vatios', valor: 'w' }, { pon: 'horas', valor: 'h' }] },
-        { tipo: 'campo', dato: 'que', etiqueta: 'Qué aparato es', pista: 'Secadora' },
-        { tipo: 'texto', estilo: 'nota', texto: 'Los vatios vienen en la etiqueta. El precio, en tu factura.' },
-      ],
-      como_se_usa: 'Elige un aparato o dime los vatios y las horas.',
-    },
-    pruebas: [
-      // 2,2 kW · 5 h · 0,2 € = 2,2 € al día; 803 al año; 66,92 al mes
-      { con: { que: 'Secadora', vatios: 2200, horas: 5, precio: 0.2 }, lee: ['Secadora', '2,20 €', '803 €', 'texto 67 €'], pasos: [{ casilla: 4 }, { lee: ['Nevera, al mes', '0,19 € al día', '70 € al año', 'texto 5,84 €'] }, { pon: 'Encendido al día', valor: 0 }, { lee: ['texto 0,00 €'] }] },
     ],
   },
   {
@@ -524,7 +399,7 @@ export default [
   {
     id: 'estadistica_lista',
     pide: ['La media de estos números', 'Calcula la mediana y la moda', 'Estadística de una lista de datos', 'Desviación típica de unas mediciones', 'Apunto números y me dices el promedio, el más alto y el más bajo', 'Mínimo, máximo y media'],
-    para: 'Media, mediana, moda, máximo, mínimo y desviación de una lista de números. Si unos cuentan más que otros, media_ponderada.',
+    para: 'Media, mediana, moda, máximo, mínimo y desviación de una lista de números. Las notas de clase, sobre todo si unas valen más que otras, en nota_media.',
     ajusta: { numeros: 'los números: [4, 7.5, 9]' },
     invento: {
       nombre: 'Media y más', icono: '📊', resumen: 'La media, la mediana y lo demás de tus números',
@@ -605,30 +480,6 @@ export default [
     },
     pruebas: [
       { con: { escrito: '42' }, lee: ['Binario: 101010', 'Hexadecimal: 2A', 'Octal: 52', 'Decimal: 42'], pasos: [{ pon: 'Está en', valor: 16 }, { pon: 'Tu número', valor: 'ff' }, { lee: ['Decimal: 255', 'Binario: 11111111', 'Octal: 377'] }, { pon: 'Está en', valor: 2 }, { lee: ['solo hay ceros y unos'] }, { pon: 'Tu número', valor: '0' }, { lee: ['Hexadecimal: 0'] }, { pon: 'Tu número', valor: '' }, { lee: ['Escribe un número'] }, { pon: 'Está en', valor: 10 }, { pon: 'Tu número', valor: '536870911' }, { lee: ['Hexadecimal: 1FFFFFFF', 'Binario: 11111111111111111111111111111'] }, { pon: 'Tu número', valor: '1000000000' }, { lee: ['Demasiado grande'] }] },
-    ],
-  },
-  {
-    id: 'media_ponderada',
-    pide: ['El examen vale el 60 % y el trabajo el 40, ¿qué nota tengo?', 'Media ponderada', 'Qué tengo que sacar en el final para aprobar', 'Calcular la nota final con porcentajes', 'Unas notas cuentan más que otras', 'Me falta un examen que vale la mitad, cuánto necesito'],
-    para: 'La media cuando cada nota vale un porcentaje distinto, y lo que hace falta sacar en lo que queda. Si todas cuentan igual, estadistica_lista.',
-    ajusta: { notas: 'las que tiene: [{"que":"Trabajo","nota":7,"peso":40}]; peso en %', meta: 'la nota que quiere' },
-    invento: {
-      nombre: 'Media ponderada', icono: '🎓', resumen: 'Tu nota según lo que vale cada parte, y lo que te falta',
-      datos: { notas: [], meta: 5 },
-      calculos: { pesan: 'suma(notas, peso)', puntos: 'suma(notas, nota * peso)', va: 'pesan > 0 ? puntos / pesan : 0', queda: 'max(0, 100 - pesan)', necesita: 'queda > 0 ? (meta * 100 - puntos) / queda : 0' },
-      cuerpo: { forma: 'texto', texto: "{pesan > 0 ? num(va) : '?'}" },
-      pantalla: [
-        { tipo: 'texto', estilo: 'titulo', texto: "{vacio(notas) ? 'Apunta tu primera nota' : pesan > 100 ? 'Suman ' + pct(pesan) + ': es la media de todas' : queda == 0 ? (va >= meta ? '¡Conseguido!' : 'No llega al ' + num(meta)) : necesita <= 0 ? 'Ya lo tienes, saques lo que saques' : necesita > 10 ? 'Ya no se puede llegar al ' + num(meta) : 'Necesitas un ' + num(techo(necesita * 100) / 100) + ' en el ' + pct(queda) + ' que queda'}", tono: "vacio(notas) ? 'normal' : pesan > 100 ? 'amarillo' : (queda == 0 ? va >= meta : necesita <= 10) ? 'verde' : 'coral'" },
-        { tipo: 'formulario', campos: [{ id: 'que', etiqueta: 'Qué', pista: 'Examen 1', obligatorio: false }, { id: 'nota', etiqueta: 'Nota', tipo: 'numero' }, { id: 'peso', etiqueta: 'Vale el (%)', tipo: 'numero' }], boton: 'Apuntar', al_enviar: [{ anade: 'notas', fila: { que: "que == '' ? 'Nota ' + (cuenta(notas) + 1) : que", nota: 'nota', peso: 'max(0, peso)' } }] },
-        { tipo: 'lista', de: 'notas', texto: '{que}', detalle: 'Vale el {pct(peso)}', derecha: '{num(nota)}', quitar: true, si: 'cuenta(notas) > 0' },
-        { tipo: 'contador', dato: 'meta', etiqueta: 'La nota que quieres', min: 0, max: 10, paso: 0.5 },
-      ],
-      como_se_usa: 'Dime cada nota y cuánto vale.',
-    },
-    pruebas: [
-      // 7 al 40 %: para un 5, (500 − 280) / 60 = 3,67; con un 9 en el 60 %: 8,2
-      { con: { notas: [{ que: 'Trabajo', nota: 7, peso: 40 }] }, lee: ['texto 7', 'Necesitas un 3,67 en el 60 %'], pasos: [{ pon: 'La nota que quieres', valor: 10 }, { lee: ['Ya no se puede llegar al 10'] }, { envia: 'Apuntar', valores: { nota: 9, peso: 60 } }, { lee: ['texto 8,2', 'Nota 2', 'No llega al 10'] }, { pon: 'La nota que quieres', valor: 8 }, { lee: ['¡Conseguido!'] }, { quita: 'Trabajo' }, { lee: ['texto 9', 'en el 40 %'] }] },
-      { con: {}, lee: ['Apunta tu primera nota'], pasos: [{ envia: 'Apuntar', valores: { nota: 5, peso: 0 } }, { lee: [{ no: '—' }] }] },
     ],
   },
   {

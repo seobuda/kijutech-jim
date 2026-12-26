@@ -77,14 +77,14 @@ export default [
     id: 'mascota',
     pide: ['Cuidados de mi perro', 'Cuándo le tocan las vacunas al gato', 'Apunta los paseos y las comidas de Toby', 'Quién ha dado de comer a la mascota hoy', 'Desparasitar a la perra y visitas al veterinario', 'Cartilla del cachorro', 'Llevar el peso de mi conejo'],
     para: 'Una mascota: comidas y paseos de hoy, vacunas y veterinario con su fecha, y el peso.',
-    ajusta: { nombre_mascota: 'cómo se llama', animal: 'un emoji: 🐶 🐱 🐰 🐦 🐹 🐢', comidas: 'comidas al día', paseos: 'paseos al día; 0 si no sale', citas: 'vacunas, desparasitar, veterinario, con fecha AAAA-MM-DD: [{"cita":"Vacuna de la rabia","fecha":"2027-03-01"}]' },
+    ajusta: { nombre_mascota: 'cómo se llama', animal: 'un emoji: 🐶 🐱 🐰 🐦 🐹 🐢', comidas: 'comidas al día', paseos: 'paseos al día; 0 si no sale', quienes: 'quiénes lo sacan o le dan de comer: ["Álex","Mar"]', citas: 'vacunas, desparasitar, veterinario, con fecha AAAA-MM-DD: [{"cita":"Vacuna de la rabia","fecha":"2027-03-01"}]' },
     invento: {
       nombre: 'Mi mascota', icono: '🐾', resumen: 'Comidas, paseos, vacunas y peso',
-      datos: { nombre_mascota: '', animal: '🐶', comidas: 2, paseos: 3, hechos: [], citas: [], pesos: [] },
+      datos: { nombre_mascota: '', animal: '🐶', comidas: 2, paseos: 3, quienes: [], quien_va: '', hechos: [], citas: [], pesos: [] },
       calculos: { ha_comido: "cuenta(hechos, dia == hoy() y tipo_hecho == 'Comida')", ha_salido: "cuenta(hechos, dia == hoy() y tipo_hecho == 'Paseo')", proxima: 'ordena(filtra(citas, fecha >= hoy()), fecha)[0]' },
       acciones: {
-        ha_comido_ya: [{ anade: 'hechos', fila: { tipo_hecho: "'Comida'", dia: 'hoy()', hora_hecho: 'hora()' } }, { suena: 'toque' }],
-        ha_paseado: [{ anade: 'hechos', fila: { tipo_hecho: "'Paseo'", dia: 'hoy()', hora_hecho: 'hora()' } }, { suena: 'toque' }],
+        ha_comido_ya: [{ anade: 'hechos', fila: { tipo_hecho: "'Comida'", dia: 'hoy()', hora_hecho: 'hora()', quien_fue: 'quien_va' } }, { suena: 'toque' }],
+        ha_paseado: [{ anade: 'hechos', fila: { tipo_hecho: "'Paseo'", dia: 'hoy()', hora_hecho: 'hora()', quien_fue: 'quien_va' } }, { suena: 'toque' }],
       },
       cuerpo: { forma: 'emoji', emoji: '{animal}' },
       pantalla: [
@@ -93,7 +93,8 @@ export default [
           Hoy: [
             fila(cifra('Comidas', "ha_comido + ' de ' + comidas", { tono: "ha_comido >= comidas ? 'verde' : 'normal'" }), cifra('Paseos', "ha_salido + ' de ' + paseos", { tono: "ha_salido >= paseos ? 'verde' : 'normal'", si: 'paseos > 0' })),
             fila(boton('Ha comido', 'ha_comido_ya', { estilo: 'principal' }), boton('Ha paseado', 'ha_paseado', { estilo: 'principal', si: 'paseos > 0' })),
-            { tipo: 'lista', de: 'invierte(filtra(hechos, dia == hoy()))', texto: '{tipo_hecho}', derecha: '{hora_hecho}', quitar: true, vacia: 'Hoy todavía nada' },
+            { tipo: 'opciones', dato: 'quien_va', etiqueta: 'Quién se encarga', opciones: 'quienes', si: 'cuenta(quienes) > 0' },
+            { tipo: 'lista', de: 'invierte(filtra(hechos, dia == hoy()))', texto: '{tipo_hecho}', detalle: "{vacio(quien_fue) ? '' : quien_fue}", derecha: '{hora_hecho}', quitar: true, vacia: 'Hoy todavía nada' },
           ],
           Salud: [
             { tipo: 'formulario', campos: [{ id: 'cita', etiqueta: 'Vacuna, pastilla, revisión…' }, { id: 'fecha', etiqueta: 'Cuándo toca', tipo: 'fecha' }], boton: 'Apuntar', en: 'citas' },
@@ -107,6 +108,7 @@ export default [
           Ficha: [
             { tipo: 'campo', dato: 'nombre_mascota', etiqueta: 'Cómo se llama' }, { tipo: 'opciones', dato: 'animal', opciones: ['🐶', '🐱', '🐰', '🐦', '🐹', '🐢'] },
             contador('comidas', 'Comidas al día', '1', '10'), contador('paseos', 'Paseos al día', '0', '10'),
+            { tipo: 'formulario', campos: [{ id: 'persona', etiqueta: 'Quién lo cuida' }], boton: 'Añadir persona', al_enviar: [{ anade: 'quienes', valor: 'persona' }] }, { tipo: 'lista', de: 'quienes', texto: '{fila}', quitar: true, si: 'cuenta(quienes) > 0' },
           ],
         }),
       ],
@@ -114,6 +116,7 @@ export default [
     },
     pruebas: [
       { con: { nombre_mascota: 'Toby', comidas: 2, paseos: 3, citas: [{ cita: 'Vacuna de la rabia', fecha: '$hoy+30' }, { cita: 'Desparasitar', fecha: '$hoy+5' }] }, lee: ['Toby: Desparasitar', '0 de 2', '0 de 3', 'En 30 días'], pasos: [{ pulsa: 'Ha comido' }, { pulsa: 'Ha paseado' }, { pulsa: 'Ha comido' }, { lee: ['2 de 2', '1 de 3'] }, { quita: 'Paseo' }, { lee: ['0 de 3'] }, { envia: 'Apuntar peso', valores: { kilos: 12.4 } }, { lee: ['12,4 kg'] }, { espera: 86400 }, { lee: ['0 de 2'] }] },
+      { con: { quienes: ['Álex', 'Mar'] }, lee: ['Quién se encarga'], pasos: [{ pon: 'Quién se encarga', valor: 'Mar' }, { pulsa: 'Ha paseado' }, { lee: ['1. Paseo · Mar'] }] },
       { con: { animal: '🐱', paseos: 0 }, lee: ['🐱', { no: 'Ha paseado' }], pasos: [{ pulsa: 'Ha comido' }, { lee: ['1 de 2'] }] },
     ],
   },
@@ -181,15 +184,15 @@ export default [
     id: 'averias_casa',
     pide: ['Apunta las averías de casa', 'Se ha roto la persiana y gotea el grifo', 'Reparaciones pendientes y a quién he llamado', 'Cosas por arreglar', 'Chapuzas del piso', 'Cuánto llevo gastado en arreglos', 'Lista de desperfectos para el casero o el seguro'],
     para: 'Lo que se ha roto en casa: si está por avisar, avisado o arreglado, quién viene y cuánto ha costado.',
-    ajusta: { averias: 'lo que falla: [{"averia":"Gotea el grifo","quien":"Fontanero","coste":0,"como_va":"Por avisar"}]; como_va: «Por avisar», «Avisado» o «Arreglado»' },
+    ajusta: { averias: 'lo que falla: [{"averia":"Gotea el grifo","quien":"Fontanero","coste":0,"como_va":"Por avisar","prisa":"Normal"}]; como_va: «Por avisar», «Avisado» o «Arreglado»; prisa: «Urgente», «Normal» o «Sin prisa»' },
     invento: {
       nombre: 'Averías de casa', icono: '🔧', resumen: 'Lo que hay que arreglar y cómo va',
       datos: { averias: [] },
       cuerpo: { forma: 'montones', de: "['Por avisar', 'Avisado', 'Arreglado']", valor: 'cuenta(averias, como_va == fuera)', etiqueta: '{fila}' },
       pantalla: [
-        { tipo: 'formulario', campos: [{ id: 'averia', etiqueta: 'Qué se ha roto' }, { id: 'quien', etiqueta: 'Quién lo arregla', obligatorio: false, pista: 'Nombre o teléfono' }], boton: 'Apuntar', al_enviar: [{ anade: 'averias', fila: { averia: 'averia', quien: 'quien', coste: '0', como_va: "'Por avisar'", dia: 'hoy()' } }] },
-        { tipo: 'repite', de: "ordena(averias, posicion(['Por avisar', 'Avisado', 'Arreglado'], fila == como_va))", piezas: [
-          { tipo: 'texto', texto: "{averia}{quien == '' ? '' : ' · ' + quien}", tono: "como_va == 'Arreglado' ? 'verde' : como_va == 'Avisado' ? 'azul' : 'luz'" },
+        { tipo: 'formulario', campos: [{ id: 'averia', etiqueta: 'Qué se ha roto' }, { id: 'quien', etiqueta: 'Quién lo arregla', obligatorio: false, pista: 'Nombre o teléfono' }, { id: 'prisa', etiqueta: 'Prisa', tipo: 'opciones', opciones: ['Urgente', 'Normal', 'Sin prisa'], inicial: "'Normal'" }], boton: 'Apuntar', al_enviar: [{ anade: 'averias', fila: { averia: 'averia', quien: 'quien', coste: '0', como_va: "'Por avisar'", dia: 'hoy()', prisa: 'prisa' } }] },
+        { tipo: 'repite', de: "ordena(averias, posicion(['Por avisar', 'Avisado', 'Arreglado'], fila == fuera.como_va) * 10 + (prisa == 'Urgente' ? 0 : prisa == 'Sin prisa' ? 2 : 1))", piezas: [
+          { tipo: 'texto', texto: "{averia}{quien == '' ? '' : ' · ' + quien}{prisa == 'Urgente' y como_va != 'Arreglado' ? ' · ¡urgente!' : ''}", tono: "como_va == 'Arreglado' ? 'verde' : como_va == 'Avisado' ? 'azul' : 'luz'" },
           { tipo: 'opciones', dato: 'fila.como_va', opciones: ['Por avisar', 'Avisado', 'Arreglado'] },
           { tipo: 'contador', dato: 'fila.coste', etiqueta: 'Ha costado (€)', min: '0', paso: 10, si: "como_va == 'Arreglado'" },
         ], vacia: 'Nada roto, de momento' },
@@ -200,7 +203,7 @@ export default [
     },
     pruebas: [{
       con: { averias: [{ averia: 'Persiana rota', quien: '', coste: 0, como_va: 'Por avisar' }, { averia: 'Gotea el grifo', quien: 'Fontanero', coste: 0, como_va: 'Avisado' }] }, lee: ['Por avisar 1', 'Avisado 1', 'Arreglado 0', 'Gotea el grifo · Fontanero'],
-      pasos: [{ pon: '', valor: 'Arreglado', cual: 1 }, { lee: ['Arreglado 1'] }, { pon: 'Ha costado (€)', valor: 85.5 }, { lee: ['Gastado en arreglos: 85,50 €'] }, { envia: 'Apuntar', valores: { averia: 'Enchufe suelto' } }, { lee: ['Por avisar 2'] }, { quita: 'Persiana' }, { lee: ['Por avisar 1'] }],
+      pasos: [{ pon: '', valor: 'Arreglado', cual: 1 }, { lee: ['Arreglado 1'] }, { pon: 'Ha costado (€)', valor: 85.5 }, { lee: ['Gastado en arreglos: 85,50 €'] }, { envia: 'Apuntar', valores: { averia: 'Enchufe suelto' } }, { lee: ['Por avisar 2'] }, { quita: 'Persiana' }, { lee: ['Por avisar 1'] }, { envia: 'Apuntar', valores: { averia: 'Fuga de agua', prisa: 'Urgente' } }, { lee: ['Fuga de agua · ¡urgente!'] }],
     }],
   },
   {
@@ -238,27 +241,29 @@ export default [
     id: 'proxima_itv',
     pide: ['Cuándo me toca pasar la ITV', 'Mi coche es de marzo de 2019, a ver cuándo tengo que llevarlo a la inspección técnica', 'Se me ha caducado la ITV', 'Cada cuánto pasa la ITV una moto', 'ITV de la furgoneta', 'Primera inspección de un coche nuevo'],
     para: 'Cuándo toca la próxima ITV según el vehículo y su matriculación, con las reglas de España. No es para revisiones de taller.',
-    ajusta: { vehiculo: '«Coche», «Moto», «Ciclomotor», «Furgoneta» o «Autocaravana»', matriculado: 'fecha de matriculación, AAAA-MM-DD', caduca: 'la fecha límite de la tarjeta o la pegatina, si la sabe, AAAA-MM-DD' },
+    ajusta: { vehiculo: '«Coche», «Moto», «Ciclomotor», «Furgoneta» o «Autocaravana»', matriculado: 'fecha de matriculación, AAAA-MM-DD', caduca: 'la fecha límite de la tarjeta o la pegatina, si la sabe, AAAA-MM-DD', pasada: 'si dice cuándo la pasó y cada cuánto toca, el día que la pasó', cada_meses: 'y cada cuántos meses toca: 12, 24 o 6' },
     invento: {
       nombre: 'Próxima ITV', icono: '🚙', resumen: 'Cuándo toca la inspección, según tu vehículo',
-      datos: { vehiculo: 'Coche', matriculado: '', caduca: '' },
+      datos: { vehiculo: 'Coche', matriculado: '', caduca: '', pasada: '', cada_meses: 12 },
       calculos: {
         meses_itv: "vehiculo == 'Moto' ? rango(48, 720, 24) : vehiculo == 'Ciclomotor' ? rango(36, 720, 24) : vehiculo == 'Furgoneta' ? une([24, 48, 72, 84, 96, 108, 120], rango(126, 720, 6)) : une([48, 72, 96, 120], rango(132, 720, 12))",
-        calculada: "vacio(matriculado) ? '' : suma_meses(matriculado, busca(meses_itv, suma_meses(matriculado, fila) >= hoy()))", cuando: 'vacio(caduca) ? calculada : caduca', faltan: 'vacio(cuando) ? 0 : dias_entre(hoy(), cuando)',
+        calculada: "vacio(matriculado) ? '' : suma_meses(matriculado, busca(meses_itv, suma_meses(matriculado, fila) >= hoy()))", cuando: 'no vacio(caduca) ? caduca : no vacio(pasada) ? suma_meses(pasada, cada_meses) : calculada', faltan: 'vacio(cuando) ? 0 : dias_entre(hoy(), cuando)',
       },
       cuerpo: { forma: 'texto', texto: "{vacio(cuando) ? '🚙' : faltan < 0 ? '¡Ya!' : faltan > 99 ? suelo(faltan / 30.4) + ' meses' : faltan + (faltan == 1 ? ' día' : ' días')}" },
       pantalla: [
         { tipo: 'texto', estilo: 'titulo', texto: "{vacio(cuando) ? 'Pon la fecha de matriculación' : faltan < 0 ? 'Caducó el ' + fecha(cuando) + '. No circules sin pasarla' : 'Tienes hasta el ' + fecha(cuando)}", tono: "vacio(cuando) ? 'normal' : faltan < 0 ? 'coral' : faltan < 30 ? 'luz' : 'verde'" },
         { tipo: 'opciones', dato: 'vehiculo', opciones: ['Coche', 'Moto', 'Ciclomotor', 'Furgoneta', 'Autocaravana'] },
         fila({ tipo: 'campo', dato: 'matriculado', formato: 'fecha', etiqueta: 'Matriculado el' }, { tipo: 'campo', dato: 'caduca', formato: 'fecha', etiqueta: 'Si lo sabes, caduca el' }),
+        fila({ tipo: 'campo', dato: 'pasada', formato: 'fecha', etiqueta: 'O la pasé el' }, { tipo: 'opciones', dato: 'cada_meses', etiqueta: 'Toca cada', opciones: [{ texto: '6 meses', valor: 6 }, { texto: '1 año', valor: 12 }, { texto: '2 años', valor: 24 }], si: 'no vacio(pasada)' }),
         boton('Avísame dentro de {faltan - 20} días', [{ avisa: 'Pide cita para la ITV: tienes hasta el {fecha(cuando)}', minutos: '(faltan - 20) * 1440' }, { di: 'Te aviso con tiempo para pedir cita' }], { si: 'faltan > 20 y faltan <= 50' }),
         { tipo: 'texto', texto: "{vehiculo == 'Moto' ? 'Moto: la primera a los 4 años; después, cada 2.' : vehiculo == 'Ciclomotor' ? 'Ciclomotor: la primera a los 3 años; después, cada 2.' : vehiculo == 'Furgoneta' ? 'Furgoneta (hasta 3.500 kg): la primera a los 2 años; hasta los 6, cada 2; de 6 a 10, cada año; con más de 10, cada 6 meses.' : vehiculo + ': la primera a los 4 años; hasta los 10, cada 2; después, cada año.'}" },
-        { tipo: 'texto', estilo: 'nota', texto: 'Es la fecha que sale contando desde la matriculación. Si la pasaste otro día, manda la de tu tarjeta. Puedes ir hasta un mes antes sin perder días.' },
+        { tipo: 'texto', estilo: 'nota', texto: 'Es la fecha que sale contando desde la matriculación. Si la pasaste otro día, o si es una camper hecha sobre una furgoneta, manda la de tu tarjeta. Puedes ir hasta un mes antes sin perder días.' },
       ],
       como_se_usa: 'Dime qué vehículo es y cuándo se matriculó.',
     },
     pruebas: [
       { con: { vehiculo: 'Coche', matriculado: '$hoy-1400' }, lee: ['Tienes hasta el', 'hasta los 10, cada 2'], pasos: [{ pon: 'Si lo sabes, caduca el', valor: '2020-05-01' }, { lee: ['¡Ya!', 'Caducó el 1 may 2020'] }, { pon: 'Si lo sabes, caduca el', valor: '' }, { lee: ['Tienes hasta el'] }] },
+      { con: { pasada: '2030-03-12', cada_meses: 12 }, lee: ['12 mar 2031'], pasos: [{ pon: 'Toca cada', valor: 24 }, { lee: ['12 mar 2032'] }] },
       { con: { vehiculo: 'Moto', caduca: '$hoy+45' }, lee: ['45 días', 'cada 2'], pasos: [{ pulsa: 'Avísame dentro de 25 días' }, { lee: [{ efecto: 'avisa' }] }] },
       { lee: ['Pon la fecha de matriculación'] },
     ],
@@ -368,7 +373,7 @@ export default [
         emergencias: [
           { quien_es: 'Emergencias', numero_tel: '112', para_que: 'Médicos, bomberos y policía, en toda España' }, { quien_es: 'Toxicología', numero_tel: '91 562 04 20', para_que: 'Intoxicaciones, a cualquier hora' }, { quien_es: 'Policía Nacional', numero_tel: '091', para_que: 'Robos y seguridad en ciudades' },
           { quien_es: 'Guardia Civil', numero_tel: '062', para_que: 'Pueblos y carreteras' }, { quien_es: 'Violencia de género', numero_tel: '016', para_que: 'Gratis; borra la llamada del registro del móvil' }, { quien_es: 'Conducta suicida', numero_tel: '024', para_que: 'Gratis y confidencial, a cualquier hora' },
-          { quien_es: 'Ayuda a niños y adolescentes', numero_tel: '116 111', para_que: 'Fundación ANAR, gratis' }, { quien_es: 'Acoso escolar', numero_tel: '900 018 018', para_que: 'Para alumnos, familias y profesores' }, { quien_es: 'Estafas y seguridad en internet', numero_tel: '017', para_que: 'INCIBE, gratis' },
+          { quien_es: 'Ayuda a niños y adolescentes', numero_tel: '900 20 20 10', para_que: 'Fundación ANAR, gratis y a cualquier hora' }, { quien_es: 'Acoso escolar', numero_tel: '900 018 018', para_que: 'Para alumnos, familias y profesores' }, { quien_es: 'Estafas y seguridad en internet', numero_tel: '017', para_que: 'INCIBE, gratis' },
         ],
       },
       cuerpo: { forma: 'texto', texto: '112' },
@@ -552,29 +557,6 @@ export default [
     pruebas: [{ con: { total_cromos: 4, tengo: [1, 2], repes: [2] }, lee: ['2 de 4', 'Repes: 2', { no: 'Siguientes' }], pasos: [{ casilla: 2 }, { lee: ['3 de 4'] }, { casilla: 2 }, { lee: ['2 de 4'] }, { casilla: 2 }, { casilla: 3 }, { lee: ['4 de 4', { efecto: 'celebra' }] }, { pon: '', valor: 'Repe' }, { casilla: 0 }, { lee: ['Repes: 1, 2'] }, { pon: 'Cuántos tiene la colección', valor: 100 }, { lee: ['4 de 100'] }, { pulsa: 'Siguientes' }, { lee: ['Casillas: 43 44'] }, { pulsa: 'Copiar repes' }, { lee: [{ efecto: 'copia' }] }] }],
   },
   {
-    id: 'objetos_prestados',
-    pide: ['Le he dejado un libro a Marta, que no se me olvide', 'Cosas que he prestado', 'A quién le dejé el taladro', 'Me han dejado un juego y tengo que devolverlo', 'Control de préstamos de discos y juegos', 'Quién tiene mis cosas'],
-    para: 'Objetos prestados y los que han dejado a la persona: a quién, desde cuándo y si se han devuelto. No es para dinero.',
-    ajusta: { prestamos: 'lo prestado; sentido: «Lo he dejado» o «Me lo han dejado»: [{"cosa":"Taladro","persona":"Luis","sentido":"Lo he dejado","desde_dia":"2026-12-01","devuelto":false}]' },
-    invento: {
-      nombre: 'Cosas prestadas', icono: '🤝', resumen: 'Quién tiene lo tuyo y qué tienes que devolver',
-      datos: { prestamos: [] },
-      calculos: { fuera_de_casa: "filtra(prestamos, no devuelto y sentido == 'Lo he dejado')", por_devolver: "filtra(prestamos, no devuelto y sentido == 'Me lo han dejado')", cerrados: 'filtra(prestamos, devuelto)' },
-      cuerpo: { forma: 'balanza', izquierda: 'cuenta(fuera_de_casa)', derecha: 'cuenta(por_devolver)', nombre_izquierda: 'He dejado', nombre_derecha: 'Me han dejado' },
-      pantalla: [
-        { ...grupo('Lo tienen otros', { tipo: 'lista', de: 'fuera_de_casa', texto: '{cosa}', detalle: "{persona}{vacio(desde_dia) ? '' : ', desde el ' + fecha(desde_dia)}", tono: "no vacio(desde_dia) y dias_entre(desde_dia, hoy()) > 60 ? 'coral' : 'normal'", marca: 'devuelto', quitar: true }), si: 'cuenta(fuera_de_casa) > 0' },
-        { ...grupo('Tienes que devolver', { tipo: 'lista', de: 'por_devolver', texto: '{cosa}', detalle: "{persona}{vacio(desde_dia) ? '' : ', desde el ' + fecha(desde_dia)}", tono: "no vacio(desde_dia) y dias_entre(desde_dia, hoy()) > 60 ? 'coral' : 'normal'", marca: 'devuelto', quitar: true }), si: 'cuenta(por_devolver) > 0' },
-        { tipo: 'formulario', campos: [{ id: 'cosa', etiqueta: 'Qué cosa' }, { id: 'persona', etiqueta: 'Quién', obligatorio: true }, { id: 'sentido', etiqueta: 'Cómo ha sido', tipo: 'opciones', opciones: ['Lo he dejado', 'Me lo han dejado'], inicial: "'Lo he dejado'" }], boton: 'Apuntar', al_enviar: [{ anade: 'prestamos', fila: { cosa: 'cosa', persona: 'persona', sentido: 'sentido', desde_dia: 'hoy()', devuelto: 'falso' } }] },
-        { ...grupo('Ya devueltas', { tipo: 'lista', de: 'cerrados', texto: '{cosa}', detalle: '{persona}', marca: 'devuelto', quitar: true }), si: 'cuenta(cerrados) > 0' },
-      ],
-      como_se_usa: 'Dime «le he dejado el taladro a Luis» y táchalo cuando vuelva.',
-    },
-    pruebas: [{
-      con: { prestamos: [{ cosa: 'Taladro', persona: 'Luis', sentido: 'Lo he dejado', desde_dia: '$hoy-70', devuelto: false }] }, lee: ['Lo tienen otros', 'Taladro', 'Luis, desde el', { no: 'Tienes que devolver' }],
-      pasos: [{ envia: 'Apuntar', valores: { cosa: 'Catan', persona: 'Marta', sentido: 'Me lo han dejado' } }, { lee: ['Tienes que devolver', 'Catan'] }, { marca: 'Taladro' }, { lee: ['Ya devueltas', { no: 'Lo tienen otros' }] }, { quita: 'Taladro' }, { lee: [{ no: 'Taladro' }] }],
-    }],
-  },
-  {
     id: 'metronomo',
     pide: ['Un metrónomo', 'Márcame el ritmo a 90 pulsaciones', 'Compás de tres por cuatro para ensayar', 'Quiero practicar con la guitarra a tempo', 'A cuántos bpm va esta canción', 'Que suene un clic a cada pulso'],
     para: 'Marca el pulso para tocar o bailar, con su compás, y mide el de una canción dando toques. No pone música.',
@@ -726,7 +708,7 @@ export default [
   {
     id: 'pintar_habitacion',
     pide: ['Cuánta pintura necesito para el salón', 'Voy a pintar una habitación de 4 por 3', 'Litros de pintura para las paredes', 'Cuántos botes compro para dos manos', 'Pintar el piso, techo incluido', 'Metros cuadrados de pared'],
-    para: 'Litros y botes de pintura según las medidas de la habitación, las puertas y ventanas y las manos.',
+    para: 'Litros y botes de pintura según las medidas de la habitación, las puertas y ventanas y las manos. Para el suelo o los azulejos, baldosas_suelo.',
     ajusta: { largo_m: 'largo en metros', ancho_m: 'ancho en metros', alto_m: 'altura del techo en metros', puertas: 'cuántas puertas', ventanas: 'cuántas ventanas', manos: 'manos de pintura', con_techo: 'true si pinta el techo', rinde: 'metros cuadrados que cubre un litro', bote: 'litros de cada bote' },
     invento: {
       nombre: 'Pintar la habitación', icono: '🎨', resumen: 'Los litros de pintura que hacen falta',
@@ -751,26 +733,32 @@ export default [
   },
   {
     id: 'baldosas_suelo',
-    pide: ['Cuántas baldosas necesito', 'Azulejos para el baño, cuántas cajas compro', 'Poner tarima en un cuarto de 12 metros', 'Suelo laminado, cuánto pido contando los recortes', 'Alicatar la cocina con piezas de 20 por 20', 'Metros de suelo que hay que comprar'],
-    para: 'Piezas y cajas de baldosa, azulejo o tarima para una superficie, con lo que se pierde en cortes.',
-    ajusta: { largo_m: 'largo en metros', ancho_m: 'ancho (o alto, si es pared) en metros', pieza_largo: 'largo de la pieza en centímetros', pieza_ancho: 'ancho de la pieza en centímetros', merma: 'porcentaje de más por los cortes', caja_m2: 'metros cuadrados que trae la caja; 0 si no se sabe', precio_m2: 'precio del metro cuadrado; 0 si no se sabe' },
+    pide: ['Cuántas baldosas necesito', 'Azulejos para el baño, cuántas cajas compro', 'Poner tarima en un cuarto de 12 metros', 'Suelo laminado, cuánto pido contando los recortes', 'Alicatar la cocina con piezas de 20 por 20', 'Metros de suelo que hay que comprar', 'Baldosas para 12 metros cuadrados, con un diez por ciento de más'],
+    para: 'Piezas y cajas de baldosa, azulejo o tarima para una superficie, con lo que se pierde en cortes. Para pintar, pintar_habitacion.',
+    ajusta: { metros_ya: 'metros cuadrados, si los da en vez de las medidas; 0 si no', largo_m: 'largo en metros', ancho_m: 'ancho (o alto, si es pared) en metros', pieza_largo: 'largo de la pieza en centímetros', pieza_ancho: 'ancho de la pieza en centímetros', merma: 'porcentaje de más por los cortes', caja_piezas: 'piezas que trae la caja; 0 si no se sabe', caja_m2: 'metros cuadrados que trae la caja; 0 si no se sabe', precio_m2: 'precio del metro cuadrado; 0 si no se sabe' },
     invento: {
       nombre: 'Suelo y azulejos', icono: '🔲', resumen: 'Las piezas y cajas que hay que comprar',
-      datos: { largo_m: 4, ancho_m: 3, pieza_largo: 60, pieza_ancho: 60, merma: 10, caja_m2: 0, precio_m2: 0 },
-      calculos: { superficie: 'largo_m * ancho_m', con_merma: 'redondea(superficie * (1 + merma / 100), 3)', piezas_n: 'techo(redondea(con_merma * 10000 / (pieza_largo * pieza_ancho), 4))', cajas_n: 'caja_m2 > 0 ? techo(redondea(con_merma / caja_m2, 4)) : 0' },
-      cuerpo: { forma: 'texto', texto: "{caja_m2 > 0 ? cajas_n + (cajas_n == 1 ? ' caja' : ' cajas') : piezas_n + (piezas_n == 1 ? ' pieza' : ' piezas')}" },
+      datos: { metros_ya: 0, largo_m: 4, ancho_m: 3, pieza_largo: 60, pieza_ancho: 60, merma: 10, caja_piezas: 0, caja_m2: 0, precio_m2: 0 },
+      calculos: {
+        superficie: 'metros_ya > 0 ? metros_ya : largo_m * ancho_m', con_merma: 'redondea(superficie * (1 + merma / 100), 3)', piezas_n: 'techo(redondea(con_merma * 10000 / (pieza_largo * pieza_ancho), 4))',
+        por_cajas: 'caja_m2 > 0 o caja_piezas > 0', cajas_n: 'caja_m2 > 0 ? techo(redondea(con_merma / caja_m2, 4)) : caja_piezas > 0 ? techo(piezas_n / caja_piezas) : 0',
+      },
+      cuerpo: { forma: 'texto', texto: "{por_cajas ? cajas_n + (cajas_n == 1 ? ' caja' : ' cajas') : piezas_n + (piezas_n == 1 ? ' pieza' : ' piezas')}" },
       pantalla: [
-        fila(cifra('Piezas', 'piezas_n', { tono: 'luz', si: 'caja_m2 > 0' }), cifra('Metros', "num(redondea(con_merma, 1)) + ' m²'", { detalle: 'con los cortes' }), cifra('Precio', 'euros((caja_m2 > 0 ? cajas_n * caja_m2 : con_merma) * precio_m2)', { si: 'precio_m2 > 0' })),
-        fila(contador('largo_m', 'Largo (m)', '0', '100', { paso: 0.1 }), contador('ancho_m', 'Ancho (m)', '0', '100', { paso: 0.1 })),
+        fila(cifra('Piezas', 'piezas_n', { tono: 'luz', si: 'por_cajas' }), cifra('Metros', "num(redondea(con_merma, 1)) + ' m²'", { detalle: 'con los cortes' }), cifra('Precio', 'euros((caja_m2 > 0 ? cajas_n * caja_m2 : con_merma) * precio_m2)', { si: 'precio_m2 > 0' })),
+        fila(contador('largo_m', 'Largo (m)', '0', '100', { paso: 0.1, si: 'metros_ya <= 0' }), contador('ancho_m', 'Ancho (m)', '0', '100', { paso: 0.1, si: 'metros_ya <= 0' })),
+        { tipo: 'campo', dato: 'metros_ya', formato: 'numero', etiqueta: "{metros_ya > 0 ? 'Metros cuadrados' : 'O pon los metros cuadrados'}" },
         fila(contador('pieza_largo', 'Pieza, largo (cm)', '1', '300', { paso: 5 }), contador('pieza_ancho', 'Pieza, ancho (cm)', '1', '300', { paso: 5 })),
         contador('merma', 'De más, por los cortes (%)', '0', '50'),
-        fila({ tipo: 'campo', dato: 'caja_m2', formato: 'numero', etiqueta: 'm² por caja', pista: 'Si lo sabes' }, { tipo: 'campo', dato: 'precio_m2', formato: 'numero', etiqueta: 'Euros el m²' }),
+        fila({ tipo: 'campo', dato: 'caja_piezas', formato: 'numero', etiqueta: 'Piezas por caja' }, { tipo: 'campo', dato: 'caja_m2', formato: 'numero', etiqueta: 'm² por caja', pista: 'Si lo sabes' }, { tipo: 'campo', dato: 'precio_m2', formato: 'numero', etiqueta: 'Euros el m²' }),
         { tipo: 'texto', estilo: 'nota', texto: 'Un 10 % de más si va recto; un 15 % en diagonal o en espiga. Guarda siempre alguna de repuesto.' },
       ],
       como_se_usa: 'Dime lo que mide el sitio y el tamaño de la pieza.',
     },
     pruebas: [
       { con: { largo_m: 4, ancho_m: 3, pieza_largo: 60, pieza_ancho: 60, merma: 10, caja_m2: 1.44, precio_m2: 20 }, lee: ['10 cajas', 'Piezas: 37', '13,2 m²', '288 €'], pasos: [{ pon: 'm² por caja', valor: 0 }, { lee: ['(cuerpo: texto 37 piezas)', '264 €'] }, { pon: 'De más, por los cortes (%)', valor: 0 }, { lee: ['34 piezas', '240 €'] }] },
+      // 12 m² y un 10 % son 13,2; entre 0,09 cada pieza, 146,7: 147 piezas, 10 cajas de 15
+      { con: { metros_ya: 12, pieza_largo: 30, pieza_ancho: 30, merma: 10, caja_piezas: 15 }, lee: ['10 cajas', 'Piezas: 147', '13,2 m²', { no: 'Largo (m)' }] },
       { con: { largo_m: 0 }, lee: ['0 piezas', { no: 'Precio' }, { no: 'cajas' }], pasos: [{ pon: 'Largo (m)', valor: 1 }, { pon: 'm² por caja', valor: 1.44 }, { lee: ['3 cajas', 'Piezas: 10'] }] },
     ],
   },
@@ -800,34 +788,10 @@ export default [
     ],
   },
   {
-    id: 'cajas_mudanza',
-    pide: ['Nos mudamos, quiero saber qué hay en cada caja', 'Inventario de cajas de la mudanza', 'En qué caja metí los cubiertos', 'Numerar las cajas y apuntar lo que llevan', 'Organizar el trastero por cajas', 'Buscar algo entre las cajas guardadas'],
-    para: 'Cajas numeradas de una mudanza o un trastero, con lo que lleva cada una y un buscador.',
-    ajusta: { cajas: 'las cajas: [{"numero_caja":1,"sala":"Cocina","lleva_dentro":"Cubiertos y sartenes","abierta":false}]', salas: 'las habitaciones: ["Cocina","Salón"]' },
-    invento: {
-      nombre: 'Cajas de la mudanza', icono: '📦', resumen: 'Qué hay en cada caja y dónde va',
-      datos: { cajas: [], salas: ['Cocina', 'Salón', 'Dormitorio', 'Baño', 'Trastero', 'Otros'], buscar: '' },
-      calculos: { siguiente_n: 'max(cajas, numero_caja) + 1', vistas: 'ordena(filtra(cajas, vacio(buscar) o contiene(lleva_dentro, buscar) o contiene(sala, buscar)), numero_caja)', abiertas: 'cuenta(cajas, abierta)' },
-      cuerpo: { forma: 'texto', texto: "{no vacio(buscar) y cuenta(vistas) == 1 ? 'Caja ' + vistas[0].numero_caja : cuenta(cajas) == 0 ? '📦' : cuenta(cajas) + (cuenta(cajas) == 1 ? ' caja' : ' cajas')}" },
-      pantalla: [
-        { tipo: 'formulario', campos: [{ id: 'lleva_dentro', etiqueta: 'Qué lleva la caja nueva' }, { id: 'sala', etiqueta: 'Dónde va', tipo: 'opciones', opciones: 'salas' }], boton: 'Cerrar caja', al_enviar: [{ anade: 'cajas', fila: { numero_caja: 'siguiente_n', sala: 'sala', lleva_dentro: 'lleva_dentro', abierta: 'falso' } }, { vacia: 'buscar' }, { di: 'Es la caja {siguiente_n - 1}' }] },
-        { tipo: 'campo', dato: 'buscar', etiqueta: '¿Dónde está…?', pista: 'cubiertos', si: 'cuenta(cajas) > 1' },
-        { tipo: 'lista', de: 'vistas', texto: '{numero_caja}. {lleva_dentro}', detalle: '{sala}', marca: 'abierta', quitar: true, vacia: "{cuenta(cajas) == 0 ? 'Escribe el número en la caja con rotulador' : 'Eso no está en ninguna caja'}" },
-        { tipo: 'progreso', valor: 'abiertas', max: 'cuenta(cajas)', etiqueta: '{abiertas} ya abiertas en la casa nueva', si: 'abiertas > 0' },
-        grupo('Habitaciones', { tipo: 'formulario', campos: [{ id: 'otra_sala', etiqueta: 'Otra habitación' }], boton: 'Añadir', al_enviar: [{ si: 'no contiene(salas, otra_sala)', haz: [{ anade: 'salas', valor: 'otra_sala' }] }] }),
-      ],
-      como_se_usa: 'Dime qué metes en cada caja y yo le pongo número. Luego pregúntame dónde está algo.',
-    },
-    pruebas: [{
-      con: { cajas: [{ numero_caja: 1, sala: 'Cocina', lleva_dentro: 'Cubiertos y sartenes', abierta: false }, { numero_caja: 2, sala: 'Salón', lleva_dentro: 'Libros', abierta: false }] }, lee: ['2 cajas', '1. Cubiertos y sartenes'],
-      pasos: [{ envia: 'Cerrar caja', valores: { lleva_dentro: 'Lámparas', sala: 'Salón' } }, { lee: ['3 cajas', '3. Lámparas', { efecto: 'di' }] }, { pon: '¿Dónde está…?', valor: 'cubiertos' }, { lee: ['Caja 1', { no: 'Libros' }] }, { pon: '¿Dónde está…?', valor: 'gato' }, { lee: ['no está en ninguna caja'] }, { pon: '¿Dónde está…?', valor: '' }, { marca: 'Libros' }, { lee: ['1 ya abiertas', '33 %'] }],
-    }],
-  },
-  {
     id: 'consumo_aparatos',
-    pide: ['Cuánto gasta el aire acondicionado al mes', 'Qué aparato me sube más la factura de la luz', 'Consumo del radiador eléctrico cuatro horas al día', 'Cuánto cuesta poner el horno', 'Calcular el gasto eléctrico de cada electrodoméstico', 'Ahorrar en luz'],
-    para: 'Lo que cuesta al mes cada aparato eléctrico según sus vatios y las horas que se usa. No lee el contador.',
-    ajusta: { aparatos: 'los aparatos, con sus vatios y horas al día: [{"aparato":"Radiador","vatios":1500,"horas":4}]', precio_kwh: 'euros por kWh' },
+    pide: ['Cuánto gasta el aire acondicionado al mes', 'Qué aparato me sube más la factura de la luz', 'Consumo del radiador eléctrico cuatro horas al día', 'Cuánto cuesta poner el horno', 'Calcular el gasto eléctrico de cada electrodoméstico', 'Ahorrar en luz', 'Un calefactor de 2000 vatios encendido 3 horas al día, qué me sale', 'Lo que cuesta tener la tele o el ordenador encendidos'],
+    para: 'Lo que cuesta de luz, al mes y al año, uno o varios aparatos eléctricos según sus vatios y las horas que se usan. Para la lectura del contador, lectura_contador.',
+    ajusta: { aparatos: 'los aparatos que diga, con sus vatios (si no los dice, los normales de ese aparato) y horas al día: [{"aparato":"Radiador","vatios":1500,"horas":4}]', precio_kwh: 'euros por kWh: 18 céntimos es 0.18' },
     invento: {
       nombre: 'Gasto de los aparatos', icono: '💡', resumen: 'Lo que cuesta al mes cada aparato',
       datos: {

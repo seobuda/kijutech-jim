@@ -183,7 +183,7 @@ export default [
         fila(numero('importe', 'Precio'), cifra('IVA', 'euros(cuota)')),
         { tipo: 'opciones', dato: 'precio_es', etiqueta: 'Ese precio es', opciones: ['Sin IVA', 'Con IVA'] },
         { tipo: 'opciones', dato: 'iva', etiqueta: 'Tipo', opciones: [{ texto: '21 %', valor: 21 }, { texto: '10 %', valor: 10 }, { texto: '4 %', valor: 4 }, { texto: 'IGIC 7 %', valor: 7 }] },
-        { tipo: 'texto', estilo: 'nota', texto: "{iva == 21 ? 'General: ropa, tecnología, luz, reparaciones, casi todo.' : iva == 10 ? 'Reducido: bares, hoteles, transporte y la mayoría de alimentos.' : iva == 4 ? 'Superreducido: pan, leche, huevos, fruta, verdura, libros y medicinas.' : iva == 7 ? 'El general de Canarias, que no tiene IVA.' : 'Al ' + pct(iva)}" },
+        { tipo: 'texto', estilo: 'nota', texto: "{iva == 21 ? 'General: ropa, tecnología, muebles, casi todo.' : iva == 10 ? 'Reducido: bares, hoteles, transporte y la mayoría de alimentos.' : iva == 4 ? 'Superreducido: pan, leche, huevos, fruta, verdura, libros y medicinas.' : iva == 7 ? 'El general de Canarias, que no tiene IVA.' : 'Al ' + pct(iva)}" },
       ],
       como_se_usa: 'Escribe un precio y di si lleva ya el IVA.',
     },
@@ -529,7 +529,7 @@ export default [
     pide: [
       'Avísame de las facturas que tengo que pagar', 'Recibos y fechas de vencimiento', 'Tengo que pagar el seguro el día 15, apúntalo', 'Qué pagos me vienen pronto', 'Calendario de pagos de impuestos y recibos', 'Que no se me pase pagar el IBI',
     ],
-    para: 'Pagos con fecha límite: cuáles vencen pronto, con aviso el día antes, y cuáles están pagados. Para cuotas de plataformas y cuánto suman, suscripciones.',
+    para: 'Lo que tengo que pagar yo, con fecha límite: qué vence pronto, con aviso el día antes, y qué está pagado. Lo que me deben los clientes, facturas_cobros; cuotas de plataformas y cuánto suman, suscripciones.',
     ajusta: { pagos: 'los pagos: [{"que":"Seguro","euros":320,"vence":"AAAA-MM-DD","repite_":"No"}]; repite_ es No, Cada mes o Cada año' },
     invento: {
       nombre: 'Pagos con fecha', icono: '📅', resumen: 'Lo que tienes que pagar y cuándo vence',
@@ -565,10 +565,10 @@ export default [
   {
     id: 'cambio_divisas',
     pide: [
-      'Cambia de euros a dólares', 'Conversor de divisas', 'Cuánto son 5000 yenes en euros si el cambio está a 160', 'Estoy en Londres, pásame las libras a euros', 'Calculadora de moneda para el viaje', 'A cuánto me sale en euros con la comisión de la tarjeta',
+      'Cambia de euros a dólares', 'Conversor de divisas', 'Cuánto son 5000 yenes en euros si el cambio está a 160', 'Estoy en Londres, pásame las libras a euros', 'Calculadora de moneda para el viaje', 'A cuánto me sale en euros con la comisión de la tarjeta', 'El euro está a 1,08, calcula', 'Una chuleta de precios en coronas, que me lío con los de allí',
     ],
     para: 'Pasar de euros a otra moneda y al revés con el cambio apuntado a mano. No sabe el cambio de hoy.',
-    ajusta: { moneda: 'nombre de la moneda en plural: «dólares»', cambio: 'cuántas unidades dan por 1 euro', importe: 'cuánto quiere pasar', desde: '«A euros» o «Desde euros»', comision: 'comisión del banco en %' },
+    ajusta: { moneda: 'nombre de la moneda en plural: «dólares»', cambio: 'cuántas unidades dan por 1 euro (si dice cuántos euros vale la moneda, 1 dividido por eso); 0 si no lo dice', importe: 'cuánto quiere pasar', desde: '«A euros» o «Desde euros»', comision: 'comisión del banco en %' },
     invento: {
       nombre: 'Cambio de moneda', icono: '💱', resumen: 'Pasa a euros, y al revés, con el cambio que pongas',
       datos: { moneda: 'dólares', cambio: 0, importe: 10, desde: 'A euros', comision: 0 },
@@ -751,26 +751,28 @@ export default [
   {
     id: 'colecta_regalo',
     pide: [
-      'Colecta para el regalo de Marta', 'Quién ha puesto dinero para el regalo', 'Somos ocho para un regalo de 120 euros', 'Recoger dinero entre los compañeros de trabajo', 'Un regalo entre todos, a cuánto tocamos y quién falta por pagar', 'Juntar dinero para el profe de fin de curso',
+      'Colecta para el regalo de Marta', 'Quién ha puesto dinero para el regalo', 'Somos ocho para un regalo de 120 euros', 'Recoger dinero entre los compañeros de trabajo', 'Un regalo entre todos, a cuánto tocamos y quién falta por pagar', 'Juntar dinero para el profe de fin de curso', 'Ponemos diez euros cada uno para la jubilación de Paco',
     ],
     para: 'Un regalo o compra entre varios: a cuánto toca cada uno y quién ha pagado ya. No es para llevar ideas de regalos (regalos_pendientes) ni un bote del que se va gastando (bote_comun).',
-    ajusta: { regalo: 'qué es o para quién, corto', precio: 'lo que cuesta', gente: 'quiénes ponen: [{"nombre":"Ana","pagado":false}]' },
+    ajusta: { regalo: 'qué es o para quién, corto', precio: 'lo que cuesta; 0 si no lo dice', cada_uno: 'si ya está fijado lo que pone cada uno, los euros; 0 si se reparte el precio', gente: 'quiénes ponen: [{"nombre":"Ana","pagado":false}]; si solo dice cuántos, «Persona 1», «Persona 2»…' },
     invento: {
       nombre: 'Regalo entre todos', icono: '🎁', resumen: 'A cuánto toca cada uno y quién falta por pagar',
-      datos: { regalo: '', precio: 0, gente: [] },
-      calculos: { toca_a: 'cuenta(gente) > 0 ? techo(precio / cuenta(gente) * 100) / 100 : precio', pagan: 'cuenta(gente, pagado)', faltan: 'cuenta(gente) - pagan' },
-      cuerpo: { forma: 'medidor', valor: 'pagan', max: 'cuenta(gente)', texto: '{euros(min(precio, pagan * toca_a))} de {euros(precio)}' },
+      datos: { regalo: '', precio: 0, cada_uno: 0, gente: [] },
+      calculos: { toca_a: 'cada_uno > 0 ? cada_uno : cuenta(gente) > 0 ? techo(precio / cuenta(gente) * 100) / 100 : precio', en_total: 'precio > 0 ? precio : cada_uno * cuenta(gente)', pagan: 'cuenta(gente, pagado)', faltan: 'cuenta(gente) - pagan', hay: 'cada_uno > 0 ? pagan * toca_a : min(en_total, pagan * toca_a)' },
+      cuerpo: { forma: 'medidor', valor: 'pagan', max: 'cuenta(gente)', texto: '{euros(hay)} de {euros(en_total)}' },
       pantalla: [
         { tipo: 'texto', estilo: 'titulo', texto: "{cuenta(gente) == 0 ? 'Añade a los que ponéis' : faltan == 0 ? '¡Ya está todo!' : euros(toca_a) + ' cada uno. ' + (faltan == 1 ? 'Falta 1' : 'Faltan ' + faltan)}", tono: "cuenta(gente) > 0 y faltan == 0 ? 'verde' : 'luz'" },
         { tipo: 'lista', de: 'gente', texto: '{nombre}', marca: 'pagado', quitar: true, vacia: 'Aún no hay nadie apuntado' },
         { tipo: 'formulario', campos: [{ id: 'nombre', etiqueta: 'Quién pone' }], boton: 'Añadir', al_enviar: [{ anade: 'gente', fila: { nombre: 'nombre', pagado: 'falso' } }] },
-        fila({ tipo: 'campo', dato: 'regalo', etiqueta: 'El regalo' }, numero('precio', 'Cuesta')),
-        { tipo: 'boton', texto: 'Copiar mensaje para el grupo', haz: [{ copia: "Regalo{vacio(regalo) ? '' : ' (' + regalo + ')'}: {euros(precio)} entre {cuenta(gente)}, tocamos a {euros(toca_a)}. {faltan > 0 ? 'Faltan: ' + junta(filtra(gente, no pagado).nombre) : 'Ya está todo pagado'}." }], estilo: 'suave', activo: 'cuenta(gente) > 0 y precio > 0' },
+        { tipo: 'campo', dato: 'regalo', etiqueta: 'El regalo' },
+        fila(numero('precio', 'Cuesta'), numero('cada_uno', 'O fijo por persona')),
+        { tipo: 'boton', texto: 'Copiar mensaje para el grupo', haz: [{ copia: "Regalo{vacio(regalo) ? '' : ' (' + regalo + ')'}: {euros(en_total)} entre {cuenta(gente)}, tocamos a {euros(toca_a)}. {faltan > 0 ? 'Faltan: ' + junta(filtra(gente, no pagado).nombre) : 'Ya está todo pagado'}." }], estilo: 'suave', activo: 'cuenta(gente) > 0 y en_total > 0' },
       ],
       como_se_usa: 'Añade a la gente y toca a cada uno cuando pague.',
     },
     pruebas: [
       { con: { regalo: 'Reloj', precio: 100, gente: ['Ana', 'Leo', 'Eva'] }, lee: ['0 € de 100 €', '33,34 € cada uno. Faltan 3', 'Ana'], pasos: [{ marca: 'Ana' }, { lee: ['33,34 € de 100 €', 'Faltan 2'] }, { marca: 'Leo' }, { marca: 'Eva' }, { lee: ['100 € de 100 €', '¡Ya está todo!'] }, { envia: 'Añadir', valores: { nombre: 'Iker' } }, { lee: ['25 € cada uno. Falta 1'] }] },
+      { con: { cada_uno: 10, gente: ['Persona 1', 'Persona 2', 'Persona 3'] }, lee: ['0 € de 30 €', '10 € cada uno'], pasos: [{ marca: 'Persona 2' }, { lee: ['10 € de 30 €'] }, { pon: 'Cuesta', valor: 25 }, { pon: 'O fijo por persona', valor: 0 }, { lee: ['8,34 € cada uno'] }] },
       { lee: ['0 € de 0 €', 'Añade a los que ponéis'] },
     ],
   },

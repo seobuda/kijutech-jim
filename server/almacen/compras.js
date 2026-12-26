@@ -134,9 +134,9 @@ export default [
   {
     id: 'despensa',
     pide: [
-      'Control de lo que tengo en la despensa', 'Cuántos paquetes de arroz me quedan', 'Un inventario de la cocina con mínimos', 'Avísame cuando queden pocos botes de tomate', 'Qué hay en el congelador', 'Llevar el stock de casa',
+      'Control de lo que tengo en la despensa', 'Cuántos paquetes de arroz me quedan', 'Un inventario de la cocina con mínimos', 'Avísame cuando queden pocos botes de tomate', 'Inventario de la nevera: 6 huevos y 2 yogures', 'Llevar el stock de casa', 'Stock de la tienda: 20 camisetas y 12 gorras, avisa si queda poco',
     ],
-    para: 'Cuántas unidades quedan de cada cosa y qué comprar cuando baja del mínimo. Solo tocar lo que se acaba, basicos_casa; muebles y objetos de valor, inventario_casa.',
+    para: 'Cuántas unidades quedan de cada cosa, en casa o en una tienda pequeña, y qué comprar cuando baja del mínimo. Lo congelado con sus fechas, congelador. Solo tocar lo que se acaba, basicos_casa; muebles y objetos de valor, inventario_casa.',
     ajusta: { cosas: 'lo que hay: [{"que":"Arroz","hay":2,"minimo":1}]; minimo es la cantidad que quiere tener siempre' },
     invento: {
       nombre: 'La despensa', icono: '🥫', resumen: 'Lo que queda de cada cosa y lo que toca comprar',
@@ -169,7 +169,7 @@ export default [
     pide: [
       'Qué paquete sale más barato por kilo', 'Compara el bote grande con el pequeño', 'Precio por litro', 'Un kilo a 3,20 o 400 gramos a 1,50, qué compensa', 'A cuánto sale la unidad en el pack', 'Me quieren engañar con el tamaño del envase',
     ],
-    para: 'Comparar envases de distinto tamaño por kilo, litro o unidad. Para 3x2 y descuentos, comparar_ofertas.',
+    para: 'Comparar envases de distinto tamaño por kilo, litro o unidad. Para 3x2 y descuentos, comparar_ofertas; si también cuenta la calidad, calidad_precio.',
     ajusta: { envases: 'los envases: [{"que":"Grande","precio":3.2,"cantidad":1,"medida":"kg"}]; medida es g, kg, ml, l o uds' },
     invento: {
       nombre: 'Precio por kilo', icono: '⚖️', resumen: 'Mira qué envase sale de verdad más barato',
@@ -246,7 +246,7 @@ export default [
   {
     id: 'regalos_pendientes',
     pide: [
-      'Los regalos de Navidad que me faltan', 'Ideas de regalo para cada uno de la familia', 'A quién tengo que comprarle algo por Reyes', 'Llevo un lío con los regalos, organízame', 'Regalos de cumpleaños con presupuesto de 200 euros', 'Apunta que a mi madre le regalo un pañuelo',
+      'Los regalos de Navidad que me faltan', 'Ideas de regalo para cada uno de la familia', 'A quién tengo que comprarle algo por Reyes', 'Llevo un lío con los regalos, organízame', 'Regalos de cumpleaños con presupuesto de 200 euros', 'Apunta que a mi madre le regalo un pañuelo', 'Tengo 300 euros para regalos, qué le compro a cada uno',
     ],
     para: 'Los regalos que hay que hacer: a quién, qué, cuánto y si está comprado o envuelto. Para juntar dinero entre varios para un regalo, colecta_regalo; lo que uno quiere para sí, lista_deseos.',
     ajusta: { regalos: 'a quién y qué: [{"quien":"Mamá","idea":"Pañuelo","precio":25,"estado":"Pendiente"}]; estado es Pendiente, Comprado o Envuelto', tope: 'lo que quiere gastar en total' },
@@ -280,7 +280,7 @@ export default [
     pide: [
       'Apunta las tallas de la familia', 'Qué talla de zapato usa mi marido', 'Guarda que Leo tiene la 12 de pantalón', 'Las medidas de los niños para comprar ropa', 'No me acuerdo nunca del número que calza mi madre', 'Chuleta de tallas para ir de tiendas',
     ],
-    para: 'Las tallas de cada persona de la familia, para tenerlas a mano al comprar. Para pasar tallas de un país a otro, equivalencias_tallas.',
+    para: 'Las tallas de cada persona de la familia, para tenerlas a mano al comprar. Para pasar tallas de un país a otro, tallas_ropa o tallas_calzado.',
     ajusta: { gente: 'cada persona con las tallas que diga: [{"nombre":"Leo","arriba":"M","abajo":"40","pie":"42","nota":"anillo 18"}]' },
     invento: {
       nombre: 'Tallas de la familia', icono: '👕', resumen: 'La ropa y el calzado que usa cada uno',
@@ -368,60 +368,12 @@ export default [
     ],
   },
   {
-    id: 'comparar_productos',
-    pide: [
-      'Ayúdame a decidir entre dos móviles', 'Compara varios productos puntuando cada cosa', 'No sé qué lavadora comprar', 'Tabla para elegir coche según lo que me importa', 'Pon nota a cada opción y dime cuál gana', 'Estoy dudando entre tres portátiles',
-    ],
-    para: 'Decidir entre varios productos dando notas del 1 al 5 a lo que importa. No busca productos ni precios. Para envases por tamaño, precio_por_kilo.',
-    ajusta: { opciones_: 'lo que se compara: [{"nombre":"Móvil A"}]', criterios: 'lo que importa y cuánto, del 1 al 3: [{"cosa":"Batería","peso":2}]' },
-    invento: {
-      nombre: 'Cuál me compro', icono: '🤔', resumen: 'Pon nota a cada opción y mira cuál gana',
-      datos: {
-        opciones_: [{ nombre: 'Opción A' }, { nombre: 'Opción B' }], notas: [], en: '',
-        criterios: [{ cosa: 'Precio', peso: 2 }, { cosa: 'Calidad', peso: 2 }, { cosa: 'Me gusta', peso: 1 }],
-      },
-      calculos: {
-        cosa_vista: 'contiene(criterios.cosa, en) ? en : cuenta(criterios) > 0 ? criterios[0].cosa : nada',
-        puntuadas: 'mapa(opciones_, suma(criterios, alguna(notas, cual == nombre y sobre == cosa) ? peso : 0))',
-        medias: 'mapa(opciones_, puntuadas[indice] > 0 ? suma(criterios, alguna(notas, cual == nombre y sobre == cosa) ? peso * busca(notas, cual == nombre y sobre == cosa).nota : 0) / puntuadas[indice] : 0)',
-        mejor: 'max(medias)', ganan: 'filtra(opciones_, medias[indice] == mejor)',
-      },
-      cuerpo: { forma: 'montones', de: 'opciones_', valor: 'medias[indice]', etiqueta: '{nombre}', texto: '{num(medias[indice], 1)}' },
-      pantalla: [
-        { tipo: 'texto', estilo: 'titulo', texto: "{mejor == 0 ? 'Pon nota a cada una, del 1 al 5' : cuenta(ganan) == 1 ? 'Va ganando ' + ganan[0].nombre : 'Empate: ' + junta(ganan.nombre, ' y ')}", tono: 'luz' },
-        { tipo: 'pestanas', pestanas: [
-          { titulo: 'Notas', piezas: [
-            { tipo: 'opciones', dato: 'en', etiqueta: '¿Qué puntúas?', opciones: 'criterios.cosa', si: 'cuenta(criterios) > 0' },
-            { tipo: 'texto', si: 'cuenta(criterios) > 0 y no contiene(criterios.cosa, en)', texto: 'Empezamos por: {cosa_vista}' },
-            { tipo: 'repite', de: 'cuenta(criterios) > 0 ? opciones_ : []', piezas: [
-              { tipo: 'texto', texto: "{nombre}{alguna(notas, cual == nombre y sobre == cosa_vista) ? ': un ' + busca(notas, cual == nombre y sobre == cosa_vista).nota : ': sin nota'}" },
-              { tipo: 'rejilla', de: '[1, 2, 3, 4, 5]', columnas: 5, texto: '{fila}', tono: "alguna(notas, cual == nombre y sobre == cosa_vista y nota == fuera) ? 'luz' : 'suave'", toca: [{ quita: 'notas', donde: 'cual == nombre y sobre == cosa_vista' }, { anade: 'notas', fila: { cual: 'nombre', sobre: 'cosa_vista', nota: 'fila' } }] },
-            ], vacia: 'Añade antes las opciones y lo que te importa' },
-          ] },
-          { titulo: 'Opciones', piezas: [
-            { tipo: 'formulario', campos: [{ id: 'nombre', etiqueta: 'Otra opción' }], boton: 'Añadir opción', en: 'opciones_' },
-            { tipo: 'lista', de: 'opciones_', texto: '{nombre}', quitar: true, vacia: 'No hay opciones' },
-          ] },
-          { titulo: 'Qué importa', piezas: [
-            { tipo: 'repite', de: 'criterios', piezas: [{ tipo: 'contador', dato: 'fila.peso', etiqueta: "{cosa}: {peso >= 3 ? 'mucho' : peso == 2 ? 'bastante' : 'algo'}", min: 1, max: 3 }] },
-            { tipo: 'formulario', campos: [{ id: 'cosa', etiqueta: 'Otra cosa que importa' }], boton: 'Añadir', al_enviar: [{ anade: 'criterios', fila: { cosa: 'cosa', peso: '2' } }] },
-            { tipo: 'lista', de: 'criterios', texto: '{cosa}', quitar: true, vacia: 'No hay nada' },
-          ] },
-        ] },
-      ],
-      como_se_usa: 'Dime qué opciones tienes y ve dando nota a cada una.',
-    },
-    pruebas: [
-      { con: { opciones_: ['Bosch', 'Balay'], criterios: [{ cosa: 'Precio', peso: 3 }, { cosa: 'Ruido', peso: 1 }] }, lee: ['Bosch 0,0', 'Balay', 'Pon nota', 'Bosch: sin nota'], pasos: [{ casilla: 1 }, { casilla: 4, rejilla: 1 }, { lee: ['Bosch 2,0', 'Balay 5,0', 'Va ganando Balay'] }, { pon: '¿Qué puntúas?', valor: 'Ruido' }, { lee: ['Balay: sin nota'] }, { casilla: 4 }, { casilla: 0, rejilla: 1 }, { lee: ['Bosch 2,8', 'Balay 4,0'] }] },
-    ],
-  },
-  {
     id: 'mudanza_cajas',
     pide: [
-      'Organiza mi mudanza', 'Apunta qué llevo en cada caja', 'En qué caja están los platos', 'Numerar las cajas para cambiarme de piso', 'Me mudo, qué tengo que hacer', 'Cosas que no se me pueden olvidar al cambiar de casa',
+      'Organiza mi mudanza', 'Apunta qué llevo en cada caja', 'En qué caja están los platos', 'Numerar las cajas para cambiarme de piso', 'Me mudo, qué tengo que hacer', 'Cosas que no se me pueden olvidar al cambiar de casa', 'Lista de tareas para la mudanza', 'Organizar el trastero por cajas y buscar dónde está algo',
     ],
-    para: 'Mudanza: cajas numeradas con lo que llevan y a qué habitación van, y los trámites de cambiarse de casa.',
-    ajusta: { cajas: 'las cajas: [{"num":1,"que":"Platos","sitio":"Cocina"}]', sitios: 'las habitaciones: ["Cocina","Salón"]', fecha_: 'día de la mudanza, AAAA-MM-DD' },
+    para: 'Mudanza o trastero: cajas numeradas con lo que llevan, a qué habitación van y un buscador para encontrar algo, y la lista de tareas y trámites de cambiarse de casa.',
+    ajusta: { cajas: 'las cajas: [{"num":1,"que":"Platos","sitio":"Cocina"}]', sitios: 'las habitaciones: ["Cocina","Salón"]', fecha_: 'día de la mudanza, AAAA-MM-DD', tareas: 'solo si dice qué tareas quiere: [{"que":"Cambiar la luz"}]; trae ya las de siempre' },
     invento: {
       nombre: 'La mudanza', icono: '🚚', resumen: 'Qué hay en cada caja y lo que falta por hacer',
       datos: {
@@ -461,23 +413,23 @@ export default [
       'Inventario de mi casa para el seguro', 'Lista de los muebles y aparatos con su valor', 'Cuánto valen las cosas que tengo', 'Apunta los objetos de valor por habitación', 'Qué tengo guardado en el trastero', 'Relación de bienes del hogar',
     ],
     para: 'Objetos de la casa por habitación con su valor, para el seguro o para saber dónde están. Comida y productos que se gastan, despensa.',
-    ajusta: { objetos: 'los objetos: [{"que":"Tele","sitio":"Salón","euros":600}]', sitios: 'las habitaciones: ["Salón","Trastero"]' },
+    ajusta: { objetos: 'los objetos: [{"que":"Tele","sitio":"Salón","euros":600,"uds":1}]; euros de cada uno, uds cuántos hay', sitios: 'las habitaciones: ["Salón","Trastero"]' },
     invento: {
       nombre: 'Inventario de casa', icono: '🏡', resumen: 'Lo que tienes en cada habitación y lo que vale',
       datos: { sitios: ['Salón', 'Cocina', 'Dormitorio', 'Baño', 'Trastero', 'Otros'], objetos: [], ver: 'Todo' },
-      calculos: { vistos: "filtra(objetos, ver == 'Todo' o sitio == ver)", valen: 'suma(vistos, euros)' },
+      calculos: { vistos: "filtra(objetos, ver == 'Todo' o sitio == ver)", valen: 'suma(vistos, euros * (uds > 0 ? uds : 1))' },
       cuerpo: { forma: 'texto', texto: '{euros(valen)}' },
       pantalla: [
         { tipo: 'pestanas', pestanas: [
           { titulo: 'Añadir', piezas: [
-            { tipo: 'formulario', campos: [{ id: 'que', etiqueta: 'Qué es' }, { id: 'euros', etiqueta: 'Vale', tipo: 'numero', inicial: '0' }, { id: 'sitio', etiqueta: 'Dónde está', tipo: 'opciones', opciones: 'sitios' }], boton: 'Añadir', en: 'objetos' },
+            { tipo: 'formulario', campos: [{ id: 'que', etiqueta: 'Qué es' }, { id: 'uds', etiqueta: 'Cuántos', tipo: 'numero', inicial: '1' }, { id: 'euros', etiqueta: 'Vale cada uno', tipo: 'numero', inicial: '0' }, { id: 'sitio', etiqueta: 'Dónde está', tipo: 'opciones', opciones: 'sitios' }], boton: 'Añadir', en: 'objetos' },
           ] },
           { titulo: 'Lo que hay', piezas: [
             { tipo: 'opciones', dato: 'ver', opciones: "une('Todo', sitios)" },
-            { tipo: 'lista', de: 'vistos', texto: '{que}', detalle: '{sitio}', derecha: "{euros > 0 ? euros(euros) : ''}", quitar: true, vacia: 'Aquí no hay nada apuntado' },
+            { tipo: 'lista', de: 'vistos', texto: "{que}{uds > 1 ? ' × ' + num(uds) : ''}", detalle: '{sitio}', derecha: "{euros > 0 ? euros(euros * (uds > 0 ? uds : 1)) : ''}", quitar: true, vacia: 'Aquí no hay nada apuntado' },
           ] },
           { titulo: 'Por habitación', piezas: [
-            { tipo: 'grafico', forma: 'barras', de: 'filtra(sitios, suma(objetos, sitio == fuera.fila ? euros : 0) > 0)', etiqueta: '{fila}', valor: 'suma(objetos, sitio == fuera.fila ? euros : 0)', texto: '{euros(suma(objetos, sitio == fuera.fila ? euros : 0))}', si: 'suma(objetos, euros) > 0' },
+            { tipo: 'grafico', forma: 'barras', de: 'filtra(sitios, suma(objetos, sitio == fuera.fila ? euros : 0) > 0)', etiqueta: '{fila}', valor: 'suma(objetos, sitio == fuera.fila ? euros * (uds > 0 ? uds : 1) : 0)', texto: '{euros(suma(objetos, sitio == fuera.fila ? euros * (uds > 0 ? uds : 1) : 0))}', si: 'suma(objetos, euros) > 0' },
             { tipo: 'formulario', campos: [{ id: 'nuevo', etiqueta: 'Otra habitación' }], boton: 'Añadir habitación', al_enviar: [{ si: 'no contiene(sitios, nuevo)', haz: [{ anade: 'sitios', valor: 'nuevo' }] }] },
           ] },
         ] },
@@ -486,6 +438,7 @@ export default [
     },
     pruebas: [
       { con: { objetos: [{ que: 'Tele', sitio: 'Salón', euros: 600 }, { que: 'Bici', sitio: 'Trastero', euros: 250.5 }] }, lee: ['850,50 €', 'Tele', 'Bici', 'Salón 600 €'], pasos: [{ envia: 'Añadir', valores: { que: 'Sofá', euros: 400, sitio: 'Salón' } }, { lee: ['1250,50 €', 'Salón 1000 €'] }, { pon: '', valor: 'Trastero' }, { lee: ['250,50 €', '1. Bici'] }, { quita: 'Bici' }, { lee: ['0 €', 'Aquí no hay nada'] }] },
+      { con: { objetos: [{ que: 'Martillo', sitio: 'Trastero', euros: 12, uds: 5 }] }, lee: ['texto 60 €', 'Martillo × 5'] },
     ],
   },
   {
@@ -525,42 +478,6 @@ export default [
     pruebas: [
       { con: { prendas: [{ que: 'Camisa azul', tipo: 'Arriba' }, { que: 'Vaqueros', tipo: 'Abajo' }, { que: 'Parka', tipo: 'Abrigo' }, { que: 'Botas', tipo: 'Calzado' }] }, lee: ['Camisa azul', '[Elige por mí]'], pasos: [{ pulsa: 'Elige por mí' }, { lee: ['Camisa azul + Vaqueros + Botas', { no: '+ Parka' }, { efecto: 'di' }] }, { pon: 'Hace frío, con abrigo' , valor: true }, { pulsa: 'Dame otro' }, { lee: ['Camisa azul + Vaqueros + Botas + Parka'] }] },
       { lee: ['El armario está vacío', '(apagado)'], pasos: [{ envia: 'Guardar en el armario', valores: { que: 'Vestido rojo', tipo: 'Entero' } }, { pulsa: 'Elige por mí' }, { lee: ['Dame otro', 'Vestido rojo'] }] },
-    ],
-  },
-  {
-    id: 'consumo_luz',
-    pide: [
-      'Cuánto gasta la nevera de luz', 'Qué aparato consume más en casa', 'Calcula el coste de tener la tele encendida 4 horas', 'Quiero bajar la factura de la luz', 'Cuánto me cuesta poner el aire acondicionado', 'Un calefactor de 2000 vatios durante 3 horas al día',
-    ],
-    para: 'Lo que cuesta al mes cada aparato eléctrico según sus vatios y las horas de uso. No lee el contador ni sabe el precio de la luz de hoy.',
-    ajusta: { aparatos: 'los aparatos: [{"que":"Aire","vatios":1000,"horas":4}]; horas de uso al día', kwh: 'precio del kWh en euros' },
-    invento: {
-      nombre: 'Lo que gasta la luz', icono: '💡', resumen: 'Lo que cuesta al mes cada aparato',
-      datos: { kwh: 0.15, aparatos: [{ que: 'Nevera', vatios: 40, horas: 24 }, { que: 'Televisión', vatios: 100, horas: 4 }, { que: 'Horno', vatios: 2000, horas: 0.5 }, { que: 'Lavadora', vatios: 500, horas: 1 }] },
-      calculos: { al_mes: 'suma(aparatos, vatios * horas * 30 / 1000 * kwh)' },
-      cuerpo: { forma: 'texto', texto: '{euros(al_mes)}' },
-      pantalla: [
-        { tipo: 'texto', estilo: 'titulo', texto: 'al mes entre todo', tono: 'luz' },
-        { tipo: 'pestanas', pestanas: [
-          { titulo: 'Quién gasta más', piezas: [
-            { tipo: 'grafico', forma: 'barras', de: 'ordena(aparatos, -vatios * horas)', etiqueta: '{que}', valor: 'vatios * horas * 30 / 1000 * kwh', texto: '{euros(vatios * horas * 30 / 1000 * kwh)}', si: 'cuenta(aparatos) > 0' },
-            { tipo: 'formulario', campos: [{ id: 'que', etiqueta: 'Otro aparato' }, { id: 'vatios', etiqueta: 'Vatios', tipo: 'numero' }, { id: 'horas', etiqueta: 'Horas al día', tipo: 'numero', inicial: '1' }], boton: 'Añadir', en: 'aparatos' },
-          ] },
-          { titulo: 'Ajustar', piezas: [
-            numero('kwh', 'Precio del kWh (€), está en tu factura'),
-            { tipo: 'repite', de: 'aparatos', piezas: [
-              fila({ tipo: 'campo', dato: 'fila.vatios', etiqueta: '{que}, vatios', formato: 'numero' }, { tipo: 'campo', dato: 'fila.horas', etiqueta: 'Horas al día', formato: 'numero' }),
-              { tipo: 'boton', texto: 'Quitar {que}', haz: [{ quita: 'aparatos', fila: 'indice' }], estilo: 'suave' },
-            ], vacia: 'No hay aparatos' },
-            { tipo: 'texto', estilo: 'nota', texto: 'Los vatios vienen en la etiqueta del aparato. La nevera para y arranca: de media gasta unos 40.' },
-          ] },
-        ] },
-      ],
-      como_se_usa: 'Dime qué aparato, cuántos vatios tiene y cuántas horas lo usas.',
-    },
-    pruebas: [
-      { con: { kwh: 0.2, aparatos: [{ que: 'Calefactor', vatios: 2000, horas: 3 }, { que: 'Router', vatios: 10, horas: 24 }] }, lee: ['37,44 €', 'Calefactor 36 €, Router 1,44 €'], pasos: [{ envia: 'Añadir', valores: { que: 'Tele', vatios: 100, horas: 5 } }, { lee: ['40,44 €', 'Tele 3 €'] }, { pon: 'Precio del kWh (€), está en tu factura', valor: '0,1' }, { lee: ['20,22 €'] }, { pulsa: 'Quitar Calefactor' }, { lee: ['2,22 €'] }] },
-      { lee: ['12,87 €', 'Horno 4,50 €', 'Nevera 4,32 €'] },
     ],
   },
   {
@@ -628,7 +545,7 @@ export default [
   {
     id: 'cosas_prestadas',
     pide: [
-      'Le he dejado un libro a Marta', 'A quién le presté el taladro', 'Cosas que me tienen que devolver', 'Tengo prestada la bici de mi cuñado', 'Apunta los objetos que dejo a la gente', 'Nunca me acuerdo de quién tiene mis cosas',
+      'Le he dejado un libro a Marta', 'A quién le presté el taladro', 'Cosas que me tienen que devolver', 'Tengo prestada la bici de mi cuñado', 'Apunta los objetos que dejo a la gente', 'Nunca me acuerdo de quién tiene mis cosas', 'Control de préstamos de discos y juegos',
     ],
     para: 'Objetos prestados: a quién, qué y desde cuándo, hasta que vuelven. El dinero prestado va en deudas_amigos.',
     ajusta: { prestamos: 'lo prestado: [{"que":"Taladro","quien":"Marta","sentido":"Lo he dejado","dia":"$hoy"}]; sentido es «Lo he dejado» o «Me lo han dejado»' },
@@ -639,8 +556,8 @@ export default [
       cuerpo: { forma: 'balanza', izquierda: 'cuenta(fuera_casa)', derecha: 'cuenta(ajenas)', nombre_izquierda: 'He dejado', nombre_derecha: 'Me han dejado' },
       pantalla: [
         { tipo: 'formulario', campos: [{ id: 'que', etiqueta: 'Qué' }, { id: 'quien', etiqueta: 'Quién', obligatorio: true }, { id: 'sentido', etiqueta: 'Cómo ha sido', tipo: 'opciones', opciones: ['Lo he dejado', 'Me lo han dejado'], inicial: "'Lo he dejado'" }], boton: 'Apuntar', al_enviar: [{ anade: 'prestamos', fila: { que: 'que', quien: 'quien', sentido: 'sentido', dia: 'hoy()', devuelto: 'falso' } }] },
-        { tipo: 'grupo', titulo: 'Me tienen que devolver', si: 'cuenta(fuera_casa) > 0', piezas: [{ tipo: 'lista', de: 'fuera_casa', texto: '{que}', detalle: "Lo tiene {quien}{vacio(dia) ? '' : ' desde el ' + fecha(dia)}", marca: 'devuelto', quitar: true }] },
-        { tipo: 'grupo', titulo: 'Tengo que devolver', si: 'cuenta(ajenas) > 0', piezas: [{ tipo: 'lista', de: 'ajenas', texto: '{que}', detalle: "Es de {quien}{vacio(dia) ? '' : ', desde el ' + fecha(dia)}", marca: 'devuelto', quitar: true }] },
+        { tipo: 'grupo', titulo: 'Me tienen que devolver', si: 'cuenta(fuera_casa) > 0', piezas: [{ tipo: 'lista', de: 'fuera_casa', texto: '{que}', detalle: "Lo tiene {quien}{vacio(dia) ? '' : ' desde el ' + fecha(dia)}", tono: "no vacio(dia) y dias_entre(dia, hoy()) > 60 ? 'coral' : 'normal'", marca: 'devuelto', quitar: true }] },
+        { tipo: 'grupo', titulo: 'Tengo que devolver', si: 'cuenta(ajenas) > 0', piezas: [{ tipo: 'lista', de: 'ajenas', texto: '{que}', detalle: "Es de {quien}{vacio(dia) ? '' : ', desde el ' + fecha(dia)}", tono: "no vacio(dia) y dias_entre(dia, hoy()) > 60 ? 'coral' : 'normal'", marca: 'devuelto', quitar: true }] },
         { tipo: 'grupo', titulo: 'Ya devuelto', si: 'alguna(prestamos, devuelto)', piezas: [{ tipo: 'lista', de: 'filtra(prestamos, devuelto)', texto: '{que}', detalle: '{quien}', marca: 'devuelto', quitar: true }] },
       ],
       como_se_usa: 'Dime «le he dejado el taladro a Marta» y tócalo cuando vuelva.',
@@ -685,40 +602,6 @@ export default [
     pruebas: [
       { con: { ventas: [{ que: 'Bici', pido: 100 }, { que: 'Abrigo', pido: 25, cobrado: 20 }], meta: 90 }, lee: ['20 €', 'Por vender: 100 €', 'Pedías 25 €', 'Meta: 90 €: 22 %'], pasos: [{ envia: 'Vendido', valores: { cosa: 'Bici', por: 80 } }, { lee: ['100 €', 'ganados hasta ahora', { efecto: 'celebra' }] }, { envia: 'Poner en venta', valores: { que: 'Libros', pido: 7.5 } }, { lee: ['Por vender: 7,50 €', 'Libros'] }] },
       { lee: ['0 €', 'No tienes nada en venta'] },
-    ],
-  },
-  {
-    id: 'equivalencias_tallas',
-    pide: [
-      'Qué talla es la 8 americana de zapato', 'Pasar tallas de Estados Unidos a España', 'Calzo un 42, qué número es en el Reino Unido', 'Tabla de equivalencia de tallas de ropa', 'Compro en una web inglesa, qué talla de vestido pido', 'Conversor de tallas europeas',
-    ],
-    para: 'Equivalencias de tallas de ropa y zapato entre España, Reino Unido y Estados Unidos. Para guardar las tallas de cada persona, tallas_familia.',
-    ajusta: { que_es: '«Zapato mujer», «Zapato hombre», «Ropa mujer» o «Ropa hombre»', mia: 'su talla española, como texto: «42»' },
-    invento: {
-      nombre: 'Tallas del mundo', icono: '📏', resumen: 'Tu talla en España, Reino Unido y Estados Unidos',
-      datos: {
-        que_es: 'Zapato mujer', mia: '38',
-        tallas: Object.entries({
-          'Zapato mujer': [['35', '2,5', '5', '22 cm'], ['36', '3,5', '6', '22,5 cm'], ['37', '4', '6,5', '23,5 cm'], ['38', '5', '7,5', '24 cm'], ['39', '6', '8,5', '25 cm'], ['40', '6,5', '9', '25,5 cm'], ['41', '7,5', '10', '26 cm'], ['42', '8', '10,5', '26,5 cm']],
-          'Zapato hombre': [['39', '6', '7', '24,5 cm'], ['40', '6,5', '7,5', '25 cm'], ['41', '7,5', '8,5', '26 cm'], ['42', '8', '9', '26,5 cm'], ['43', '9', '10', '27,5 cm'], ['44', '9,5', '10,5', '28 cm'], ['45', '10,5', '11,5', '29 cm'], ['46', '11', '12', '29,5 cm']],
-          'Ropa mujer': [['34', '6', '2', 'XS'], ['36', '8', '4', 'S'], ['38', '10', '6', 'M'], ['40', '12', '8', 'L'], ['42', '14', '10', 'XL'], ['44', '16', '12', 'XXL']],
-          'Ropa hombre': [['46', '36', '36', 'S'], ['48', '38', '38', 'M'], ['50', '40', '40', 'L'], ['52', '42', '42', 'XL'], ['54', '44', '44', 'XXL']],
-        }).flatMap(([tipo, xs]) => xs.map(([es, uk, us, extra]) => ({ tipo, es, uk, us, extra }))),
-      },
-      calculos: { estas: 'filtra(tallas, tipo == que_es)', esta: "alguna(estas, es == mia) ? busca(estas, es == mia) : estas[0]" },
-      cuerpo: { forma: 'texto', texto: '{esta.es}' },
-      pantalla: [
-        fila({ tipo: 'cifra', etiqueta: 'Reino Unido', valor: 'esta.uk', tono: 'azul' }, { tipo: 'cifra', etiqueta: 'EE. UU.', valor: 'esta.us', tono: 'coral' }, { tipo: 'cifra', etiqueta: "{contiene(que_es, 'Zapato') ? 'Tu pie mide' : 'Letra'}", valor: 'esta.extra' }),
-        { tipo: 'opciones', dato: 'mia', etiqueta: 'Tu talla en España', opciones: 'estas.es' },
-        { tipo: 'opciones', dato: 'que_es', etiqueta: 'De qué', opciones: 'unicos(tallas.tipo)' },
-        { tipo: 'grupo', titulo: 'Todas', piezas: [{ tipo: 'tabla', de: 'estas', columnas: [{ titulo: 'España', texto: '{es}' }, { titulo: 'R. Unido', texto: '{uk}' }, { titulo: 'EE. UU.', texto: '{us}' }, { titulo: "", texto: '{extra}' }], toca: [{ pon: 'mia', valor: 'es' }] }] },
-        { tipo: 'texto', estilo: 'nota', texto: "Es orientativo: cada marca talla a su manera. {que_es == 'Ropa hombre' ? 'Son tallas de chaqueta.' : 'Mira también su guía antes de comprar.'}" },
-      ],
-      como_se_usa: 'Elige tu talla española y te digo la de fuera.',
-    },
-    pruebas: [
-      { con: { que_es: 'Zapato hombre', mia: 42 }, lee: ['(cuerpo: texto 42)', 'Reino Unido: 8', 'EE. UU.: 9', '26,5 cm'], pasos: [{ pon: 'De qué', valor: 'Ropa mujer' }, { lee: ['EE. UU.: 10', 'Letra: XL'] }, { toca: 'XS' }, { lee: ['(cuerpo: texto 34)', 'Reino Unido: 6'] }] },
-      { con: { que_es: 'Ropa hombre', mia: '99' }, lee: ['(cuerpo: texto 46)', 'Letra: S', 'chaqueta'] },
     ],
   },
 ];

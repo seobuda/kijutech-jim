@@ -53,7 +53,7 @@ export default [
     id: 'comparar_opciones',
     pide: [
       'Ayúdame a elegir entre tres pisos según precio, zona y tamaño', 'Compara estas opciones con varios criterios', 'Una tabla para puntuar cada opción y ver cuál gana', '¿Qué universidad elijo? Quiero valorar varias cosas de cada una',
-      'Comparador con criterios que pesan más o menos', 'Estoy entre dos ofertas y quiero ponerles nota en cada aspecto', 'Matriz de decisión',
+      'Comparador con criterios que pesan más o menos', 'Estoy entre dos ofertas y quiero ponerles nota en cada aspecto', 'Matriz de decisión', 'No sé qué lavadora comprar', 'Estoy dudando entre tres portátiles',
     ],
     para: 'Elegir entre varias opciones poniéndoles nota en varios criterios, unos más importantes que otros. Si solo hay precio y calidad, calidad_precio; si es un sí o un no, pros_contras.',
     ajusta: { opciones: 'entre qué se elige: [{"nombre":"Piso del centro"}]', criterios: 'en qué se fija: [{"nombre":"Precio","peso":2}]; peso: 1 poco, 2 normal, 3 mucho' },
@@ -114,31 +114,34 @@ export default [
     id: 'votacion',
     pide: [
       'Haz una votación a mano alzada', 'Vamos a votar qué cenamos: pizza, sushi o hamburguesa', 'Cuenta los votos de cada opción', 'Encuesta rápida entre los amigos',
-      'Recuento de votos de la clase', 'Somos siete y hay que decidir por mayoría', 'A ver qué película sale más votada',
+      'Recuento de votos de la clase', 'Somos siete y hay que decidir por mayoría', 'A ver qué película sale más votada', 'No nos ponemos de acuerdo en dónde ir de vacaciones', 'Roma, París o Praga, que cada uno vote el destino',
     ],
     para: 'Contar votos a la vista de todos, uno por persona. Si nadie tiene que ver lo que votan los demás, voto_secreto; si se eligen varias por orden, votacion_puntos.',
-    ajusta: { pregunta: 'qué se vota', opciones: 'entre qué: [{"nombre":"Pizza"}]' },
+    ajusta: { pregunta: 'qué se vota', opciones: 'entre qué: [{"nombre":"Pizza"}]', votantes: 'cuántos votan, si lo dice; 0 si no' },
     invento: {
       nombre: 'Votación', icono: '🙋', resumen: 'Toca una opción por cada voto',
-      datos: { pregunta: '', opciones: [{ nombre: 'Sí', votos: 0 }, { nombre: 'No', votos: 0 }], ultimos: [] },
-      calculos: { total: 'suma(opciones, votos)', mas: 'max(opciones, votos)', ganan: 'filtra(opciones, votos == mas)' },
+      datos: { pregunta: '', opciones: [{ nombre: 'Sí', votos: 0 }, { nombre: 'No', votos: 0 }], ultimos: [], votantes: 0, suerte: '' },
+      calculos: { total: 'suma(opciones, votos)', han_votado_todos: 'votantes > 0 y total >= votantes', mas: 'max(opciones, votos)', ganan: 'filtra(opciones, votos == mas)' },
       acciones: {
-        vota: [{ pon: 'opciones', fila: 'fila', campo: 'votos', valor: 'votos + 1' }, { anade: 'ultimos', valor: 'nombre' }, { suena: 'toque' }],
-        quitar_ultimo_voto: [{ si: 'cuenta(ultimos) > 0', haz: [{ pon: 'opciones', fila: 'posicion(opciones, nombre == ultimos[-1])', campo: 'votos', valor: 'max(0, busca(opciones, nombre == ultimos[-1]).votos - 1)' }, { quita: 'ultimos', fila: '-1' }] }],
-        empezar_de_nuevo: [{ cada: 'opciones', haz: [{ pon: 'opciones', fila: 'indice', campo: 'votos', valor: '0' }] }, { vacia: 'ultimos' }],
+        vota: [{ si: 'no han_votado_todos', haz: [{ pon: 'opciones', fila: 'indice', campo: 'votos', valor: 'votos + 1' }, { anade: 'ultimos', valor: 'nombre' }, { vacia: 'suerte' }, { suena: 'toque' }, { si: 'han_votado_todos', haz: 'decir_ganador' }] }],
+        desempatar: [{ pon: 'suerte', valor: 'elige(ganan).nombre' }, { celebra: true }, { di: 'La suerte dice {suerte}' }],
+        quitar_ultimo_voto: [{ vacia: 'suerte' }, { si: 'cuenta(ultimos) > 0', haz: [{ pon: 'opciones', fila: 'posicion(opciones, nombre == ultimos[-1])', campo: 'votos', valor: 'max(0, busca(opciones, nombre == ultimos[-1]).votos - 1)' }, { quita: 'ultimos', fila: '-1' }] }],
+        empezar_de_nuevo: [{ cada: 'opciones', haz: [{ pon: 'opciones', fila: 'indice', campo: 'votos', valor: '0' }] }, { vacia: 'ultimos' }, { vacia: 'suerte' }],
         decir_ganador: [{ si: 'total == 0', haz: [{ di: 'Todavía no hay votos' }], sino: [{ si: 'cuenta(ganan) > 1', haz: [{ di: "Empate entre {junta(ganan.nombre, ' y ')}" }], sino: [{ celebra: true }, { suena: 'fanfarria' }, { di: 'Gana {ganan[0].nombre}, con {mas} de {total}' }] }] }],
       },
       cuerpo: { forma: 'montones', de: 'opciones', valor: 'votos', etiqueta: '{nombre}', texto: '{votos}' },
       pantalla: [
         { tipo: 'texto', estilo: 'grande', texto: '{pregunta}', si: "pregunta != ''" },
-        { tipo: 'rejilla', de: 'opciones', columnas: 'cuenta(opciones) > 4 ? 3 : 2', texto: '{nombre}', tono: "total > 0 y votos == mas ? 'luz' : 'normal'", toca: 'vota' },
-        { tipo: 'texto', texto: "{total == 0 ? 'Un toque, un voto' : cuenta(ganan) > 1 ? 'Empate · ' + total + ' votos' : 'Va ganando ' + ganan[0].nombre + ' · ' + pct(mas / total * 100, 0) + ' de ' + total + (total == 1 ? ' voto' : ' votos')}" },
+        { tipo: 'rejilla', de: 'opciones', columnas: 'cuenta(opciones) > 4 ? 3 : 2', texto: '{nombre}', tono: "total > 0 y (suerte == '' ? votos == mas : nombre == suerte) ? 'luz' : 'normal'", toca: 'vota', activo: 'no han_votado_todos' },
+        { tipo: 'texto', texto: "{suerte != '' ? 'La suerte dice ' + suerte : total == 0 ? 'Un toque, un voto' : cuenta(ganan) > 1 ? 'Empate · ' + total + ' votos' : (han_votado_todos ? 'Gana ' : 'Va ganando ') + ganan[0].nombre + ' · ' + pct(mas / total * 100, 0) + ' de ' + total + (total == 1 ? ' voto' : ' votos')}{votantes > total y total > 0 ? ' · faltan ' + (votantes - total) : ''}" },
+        { tipo: 'boton', texto: 'Que decida la suerte', haz: 'desempatar', si: "total > 1 y cuenta(ganan) > 1 y suerte == '' y (votantes == 0 o han_votado_todos)" },
         { tipo: 'fila', piezas: [
           { tipo: 'boton', texto: 'Quitar el último', haz: 'quitar_ultimo_voto', activo: 'cuenta(ultimos) > 0' },
           { tipo: 'boton', texto: '¿Quién gana?', haz: 'decir_ganador', estilo: 'principal', activo: 'total > 0' },
         ] },
         { tipo: 'grupo', titulo: 'Preparar la votación', piezas: [
           { tipo: 'campo', dato: 'pregunta', etiqueta: 'Qué se vota', pista: '¿Qué cenamos?' },
+          { tipo: 'contador', dato: 'votantes', etiqueta: 'Cuántos votáis (0, sin límite)', min: 0, max: 200 },
           { tipo: 'formulario', campos: [{ id: 'nombre', etiqueta: 'Otra opción' }], boton: 'Añadir', al_enviar: [{ si: 'no contiene(opciones.nombre, nombre)', haz: [{ anade: 'opciones', fila: { nombre: 'nombre', votos: '0' } }] }] },
           { tipo: 'lista', de: 'opciones', texto: '{nombre}', al_quitar: [{ quita: 'ultimos', donde: 'fila == fuera.nombre' }, { quita: 'opciones', fila: 'indice' }], vacia: 'Añade las opciones' },
           { tipo: 'boton', texto: 'Votar otra vez desde cero', haz: 'empezar_de_nuevo', estilo: 'suave', activo: 'total > 0' },
@@ -154,6 +157,13 @@ export default [
           { casilla: 1 }, { lee: ['Va ganando Sushi · 100 % de 1 voto'] }, { casilla: 1 }, { casilla: 0 }, { lee: ['Va ganando Sushi · 67 % de 3 votos', 'Sushi 2'] },
           { pulsa: '¿Quién gana?' }, { lee: [{ efecto: 'celebra' }] }, { pulsa: 'Quitar el último' }, { pulsa: 'Quitar el último' }, { casilla: 0 }, { lee: ['Empate · 2 votos'] },
           { quita: 'Sushi' }, { lee: ['Va ganando Pizza', { no: 'Sushi' }] },
+        ],
+      },
+      {
+        con: { opciones: ['Roma', 'París'], votantes: 2 },
+        pasos: [
+          { casilla: 0 }, { lee: ['faltan 1'] }, { casilla: 1 }, { lee: ['Empate · 2 votos'] }, { pulsa: 'Que decida la suerte' }, { lee: ['La suerte dice Roma|La suerte dice París'] },
+          { pulsa: 'Quitar el último' }, { casilla: 0 }, { lee: ['Gana Roma · 100 %', { efecto: 'celebra' }] },
         ],
       },
     ],
@@ -209,19 +219,19 @@ export default [
     id: 'voto_secreto',
     pide: [
       'Votación secreta pasando el móvil', 'Queremos votar sin que nadie vea lo que vota el otro', 'Una urna para votar en secreto', 'Somos cinco y hay que elegir delegado con voto secreto',
-      'Que cada uno vote a escondidas y al final salga el resultado', 'Voto anónimo entre los de la mesa', 'Votar en privado si vamos o no de viaje',
+      'Que cada uno vote a escondidas y al final salga el resultado', 'Voto anónimo entre los de la mesa', 'Votar en privado si vamos o no de viaje', 'Que cada uno reparta tres votos entre las ideas', 'Elegir el nombre de la campaña entre todo el equipo sin que se influyan',
     ],
     para: 'Cada persona vota a escondidas en el mismo móvil y el resultado sale al final. Si no hace falta secreto, votacion.',
-    ajusta: { pregunta: 'qué se vota', opciones: 'entre qué: ["Sí","No"]', personas: 'cuántos votan' },
+    ajusta: { pregunta: 'qué se vota', opciones: 'entre qué: ["Sí","No"]', personas: 'cuántos votan', votos_cada: 'cuántos votos reparte cada uno, si es más de uno' },
     invento: {
       nombre: 'Voto secreto', icono: '🗳️', resumen: 'Pasad el móvil: nadie ve los votos hasta el final',
-      datos: { pregunta: '', opciones: ['Sí', 'No'], personas: 4, votos: [], tapado: true, abierta: false },
+      datos: { pregunta: '', opciones: ['Sí', 'No'], personas: 4, votos_cada: 1, votos: [], tapado: true, abierta: false },
       calculos: {
-        faltan: 'max(0, personas - cuenta(votos))', acabado: 'faltan == 0',
+        faltan: 'max(0, personas * votos_cada - cuenta(votos))', le_quedan: 'votos_cada - resto(cuenta(votos), votos_cada)', acabado: 'faltan == 0',
         recuento: 'mapa(opciones, cuenta(votos, fila == fuera))', mas: 'max(recuento)', ganan: 'filtra(opciones, recuento[indice] == mas)',
       },
       acciones: {
-        votar: [{ si: 'no acabado y no tapado', haz: [{ anade: 'votos', valor: 'fila' }, { pon: 'tapado', valor: 'verdadero' }, { suena: 'toque' }] }],
+        votar: [{ si: 'no acabado y no tapado', haz: [{ anade: 'votos', valor: 'fila' }, { pon: 'tapado', valor: 'resto(cuenta(votos), votos_cada) == 0' }, { suena: 'toque' }] }],
         me_toca: [{ si: 'no acabado', haz: [{ pon: 'tapado', valor: 'falso' }] }],
         abrir_la_urna: [{ si: 'acabado', haz: [{ pon: 'abierta', valor: 'verdadero' }, { suena: 'fanfarria' }, { si: 'cuenta(ganan) == 1', haz: [{ celebra: true }, { di: 'Ha ganado {ganan[0]}' }], sino: [{ di: "Empate entre {junta(ganan, ' y ')}" }] }], sino: [{ di: 'Todavía faltan votos' }] }],
         votar_otra_vez: [{ vacia: 'votos' }, { pon: 'tapado', valor: 'verdadero' }, { pon: 'abierta', valor: 'falso' }],
@@ -229,7 +239,7 @@ export default [
       cuerpo: { forma: 'emoji', emoji: "{abierta ? '🎉' : acabado ? '🗳️' : tapado ? '🔒' : '🤫'}" },
       pantalla: [
         { tipo: 'texto', estilo: 'titulo', texto: '{pregunta}', si: "pregunta != ''" },
-        { tipo: 'texto', estilo: 'grande', texto: "{abierta ? (cuenta(ganan) == 1 ? 'Gana ' + ganan[0] : 'Empate: ' + junta(ganan, ' y ')) : acabado ? 'Han votado todos' : tapado ? 'Pasa el móvil a la persona ' + (cuenta(votos) + 1) : 'Vota: nadie te ve'}", tono: "abierta ? 'luz' : 'normal'" },
+        { tipo: 'texto', estilo: 'grande', texto: "{abierta ? (cuenta(ganan) == 1 ? 'Gana ' + ganan[0] : 'Empate: ' + junta(ganan, ' y ')) : acabado ? 'Han votado todos' : tapado ? 'Pasa el móvil a la persona ' + (suelo(cuenta(votos) / votos_cada) + 1) : votos_cada == 1 ? 'Vota: nadie te ve' : le_quedan == 1 ? 'Te queda 1 voto' : 'Te quedan ' + le_quedan + ' votos'}", tono: "abierta ? 'luz' : 'normal'" },
         { tipo: 'boton', texto: 'Soy yo, voy a votar', haz: 'me_toca', estilo: 'grande', si: 'tapado y no acabado' },
         { tipo: 'rejilla', de: 'opciones', columnas: 2, texto: '{fila}', toca: 'votar', si: 'no tapado y no acabado' },
         { tipo: 'boton', texto: 'Abrir la urna', haz: 'abrir_la_urna', estilo: 'grande', si: 'acabado y no abierta' },
@@ -238,6 +248,7 @@ export default [
         { tipo: 'boton', texto: 'Votar otra vez', haz: 'votar_otra_vez', estilo: 'suave', si: 'abierta' },
         { tipo: 'grupo', titulo: 'Preparar la votación', si: 'vacio(votos) y tapado', piezas: [
           { tipo: 'contador', dato: 'personas', etiqueta: 'Cuántos votáis', min: 2, max: 60 },
+          { tipo: 'contador', dato: 'votos_cada', etiqueta: 'Votos cada uno', min: 1, max: 10 },
           { tipo: 'campo', dato: 'pregunta', etiqueta: 'Qué se vota', pista: '¿Nos vamos de viaje?' },
           { tipo: 'formulario', campos: [{ id: 'opcion', etiqueta: 'Otra opción' }], boton: 'Añadir', al_enviar: [{ si: 'no contiene(opciones, opcion)', haz: [{ anade: 'opciones', valor: 'opcion' }] }] },
           { tipo: 'lista', de: 'opciones', texto: '{fila}', quitar: true, vacia: 'Añade las opciones' },
@@ -255,40 +266,8 @@ export default [
           { pulsa: 'Abrir la urna' }, { lee: ['Gana Monte', 'Playa 1, Monte 2', { efecto: 'celebra' }] }, { pulsa: 'Votar otra vez' }, { lee: ['Pasa el móvil a la persona 1'] },
         ],
       },
+      { con: { personas: 2, votos_cada: 2, opciones: ['Sol', 'Mar', 'Luna'] }, lee: ['Faltan 4 votos'], pasos: [{ accion: 'me_toca' }, { lee: ['Te quedan 2 votos'] }, { casilla: 0 }, { lee: ['Te queda 1 voto'] }, { casilla: 2 }, { lee: ['Pasa el móvil a la persona 2'] }, { accion: 'me_toca' }, { casilla: 2 }, { casilla: 2 }, { pulsa: 'Abrir la urna' }, { lee: ['Gana Luna'] }] },
       { con: { personas: 2 }, pasos: [{ accion: 'me_toca' }, { casilla: 0 }, { accion: 'me_toca' }, { casilla: 1 }, { accion: 'abrir_la_urna' }, { lee: ['Empate: Sí y No', { efecto: 'di' }] }] },
-    ],
-  },
-  {
-    id: 'elegir_al_azar',
-    pide: [
-      'Elige tú por mí entre estas cosas', 'Escoge al azar entre pizza, chino o kebab', 'Una ruleta con mis opciones', 'Que decida la suerte', 'No me decido, sácame una al azar', 'Sorteo entre varias opciones', 'Ruleta para ver qué hacemos esta tarde',
-    ],
-    para: 'Saca una opción al azar de una lista. Para un simple sí o no, si_o_no; para repartir el orden de personas, sorteo_turnos.',
-    ajusta: { opciones: 'entre qué se elige: ["Pizza","Chino"]', sin_repetir: 'true si lo que sale ya no vuelve a salir' },
-    invento: {
-      nombre: 'Que decida la suerte', icono: '🎡', resumen: 'Saca una opción al azar',
-      datos: { opciones: [], salida: '', ya: [], sin_repetir: false },
-      calculos: { quedan_por_salir: 'sin_repetir ? filtra(opciones, no contiene(ya, fila)) : opciones' },
-      acciones: {
-        elegir: [{ si: 'cuenta(quedan_por_salir) > 0', haz: [{ pon: 'salida', valor: 'elige(quedan_por_salir)' }, { anade: 'ya', valor: 'salida' }, { suena: 'bien' }, { celebra: true }, { di: '{salida}' }] }],
-        empezar_de_nuevo: [{ vacia: 'salida' }, { vacia: 'ya' }],
-      },
-      cuerpo: { forma: 'orbe' },
-      pantalla: [
-        { tipo: 'texto', estilo: 'grande', texto: "{salida != '' ? salida : vacio(opciones) ? 'Escribe entre qué elijo' : '¿Listo?'}", tono: "salida != '' ? 'luz' : 'normal'" },
-        { tipo: 'boton', texto: "{salida == '' ? 'Elegir' : 'Otra vez'}", haz: 'elegir', estilo: 'grande', si: 'cuenta(opciones) > 0', activo: 'cuenta(quedan_por_salir) > 0' },
-        { tipo: 'lista', de: 'opciones', texto: '{fila}', derecha: "{contiene(ya, fila) ? (cuenta(ya, fila == fuera) == 1 ? 'ha salido' : 'ha salido ' + cuenta(ya, fila == fuera) + ' veces') : ''}", tono: "sin_repetir y contiene(ya, fila) ? 'suave' : 'normal'", al_quitar: [{ quita: 'ya', donde: 'fila == fuera' }, { quita: 'opciones', fila: 'indice' }], vacia: 'Por ejemplo: cine, bolera, paseo' },
-        { tipo: 'formulario', campos: [{ id: 'opcion', etiqueta: 'Otra opción' }], boton: 'Añadir', al_enviar: [{ si: 'no contiene(opciones, opcion)', haz: [{ anade: 'opciones', valor: 'opcion' }] }] },
-        { tipo: 'interruptor', dato: 'sin_repetir', etiqueta: 'Lo que sale ya no vuelve a salir', al_cambiar: 'empezar_de_nuevo' },
-      ],
-      como_se_usa: 'Dime las opciones y toca «Elegir».',
-    },
-    pruebas: [
-      {
-        con: { opciones: ['Cine', 'Bolera'], sin_repetir: true }, lee: ['Cine', 'Bolera', '¿Listo?'],
-        pasos: [{ pulsa: 'Elegir' }, { lee: ['ha salido', { efecto: 'celebra' }] }, { pulsa: 'Otra vez' }, { lee: ['[Otra vez] (apagado)'] }, { accion: 'empezar_de_nuevo' }, { lee: ['¿Listo?', { no: 'ha salido' }] }],
-      },
-      { con: {}, lee: ['Escribe entre qué elijo', { no: '[Elegir]' }], pasos: [{ envia: 'Añadir', valores: { opcion: 'Paella' } }, { pulsa: 'Elegir' }, { pulsa: 'Otra vez' }, { lee: ['ha salido 2 veces'] }] },
     ],
   },
   {
@@ -341,7 +320,7 @@ export default [
     pide: [
       'Dime sí o no', '¿Le escribo o no le escribo? Decide tú', 'Contéstame con un sí o un no al azar', 'No me decido, échalo a suertes: sí o no', 'Un botón que diga sí o no', 'Sí o no al mejor de tres', 'Que el azar conteste mi pregunta',
     ],
-    para: 'Un sí o un no al azar, de una vez o al mejor de tres o de cinco. Para sacar una entre varias cosas, elegir_al_azar; para respuestas graciosas, bola_magica.',
+    para: 'Un sí o un no al azar, de una vez o al mejor de tres o de cinco. Para sacar una entre varias cosas, ruleta_opciones; para respuestas graciosas, bola_magica.',
     ajusta: { pregunta: 'lo que duda', mejor_de: 'cuántas tiradas: 1, 3 o 5' },
     invento: {
       nombre: 'Sí o no', icono: '🪙', resumen: 'Pregunta y toca: sale sí o no',
@@ -770,7 +749,7 @@ export default [
     pide: [
       'Sortea quién empieza', 'Pon a la gente en orden al azar', 'Turnos para exponer en clase', 'Quién va primero de los cinco', 'Sorteo de turnos para la ducha', 'Haz una lista de orden aleatorio con estos nombres', 'A quién le toca ahora',
     ],
-    para: 'Barajar unos nombres para sacar el orden de los turnos e ir pasando de uno a otro. Para sacar solo a uno, elegir_al_azar.',
+    para: 'Barajar unos nombres para sacar el orden de los turnos e ir pasando de uno a otro. Para sacar solo a uno, ruleta_opciones.',
     ajusta: { gente: 'los nombres: ["Ana","Luis"]' },
     invento: {
       nombre: 'Sorteo de turnos', icono: '🎟️', resumen: 'Sortea el orden y ve pasando el turno',
@@ -840,7 +819,7 @@ export default [
     pide: [
       '¿Cuál tiene mejor relación calidad precio?', 'Barato o bueno, no sé cuál coger', 'Comparar tres portátiles por precio y nota', 'Lo mejor que me puedo permitir con 500 euros', 'Presupuesto o calidad', 'Tengo varios presupuestos de reforma y quiero ver cuál compensa', 'Vale la pena pagar más por el bueno',
     ],
-    para: 'Comparar productos o presupuestos solo por precio y calidad, con un tope de dinero. Con más criterios, comparar_opciones.',
+    para: 'Comparar productos o presupuestos por precio y una nota de calidad, con un tope de dinero. Con más criterios, comparar_opciones; para envases de distinto tamaño, precio_por_kilo.',
     ajusta: { cosas: 'lo que se compara: [{"nombre":"Portátil A","precio":600,"nota":7}]; nota de 0 a 10', tope: 'lo máximo que quiere gastar; 0 si no hay tope' },
     invento: {
       nombre: 'Calidad y precio', icono: '💎', resumen: 'La mejor que puedes pagar y la que más da por tu dinero',

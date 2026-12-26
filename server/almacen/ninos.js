@@ -159,7 +159,7 @@ export default [
     id: 'turnos_hermanos',
     pide: [
       'A quién le toca hoy elegir la tele', 'Mis hijos se pelean por ir delante en el coche', 'Turnos entre hermanos', 'Que sea justo quién se ducha primero',
-      'Lleva los turnos de Hugo, Nora y Pau', 'Siempre discuten por quién va primero', 'Quién se sienta delante esta vez', 'Turnarse la consola los niños',
+      'Lleva los turnos de Hugo, Nora y Pau', 'Siempre discuten por quién va primero', 'Quién se sienta delante esta vez', 'Turnarse la consola los niños', 'Quién friega hoy, que vaya rotando',
     ],
     para: 'A qué hermano le toca cada cosa (elegir la tele, ir delante, ducharse primero) y cuántas veces le ha tocado a cada uno.',
     ajusta: { gente: 'los hermanos, por orden: [{"nombre":"Hugo"}]', cosas: 'lo que se turnan: [{"que":"Ir delante en el coche"}]' },

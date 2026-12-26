@@ -294,7 +294,7 @@ export default [
       'El embudo de conversión de la web', 'Dónde pierdo más gente entre la visita y la compra', 'De 10000 visitas, 500 al carrito y 80 compras, dónde falla', 'Tasa de conversión de cada paso', 'Funnel de la landing', 'Porcentaje de abandono del carrito',
       'Cuántos de los que entran acaban comprando',
     ],
-    para: 'Ver cuánta gente pasa de un paso al siguiente en una web o campaña y en cuál se pierde más. Para clientes potenciales uno a uno está el embudo de ventas.',
+    para: 'La tasa de conversión: ver cuánta gente pasa de un paso al siguiente en una web o campaña y en cuál se pierde más. Para clientes potenciales uno a uno está el embudo de ventas.',
     ajusta: { pasos: 'pasos en orden con su gente: [{"nombre":"Visitas","cuantos":10000}]' },
     invento: {
       nombre: 'Embudo de conversión', icono: '🫗', resumen: 'Cuántos pasan de un paso a otro y dónde se van',

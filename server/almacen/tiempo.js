@@ -33,13 +33,13 @@ export const icono = '⏰';
 export default [
   {
     id: 'temporizador',
-    pide: ['Ponme un temporizador de diez minutos', 'Avísame cuando pasen 20 minutos', 'Cuenta atrás de 3 minutos para el té', 'Quiero una alarma para dentro de un cuarto de hora', 'Un reloj de cocina', 'Minutero', 'Cronometra cinco minutos y pita al acabar'],
-    para: 'Un solo temporizador de minutos y segundos que suena al acabar. No es para varios pasos seguidos ni para medir cuánto tarda algo.',
-    ajusta: { minutos: 'minutos', segundos: 'segundos sueltos, además de los minutos', motivo: 'para qué es: «el té»' },
+    pide: ['Ponme un temporizador de diez minutos', 'Avísame cuando pasen 20 minutos', 'Cuenta atrás de 3 minutos para el té', 'Quiero una alarma para dentro de un cuarto de hora', 'Un reloj de cocina', 'Minutero', 'Cronometra cinco minutos y pita al acabar', 'Temporizador de la lavadora que además cuente las que llevo', 'Recuérdame en 30 minutos que saque la basura'],
+    para: 'Un solo temporizador de minutos y segundos que suena al acabar y, si se quiere, cuenta las veces que se ha hecho. No es para varios pasos seguidos ni para medir cuánto tarda algo.',
+    ajusta: { minutos: 'minutos', segundos: 'segundos sueltos, además de los minutos', motivo: 'para qué es: «el té»', contar: 'true si quiere que cuente cuántas veces lo hace: tés, lavadoras' },
     invento: {
       nombre: 'Temporizador', icono: '⏲️', resumen: 'Cuenta atrás que suena al acabar',
-      datos: { minutos: 5, segundos: 0, motivo: '' },
-      cronos: { cuenta_atras: { segundos: 'minutos * 60 + segundos', al_terminar: [{ suena: 'fanfarria' }, { vibra: true }, { di: "¡Tiempo!{motivo != '' ? ' Ya está: ' + motivo + '.' : ''}" }] } },
+      datos: { minutos: 5, segundos: 0, motivo: '', contar: false, veces: [] },
+      cronos: { cuenta_atras: { segundos: 'minutos * 60 + segundos', al_terminar: [{ si: 'contar', haz: [{ anade: 'veces', valor: 'hoy()' }] }, { suena: 'fanfarria' }, { vibra: true }, { di: "¡Tiempo!{motivo != '' ? ' Ya está: ' + motivo + '.' : ''}" }] } },
       acciones: {
         empezar: [{ crono: 'cuenta_atras', orden: 'empieza' }], pausa: [{ crono: 'cuenta_atras', orden: 'para' }],
         de_cero: [{ crono: 'cuenta_atras', orden: 'reinicia' }],
@@ -49,24 +49,28 @@ export default [
       pantalla: [
         { tipo: 'crono', crono: 'cuenta_atras', etiqueta: '{motivo}', botones: false },
         marcha('cuenta_atras', boton('De cero', 'de_cero', { estilo: 'suave' })),
+        { ...fila(cifra('Hoy llevas', 'cuenta(veces, fila == hoy())', { tono: 'verde' }), cifra('En total', 'cuenta(veces)'), boton('Quitar una', [{ quita: 'veces', fila: '-1' }], { estilo: 'suave', activo: 'cuenta(veces) > 0' })), si: 'contar' },
         { tipo: 'opciones', dato: 'minutos', etiqueta: 'Minutos rápidos', opciones: [1, 3, 5, 10, 15, 20, 30, 45], al_cambiar: 'elegido' },
         fila(contador('minutos', 'Minutos', '0', '600', { al_cambiar: 'de_cero' }), contador('segundos', 'Segundos', '0', '59', { paso: 5, al_cambiar: 'de_cero' })),
         { tipo: 'campo', dato: 'motivo', etiqueta: 'Para qué es', pista: 'El té, la siesta…' },
+        { tipo: 'interruptor', dato: 'contar', etiqueta: 'Contar las veces que lo hago' },
       ],
       como_se_usa: 'Dale a Empezar y te aviso cuando acabe.',
     },
     pruebas: [
       { con: { minutos: 3, motivo: 'el té' }, lee: ['03:00', 'el té'], pasos: [{ pulsa: 'Empezar' }, { espera: 60 }, { lee: ['02:00'] }, { pulsa: 'Pausa' }, { espera: 30 }, { lee: ['02:00'] }, { pulsa: 'Empezar' }, { espera: 121 }, { lee: ['00:00', { efecto: 'suena' }, { efecto: 'di' }] }] },
-      { con: { minutos: 1, segundos: 30 }, lee: ['01:30'], pasos: [{ pon: 'Minutos rápidos', valor: 10 }, { lee: ['10:00'] }] },
+      { con: { minutos: 3, motivo: 'el té', contar: true }, lee: ['Hoy llevas: 0'], pasos: [{ pulsa: 'Empezar' }, { espera: 181 }, { lee: ['Hoy llevas: 1', 'En total: 1'] }, { pulsa: 'De cero' }, { pulsa: 'Empezar' }, { espera: 181 }, { lee: ['Hoy llevas: 2'] }, { pulsa: 'Quitar una' }, { lee: ['En total: 1'] }] },
+      { con: { minutos: 1, segundos: 30 }, lee: ['01:30', { no: 'Hoy llevas' }], pasos: [{ pon: 'Minutos rápidos', valor: 10 }, { lee: ['10:00'] }] },
     ],
   },
   {
     id: 'cronometro',
-    pide: ['Un cronómetro', 'Cronómetro con vueltas', 'Mide cuánto tardo en cada vuelta a la pista', 'Quiero cronometrar los largos de la piscina', 'Dime el tiempo de cada vuelta y cuál ha sido la más rápida', 'Pon a correr el crono y ve marcando parciales', 'Cuánto tardo en hacer algo'],
-    para: 'Mide cuánto se tarda, hacia arriba, con vueltas o parciales. No es una cuenta atrás.',
+    pide: ['Un cronómetro', 'Cuánto tardo en hacer algo', 'Pon a correr el crono', 'Mide el tiempo que tardo en recoger la casa', 'Cronometra cuánto dura esto', 'Un cronómetro normal, de los que cuentan hacia arriba', 'Cronometrar el camino al trabajo'],
+    para: 'Medir hacia arriba cuánto se tarda en cualquier cosa del día a día, con parciales si se quiere. No es una cuenta atrás (temporizador). Para deporte, con metros por vuelta y velocidad, cronometro_vueltas.',
+    ajusta: { motivo: 'qué se mide: «recoger la casa»' },
     invento: {
-      nombre: 'Cronómetro', icono: '⏱️', resumen: 'Mide el tiempo y apunta cada vuelta',
-      datos: { vueltas: [] },
+      nombre: 'Cronómetro', icono: '⏱️', resumen: 'Mide cuánto tardas en algo',
+      datos: { vueltas: [], motivo: '' },
       calculos: { mejor: 'min(vueltas, parcial)', peor: 'max(vueltas, parcial)', ultima: 'cuenta(vueltas) > 0 ? vueltas[-1].total : 0' },
       cronos: { tiempo: {} },
       acciones: {
@@ -76,18 +80,19 @@ export default [
       },
       cuerpo: { forma: 'reloj', crono: 'tiempo' },
       pantalla: [
-        { tipo: 'crono', crono: 'tiempo', etiqueta: "{cuenta(vueltas) > 0 ? 'Vuelta ' + (cuenta(vueltas) + 1) : ''}", botones: false },
+        { tipo: 'crono', crono: 'tiempo', etiqueta: "{motivo}{motivo != '' y cuenta(vueltas) > 0 ? ' · ' : ''}{cuenta(vueltas) > 0 ? 'Vuelta ' + (cuenta(vueltas) + 1) : ''}", botones: false },
         fila(
           boton('Empezar', 'empezar', { estilo: 'principal', si: 'no en_marcha(tiempo)' }), boton('Vuelta', 'vuelta', { estilo: 'principal', si: 'en_marcha(tiempo)' }),
           boton('Parar', 'parar', { si: 'en_marcha(tiempo)' }), boton('De cero', 'de_cero', { estilo: 'suave', si: 'no en_marcha(tiempo)', activo: 'lleva(tiempo) > 0' }),
         ),
         { ...fila(cifra('La más rápida', "duracion(mejor) + ',' + resto(suelo(mejor * 10), 10)", { tono: 'verde' }), cifra('De media', "duracion(media(vueltas, parcial)) + ',' + resto(suelo(media(vueltas, parcial) * 10), 10)")), si: 'cuenta(vueltas) > 1' },
-        { tipo: 'lista', de: 'invierte(vueltas)', texto: 'Vuelta {numero_vuelta}', detalle: 'En total, {duracion(total)}', derecha: "{duracion(parcial)},{resto(suelo(parcial * 10), 10)}", tono: "cuenta(vueltas) > 1 y parcial == mejor ? 'verde' : cuenta(vueltas) > 1 y parcial == peor ? 'coral' : 'normal'", quitar: false, vacia: 'Toca Vuelta cada vez que pases' },
+        { tipo: 'lista', de: 'invierte(vueltas)', texto: 'Vuelta {numero_vuelta}', detalle: 'En total, {duracion(total)}', derecha: "{duracion(parcial)},{resto(suelo(parcial * 10), 10)}", tono: "cuenta(vueltas) > 1 y parcial == mejor ? 'verde' : cuenta(vueltas) > 1 y parcial == peor ? 'coral' : 'normal'", quitar: false, vacia: 'Toca Vuelta para marcar un parcial' },
+        { tipo: 'campo', dato: 'motivo', etiqueta: 'Qué mides', pista: 'Ir al trabajo' },
       ],
-      como_se_usa: 'Dale a Empezar y toca Vuelta cada vez que pases.',
+      como_se_usa: 'Dale a Empezar, y a Parar cuando acabes.',
     },
     pruebas: [{
-      lee: ['00:00'],
+      con: { motivo: 'Recoger la casa' }, lee: ['00:00', 'Recoger la casa'],
       pasos: [{ pulsa: 'Empezar' }, { espera: 62.5 }, { pulsa: 'Vuelta' }, { lee: ['Vuelta 1', '01:02,5'] }, { espera: 58 }, { pulsa: 'Vuelta' }, { lee: ['00:58,0', '02:00', '01:00,2'] }, { pulsa: 'Parar' }, { espera: 100 }, { lee: ['02:00'] }, { pulsa: 'De cero' }, { lee: ['00:00', { no: 'Vuelta 1' }] }],
     }],
   },
@@ -223,17 +228,18 @@ export default [
     id: 'lista_tareas',
     pide: ['Lista de tareas', 'Cosas que tengo que hacer hoy', 'Apunta mis pendientes para ir tachándolos', 'Una lista para marcar lo que voy haciendo', 'Tengo que ir al banco, llamar a mamá y comprar pilas', 'To do list', 'Recados de la mañana'],
     para: 'Lista sencilla de cosas por hacer, para tachar, sin fechas. Con plazos hay otra. No es la lista de la compra.',
-    ajusta: { tareas: 'las cosas por hacer: ["Ir al banco","Llamar a mamá"]' },
+    ajusta: { titulo_: 'de qué es la lista, si lo dice: «El sábado»', tareas: 'las cosas por hacer: ["Ir al banco","Llamar a mamá"]' },
     invento: {
       nombre: 'Cosas por hacer', icono: '✅', resumen: 'Lo que tienes pendiente, para ir tachando',
-      datos: { tareas: [] },
+      datos: { titulo_: '', tareas: [] },
       calculos: { hechas: 'cuenta(tareas, hecha)', todas_ya: 'cuenta(tareas) > 0 y hechas == cuenta(tareas)' },
       acciones: { quitar_hechas: [{ quita: 'tareas', donde: 'hecha' }] },
       cuerpo: { forma: 'medidor', valor: 'hechas', max: 'cuenta(tareas)', texto: "{cuenta(tareas) == 0 ? '' : hechas + '/' + cuenta(tareas)}" },
       pantalla: [
-        { tipo: 'texto', estilo: 'titulo', texto: '¡Todo hecho!', tono: 'verde', si: 'todas_ya' },
+        { tipo: 'texto', estilo: 'titulo', texto: "{titulo_}{titulo_ != '' y todas_ya ? ': ' : ''}{todas_ya ? '¡Todo hecho!' : ''}", tono: "todas_ya ? 'verde' : 'luz'", si: "todas_ya o titulo_ != ''" },
         { tipo: 'lista', de: 'ordena(tareas, hecha)', texto: '{tarea}', marca: 'hecha', quitar: true, vacia: 'No tienes nada pendiente' },
         { tipo: 'formulario', campos: [{ id: 'tarea', etiqueta: 'Qué hay que hacer' }], boton: 'Añadir', al_enviar: [{ anade: 'tareas', fila: { tarea: 'tarea', hecha: 'falso' } }] },
+        { tipo: 'campo', dato: 'titulo_', etiqueta: 'De qué es la lista', pista: 'El sábado' },
         boton('Quitar las hechas', 'quitar_hechas', { estilo: 'suave', si: 'hechas > 0' }),
       ],
       como_se_usa: 'Dime lo que tienes que hacer y toca cada cosa cuando esté.',
@@ -389,9 +395,9 @@ export default [
   },
   {
     id: 'discurso_partes',
-    pide: ['Teleprompter para mi discurso', 'Tengo que hacer una presentación de diez minutos, ayúdame a no pasarme', 'Discurso para la boda por partes', 'Quiero ensayar una charla con el tiempo de cada parte', 'Que me vaya enseñando el guion mientras hablo', 'Exposición oral de clase', 'Controlar el tiempo de mi ponencia'],
-    para: 'Hablar en público: enseña el guion parte por parte, con el tiempo de cada una y si se va bien de hora.',
-    ajusta: { partes: 'las partes con su guion y sus minutos: [{"parte":"Saludo","guion":"Buenos días a todos…","minutos":1}]' },
+    pide: ['Teleprompter para mi discurso', 'Tengo que hacer una presentación de diez minutos, ayúdame a no pasarme', 'Discurso para la boda por partes', 'Quiero ensayar una charla con el tiempo de cada parte', 'Que me vaya enseñando el guion mientras hablo', 'Exposición oral de clase', 'Controlar el tiempo de mi ponencia', 'Ensayar el brindis en tres minutos', 'Guion de una presentación con introducción, desarrollo y conclusión', 'Ensayar la defensa del TFG', 'Palabras de despedida para una jubilación'],
+    para: 'Hablar en público (discurso, brindis, exposición, ponencia): enseña el guion parte por parte, con el tiempo de cada una y si se va bien de hora. Para leer un texto seguido en grande, teleprompter.',
+    ajusta: { dura: 'minutos que tiene que durar en total; se reparten entre las partes', partes: 'solo si da las partes: su nombre, su guion y sus minutos: [{"parte":"Saludo","guion":"Buenos días a todos…","minutos":1}]' },
     invento: {
       nombre: 'Mi discurso', icono: '🎤', resumen: 'Tu guion por partes, con su tiempo',
       datos: {
@@ -402,9 +408,9 @@ export default [
           { parte: 'Un ejemplo', guion: 'Cuenta un caso real, con nombres y detalles. Es lo que más se recuerda.', minutos: 2 },
           { parte: 'Cierre', guion: 'Resume en una frase, di qué quieres que hagan y da las gracias.', minutos: 1 },
         ],
-        va_por: 0,
+        va_por: 0, dura: 0,
       },
-      calculos: { hay: 'cuenta(partes)', total_min: 'suma(partes, minutos)', debe_ir: 'suma(primeros(partes, va_por + 1), minutos) * 60', se_pasa: 'lleva(charla) - debe_ir' },
+      calculos: { hay: 'cuenta(partes)', total_min: 'suma(partes, minutos)', ajuste: 'dura > 0 y total_min > 0 ? dura / total_min : 1', debe_ir: 'redondea(suma(primeros(partes, va_por + 1), minutos) * 60 * ajuste)', se_pasa: 'lleva(charla) - debe_ir' },
       cronos: { charla: {} },
       acciones: {
         empezar: [{ crono: 'charla', orden: 'empieza' }], pausa: [{ crono: 'charla', orden: 'para' }],
@@ -422,12 +428,13 @@ export default [
             fila(boton('Empezar', 'empezar', { si: 'no en_marcha(charla)' }), boton('Pausa', 'pausa', { si: 'en_marcha(charla)' }), boton('De cero', 'de_cero', { estilo: 'suave' })),
           ],
           Guion: [
-            { tipo: 'texto', estilo: 'nota', texto: 'En total, {num(total_min)} minutos' },
-            { tipo: 'repite', de: 'partes', piezas: [{ tipo: 'campo', dato: 'fila.guion', formato: 'largo', etiqueta: '{indice + 1}. {parte}' }, { tipo: 'contador', dato: 'fila.minutos', etiqueta: 'Minutos', min: '0', max: '120' }] },
+            { tipo: 'texto', estilo: 'nota', texto: 'En total, {num(dura > 0 ? dura : total_min)} minutos' },
+            contador('dura', 'Que dure en total (0, lo que sumen)', '0', '240'),
+            { tipo: 'repite', de: 'partes', piezas: [{ tipo: 'campo', dato: 'fila.guion', formato: 'largo', etiqueta: '{indice + 1}. {parte}' }, { tipo: 'contador', dato: 'fila.minutos', etiqueta: 'Minutos', min: '0', max: '120', si: 'dura <= 0' }] },
           ],
           Partes: [
             { tipo: 'formulario', campos: [{ id: 'parte', etiqueta: 'Parte' }, { id: 'minutos', etiqueta: 'Minutos', tipo: 'numero', inicial: '2' }, { id: 'guion', etiqueta: 'Qué vas a decir', tipo: 'largo', obligatorio: false }], boton: 'Añadir', en: 'partes' },
-            { tipo: 'lista', de: 'partes', texto: '{parte}', derecha: '{num(minutos)} min', al_quitar: [{ quita: 'partes', fila: 'indice' }, { vacia: 'va_por' }] },
+            { tipo: 'lista', de: 'partes', texto: '{parte}', derecha: '{num(redondea(minutos * ajuste, 1))} min', al_quitar: [{ quita: 'partes', fila: 'indice' }, { vacia: 'va_por' }] },
           ],
         }),
       ],
@@ -437,12 +444,15 @@ export default [
       con: { partes: [{ parte: 'Saludo', guion: 'Buenos días a todos', minutos: 1 }, { parte: 'Brindis', guion: 'Por los novios', minutos: 2 }] },
       lee: ['Parte 1 de 2: 01:00', 'Buenos días a todos', 'Vas bien', 'En total, 3 minutos', { no: 'Un ejemplo' }],
       pasos: [{ pulsa: 'Empezar' }, { espera: 75 }, { lee: ['01:15', 'Vas 00:15 tarde', '00:00'] }, { pulsa: 'Siguiente parte' }, { lee: ['Por los novios', 'Parte 2 de 2: 01:45', 'Vas bien'] }, { pulsa: 'De cero' }, { lee: ['Parte 1 de 2: 01:00'] }],
+    }, {
+      // las de siempre suman 8 minutos: en 4, la primera se queda en 30 segundos
+      con: { dura: 4 }, lee: ['Parte 1 de 5: 00:30', 'En total, 4 minutos', 'La idea principal · 1,5 min'], pasos: [{ pulsa: 'Siguiente parte' }, { pulsa: 'Siguiente parte' }, { lee: ['Parte 3 de 5: 02:30'] }, { pon: 'Que dure en total (0, lo que sumen)', valor: 0 }, { lee: ['Parte 3 de 5: 05:00', 'En total, 8 minutos'] }],
     }],
   },
   {
     id: 'reloj_mundial',
     pide: ['Qué hora es en Nueva York', 'Reloj mundial', 'Diferencia horaria con México', 'Si aquí son las seis, qué hora es en Tokio', 'A qué hora puedo llamar a mi primo que vive en Argentina', 'La hora en varias ciudades del mundo', 'Husos horarios'],
-    para: 'La hora que es en otras ciudades y la diferencia con España, ahora o a la hora que se diga.',
+    para: 'La hora en varias ciudades a la vez, o en cualquiera aunque sea pequeña, y la diferencia con España, ahora o a la hora que se diga. Para una sola de las grandes y cuándo llamar allí, diferencia_horaria.',
     ajusta: {
       ciudades: 'las ciudades, con sus horas respecto a UTC en invierno y si cambian la hora («como aquí», «como EE. UU.» o «no cambia»): [{"ciudad":"Lima","utc":-5,"verano":"no cambia"}]',
       hora_aqui: 'la hora de aquí que se pregunta, en HH:MM; vacía, ahora', canarias: 'true si está en Canarias',
@@ -478,21 +488,22 @@ export default [
   },
   {
     id: 'hora_dormir',
-    pide: ['A qué hora me tengo que acostar', 'Si me levanto a las siete, cuándo me voy a dormir', 'Calcula mis horas de sueño', 'Quiero dormir ocho horas, dime a qué hora meterme en la cama', 'Ciclos de sueño', 'Si me duermo ahora cuánto descanso', 'Mañana madrugo, a qué hora me voy a la cama'],
-    para: 'A qué hora acostarse según la hora de levantarse y las horas que se quieren dormir, también por ciclos. No es un registro de lo dormido.',
-    ajusta: { despertar: 'hora de levantarse, en HH:MM', horas: 'horas que quiere dormir', dormirse: 'minutos que tarda en dormirse' },
+    pide: ['A qué hora me tengo que acostar', 'Si me levanto a las siete, cuándo me voy a dormir', 'Calcula mis horas de sueño', 'Quiero dormir ocho horas, dime a qué hora meterme en la cama', 'Ciclos de sueño', 'Si me duermo ahora cuánto descanso', 'Me acuesto a las doce, cuándo pongo el despertador', 'Mañana madrugo, a qué hora me voy a la cama'],
+    para: 'A qué hora acostarse según la hora de levantarse y las horas que se quieren dormir, también por ciclos, o a qué hora poner el despertador si se acuesta a una hora. No es un registro de lo dormido.',
+    ajusta: { despertar: 'hora de levantarse, en HH:MM', horas: 'horas que quiere dormir', dormirse: 'minutos que tarda en dormirse', me_acuesto: 'si dice a qué hora se acuesta y quiere saber cuándo levantarse, esa hora en HH:MM' },
     invento: {
       nombre: 'Hora de acostarse', icono: '🌙', resumen: 'A qué hora irte a la cama para descansar bien',
-      datos: { despertar: '07:00', horas: 8, dormirse: 15 },
+      datos: { despertar: '07:00', horas: 8, dormirse: 15, me_acuesto: '' },
       calculos: { acostarse: 'suma_minutos(despertar, -(horas * 60 + dormirse))', si_ahora: 'max(0, minutos_entre(hora(), despertar) - dormirse)', aviso: 'minutos_entre(hora(), suma_minutos(acostarse, -30))' },
-      cuerpo: { forma: 'texto', texto: '{acostarse}' },
+      cuerpo: { forma: 'texto', texto: "{me_acuesto == '' ? acostarse : suma_minutos(me_acuesto, horas * 60 + dormirse)}" },
       pantalla: [
-        { tipo: 'texto', estilo: 'titulo', texto: 'Acuéstate a esa hora y dormirás {num(horas)} horas', tono: 'luz' },
-        { tipo: 'campo', dato: 'despertar', formato: 'hora', etiqueta: 'Me levanto a las' },
+        { tipo: 'texto', estilo: 'titulo', texto: "{me_acuesto == '' ? 'Acuéstate' : 'Pon el despertador'} a esa hora y dormirás {num(horas)} horas", tono: 'luz' },
+        fila({ tipo: 'campo', dato: 'despertar', formato: 'hora', etiqueta: 'Me levanto a las', si: "me_acuesto == ''" }, { tipo: 'campo', dato: 'me_acuesto', formato: 'hora', etiqueta: "{me_acuesto == '' ? 'O me acuesto a las' : 'Me acuesto a las'}" }),
+        boton('Mejor, dime cuándo acostarme', [{ vacia: 'me_acuesto' }], { estilo: 'suave', si: "me_acuesto != ''" }),
         { tipo: 'deslizador', dato: 'horas', min: '4', max: '12', paso: 0.5, etiqueta: 'Quiero dormir', valor: '{num(horas)} h' },
-        boton('Avísame media hora antes', [{ avisa: 'En media hora, a la cama', minutos: 'aviso' }, { di: 'Te aviso a las {suma_minutos(acostarse, -30)}' }], { activo: 'aviso > 0' }),
-        grupo('Por ciclos de hora y media', { tipo: 'tabla', de: '[6, 5, 4, 3]', columnas: [{ titulo: 'Ciclos', texto: '{fila}' }, { titulo: 'Duermes', texto: `{${enHoras('fila * 90')}}` }, { titulo: 'Acuéstate', texto: '{suma_minutos(despertar, -(fila * 90 + dormirse))}' }] }),
-        cifra('Si te acuestas ahora, duermes', enHoras('si_ahora')),
+        boton('Avísame media hora antes', [{ avisa: 'En media hora, a la cama', minutos: 'aviso' }, { di: 'Te aviso a las {suma_minutos(acostarse, -30)}' }], { activo: 'aviso > 0', si: "me_acuesto == ''" }),
+        grupo('Por ciclos de hora y media', { tipo: 'tabla', de: '[6, 5, 4, 3]', columnas: [{ titulo: 'Ciclos', texto: '{fila}' }, { titulo: 'Duermes', texto: `{${enHoras('fila * 90')}}` }, { titulo: 'A las', texto: "{me_acuesto == '' ? suma_minutos(despertar, -(fila * 90 + dormirse)) : suma_minutos(me_acuesto, fila * 90 + dormirse)}" }] }),
+        cifra('Si te acuestas ahora, duermes', enHoras('si_ahora'), { si: "me_acuesto == ''" }),
         contador('dormirse', 'Minutos hasta dormirte', '0', '120', { paso: 5 }),
         { tipo: 'texto', estilo: 'nota', texto: 'Lo recomendado: adultos, de 7 a 9 horas; adolescentes, de 8 a 10; niños de 6 a 12 años, de 9 a 12.' },
       ],
@@ -500,6 +511,8 @@ export default [
     },
     pruebas: [
       { con: { despertar: '06:30', horas: 7.5 }, lee: ['22:45', 'dormirás 7,5 horas', '6 | 9 h | 21:15', '4 | 6 h | 00:15', '18 h 15 min'], pasos: [{ pon: 'Minutos hasta dormirte', valor: 0 }, { lee: ['23:00', '18 h 30 min'] }, { pulsa: 'Avísame media hora antes' }, { lee: [{ efecto: 'avisa' }] }] },
+      // 23:30 más 8 horas y 15 minutos; cinco ciclos son 7 h 30 min
+      { con: { me_acuesto: '23:30' }, lee: ['texto 07:45', 'Pon el despertador', '5 | 7 h 30 min | 07:15', { no: 'Me levanto a las' }], pasos: [{ pulsa: 'Mejor, dime cuándo acostarme' }, { lee: ['texto 22:45', 'Me levanto a las'] }] },
       { con: { despertar: '08:00', horas: 7, dormirse: 0 }, lee: ['01:00'], pasos: [{ pon: 'Quiero dormir', valor: 10 }, { lee: ['22:00'] }] },
     ],
   },
@@ -732,32 +745,6 @@ export default [
     pruebas: [
       { con: { desde: '2026-03-02', hasta: '2026-04-05' }, lee: ['34 días', 'Laborables: 24', 'Semanas: 4', 'y 6 días', '1 mes y 3 días', 'Cae en domingo'], pasos: [{ pon: 'Hasta', valor: '2026-03-02' }, { lee: ['0 días', 'Laborables: 0', '0 meses y 0 días'] }, { pon: 'Hasta', valor: '2024-02-29' }, { lee: ['2 años, 0 meses y 2 días'] }] },
       { con: { modo: 'Sumar tiempo', desde: '2026-01-31', suma: 1, unidad: 'meses' }, lee: ['28 feb', 'Cae en sábado', { no: 'Laborables' }], pasos: [{ pon: '', valor: 'semanas', cual: 1 }, { lee: ['7 feb', 'Cae en sábado'] }, { pon: 'Cuánto sumas (o restas)', valor: -2 }, { lee: ['17 ene'] }] },
-    ],
-  },
-  {
-    id: 'salir_a_tiempo',
-    pide: ['A qué hora tengo que salir de casa', 'El tren sale a las 9 y tardo 40 minutos en llegar, cuándo salgo', 'Para no llegar tarde al médico', 'Siempre llego tarde, calcula cuándo empezar a arreglarme', 'A qué hora me levanto si entro a las 8', 'Que me avise cuando tenga que irme'],
-    para: 'A qué hora empezar a prepararse y salir para llegar a tiempo a un sitio, con aviso.',
-    ajusta: { llegar: 'hora a la que hay que estar, HH:MM', trayecto: 'minutos de camino', margen: 'minutos de margen', prepararse: 'minutos para arreglarse', sitio: 'adónde va' },
-    invento: {
-      nombre: 'Hora de salir', icono: '🚪', resumen: 'Cuándo salir para llegar a tiempo',
-      datos: { sitio: '', llegar: '09:00', trayecto: 30, margen: 10, prepararse: 40 },
-      calculos: { salir: 'suma_minutos(llegar, -(trayecto + margen))', empezar: 'suma_minutos(salir, -prepararse)' },
-      cuerpo: { forma: 'texto', texto: '{salir}' },
-      pantalla: [
-        { tipo: 'texto', estilo: 'titulo', texto: "Es la hora de salir{sitio == '' ? '' : ' para ' + sitio}", tono: 'luz' },
-        fila(cifra('Empieza a arreglarte', 'empezar'), cifra('Llegas, si no hay lío', 'suma_minutos(salir, trayecto)')),
-        boton('Avísame para salir', [{ avisa: "Hora de salir{sitio == '' ? '' : ' para ' + sitio}", minutos: 'minutos_entre(hora(), salir)' }, { di: 'Te aviso a las {salir}' }], { estilo: 'principal', activo: 'minutos_entre(hora(), salir) > 0' }),
-        fila({ tipo: 'campo', dato: 'llegar', formato: 'hora', etiqueta: 'Tengo que estar a las' }, { tipo: 'campo', dato: 'sitio', etiqueta: 'Adónde vas', pista: 'el médico' }),
-        contador('trayecto', 'Minutos de camino', '0', '1000', { paso: 5 }),
-        contador('margen', 'Minutos de margen', '0', '240', { paso: 5 }),
-        contador('prepararse', 'Minutos para arreglarte', '0', '300', { paso: 5 }),
-      ],
-      como_se_usa: 'Dime a qué hora tienes que estar y cuánto tardas en llegar.',
-    },
-    pruebas: [
-      { con: { llegar: '16:20', trayecto: 45, margen: 15, sitio: 'el médico' }, lee: ['15:20', 'para el médico', 'Empieza a arreglarte: 14:40', '16:05'], pasos: [{ pulsa: 'Avísame para salir' }, { lee: [{ efecto: 'avisa' }] }, { pon: 'Minutos de margen', valor: 0 }, { lee: ['(cuerpo: texto 15:35)', '14:55'] }] },
-      { con: { llegar: '00:30', trayecto: 60, margen: 0, prepararse: 0 }, lee: ['23:30'], pasos: [{ pon: 'Tengo que estar a las', valor: '08:00' }, { lee: ['07:00'] }] },
     ],
   },
 ];

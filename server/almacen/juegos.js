@@ -647,10 +647,10 @@ export default [
     id: 'hundir_la_flota',
     pide: ['Hundir la flota contra ti', 'Jugamos a los barquitos', 'Batalla naval contra el móvil', 'Agua, tocado y hundido', 'Quiero jugar a los barcos', 'Una partida de barcos con el tablero de cuadrículas'],
     para: 'Hundir la flota contra el ente en un tablero de 8 por 8: disparas, él dispara, y gana quien hunda los cinco barcos.',
-    ajusta: { nivel: '«Fácil» o «Difícil»' },
+    ajusta: { nivel: '«Fácil», «Normal» o «Difícil»' },
     invento: {
       nombre: 'Hundir la flota', icono: '🚢', resumen: 'Tus barcos contra los del ente',
-      datos: { nivel: 'Difícil', mia: FLOTAS[0], suya: [], tiros_mios: [], tiros_suyos: [], giro: 0, ganadas: 0, perdidas: 0, flotas: FLOTAS },
+      datos: { nivel: 'Normal', mia: FLOTAS[0], suya: [], tiros_mios: [], tiros_suyos: [], giro: 0, ganadas: 0, perdidas: 0, flotas: FLOTAS },
       calculos: {
         mis_celdas: 'une(mia[0], mia[1], mia[2], mia[3], mia[4])', sus_celdas: 'une(suya[0], suya[1], suya[2], suya[3], suya[4])',
         mios_vivos: 'filtra(mia, alguna(fila, no contiene(tiros_suyos, fila)))', suyos_vivos: 'filtra(suya, alguna(fila, no contiene(tiros_mios, fila)))',
@@ -672,7 +672,7 @@ export default [
           { anade: 'tiros_mios', valor: 'indice' },
           { si: 'gano', haz: [suma('ganadas'), { celebra: true }, { suena: 'fanfarria' }, { di: '¡Has hundido toda mi flota!' }], sino: [
             { suena: "toque" }, { si: 'contiene(sus_celdas, mi_tiro)', haz: [{ vibra: true }, { suena: 'bien' }] },
-            { anade: 'tiros_suyos', valor: "nivel == 'Difícil' y cuenta(heridos) > 0 ? remata : nivel == 'Difícil' y cuenta(caza) > 0 ? elige(caza) : elige(quedan_)" },
+            { anade: 'tiros_suyos', valor: "nivel != 'Fácil' y cuenta(heridos) > 0 ? remata : nivel == 'Difícil' y cuenta(caza) > 0 ? elige(caza) : elige(quedan_)" },
             { si: 'pierdo', haz: [suma('perdidas'), { suena: 'mal' }, { di: 'He hundido tu flota' }] },
           ] },
         ] }],
@@ -695,7 +695,7 @@ export default [
           ] },
           { titulo: 'Partida', piezas: [
             fila(cifra('Tus victorias', 'ganadas', { tono: 'verde' }), cifra('Las mías', 'perdidas', { tono: 'coral' })),
-            { tipo: 'opciones', dato: 'nivel', etiqueta: 'Cómo juego yo', opciones: ['Fácil', 'Difícil'] },
+            { tipo: 'opciones', dato: 'nivel', etiqueta: 'Cómo juego yo', opciones: ['Fácil', 'Normal', 'Difícil'] },
             nota('Cinco barcos cada uno: de 4, 3, 3, 2 y 2 casillas. Nunca se tocan entre ellos. Un tiro por turno.'),
             boton('Empezar de nuevo', 'otra_partida'),
           ] },
@@ -924,15 +924,16 @@ export default [
         grande('Yo nunca {frases[carta]}', { si: 'no fin' }),
         grande("¡Gana {quedan_[0].nombre}!", { tono: 'luz', si: 'fin' }),
         boton('Otra frase', 'otra_frase', { estilo: 'principal', si: 'no fin' }),
+        boton('Otra partida', 'todos_con_diez', { estilo: 'principal', si: 'fin' }),
         { tipo: 'lista', de: 'jugadores', texto: '{nombre}', detalle: "{dedos == 0 ? 'Fuera' : ''}", derecha: "{dedos == 1 ? '1 dedo' : dedos + ' dedos'}", tono: "dedos == 0 ? 'suave' : 'normal'", toca: 'baja_un_dedo', al_quitar: [{ quita: 'jugadores', fila: 'indice' }], si: 'cuenta(jugadores) > 0' },
         nota('Toca a quien lo haya hecho y baja un dedo', { si: 'cuenta(jugadores) > 0 y no fin' }),
-        boton('Todos con diez dedos', 'todos_con_diez', { si: 'alguna(jugadores, dedos < 10)' }),
+        boton('Todos con diez dedos', 'todos_con_diez', { si: 'no fin y alguna(jugadores, dedos < 10)' }),
         { tipo: 'formulario', campos: [{ id: 'nuevo', etiqueta: 'Nombre, para llevar los dedos' }], boton: 'Añadir', al_enviar: [{ anade: 'jugadores', fila: { nombre: 'nuevo', dedos: '10' } }] },
       ],
       como_se_usa: 'Leo una frase y baja un dedo quien lo haya hecho. Toca para la siguiente.',
     },
     pruebas: [
-      { con: { jugadores: [{ nombre: 'Ana', dedos: 10 }, { nombre: 'Luis', dedos: 1 }] }, lee: ['Yo nunca', '10 dedos'], pasos: [{ pulsa: 'Otra frase' }, { lee: ['Yo nunca'] }, { toca: 'Ana' }, { lee: ['9 dedos'] }, { toca: 'Luis' }, { lee: ['¡Gana Ana!', 'Fuera', { efecto: 'celebra' }] }, { pulsa: 'Todos con diez dedos' }, { lee: [{ no: '¡Gana Ana!' }, 'Luis · 10 dedos'] }] },
+      { con: { jugadores: [{ nombre: 'Ana', dedos: 10 }, { nombre: 'Luis', dedos: 1 }] }, lee: ['Yo nunca', '10 dedos'], pasos: [{ pulsa: 'Otra frase' }, { lee: ['Yo nunca'] }, { toca: 'Ana' }, { lee: ['9 dedos'] }, { toca: 'Luis' }, { lee: ['¡Gana Ana!', 'Fuera', { efecto: 'celebra' }] }, { pulsa: 'Otra partida' }, { lee: [{ no: '¡Gana Ana!' }, 'Luis · 10 dedos'] }] },
     ],
   },
   {
@@ -1067,7 +1068,7 @@ export default [
       como_se_usa: 'Toca sacar bola, o que vaya solo y yo las canto.',
     },
     pruebas: [
-      { con: { cada_: 3 }, lee: ['¿?', 'Quedan 90 bolas'], pasos: [{ pulsa: 'Sacar bola' }, { lee: ['Quedan 89 bolas', { efecto: 'di' }] }, { pulsa: 'Que vaya solo' }, { lee: ['Quedan 88'] }, { espera: 3 }, { espera: 3 }, { lee: ['Quedan 86'] }, { pulsa: 'Parar' }, { espera: 20 }, { lee: ['Quedan 86'] }, { pulsa: 'Dame un cartón' }, { lee: ['Toca los números'] }, { pulsa: 'Partida nueva' }, { lee: ['Quedan 90 bolas'] }] },
+      { con: { cada_: 3 }, lee: ['¿?', 'Quedan 90 bolas'], pasos: [{ pulsa: 'Sacar bola' }, { lee: ['Quedan 89 bolas', { efecto: 'di' }] }, { pulsa: 'Que vaya solo' }, { lee: ['Quedan 88'] }, { espera: 3 }, { espera: 3 }, { lee: ['Quedan 86'] }, { pulsa: 'Parar' }, { espera: 20 }, { lee: ['Quedan 86'] }, { pulsa: 'Dame un cartón' }, { lee: ['Toca los números'] }, { pulsa: 'Partida nueva' }, { lee: ['Quedan 90 bolas'] }, { pulsa: 'Otro cartón' }, { lee: ['Toca los números'] }] },
       { con: { en_alto: false }, pasos: [...veces(90, { pulsa: 'Sacar bola' }), { lee: ['Han salido todas'] }] },
     ],
   },
@@ -1222,7 +1223,7 @@ export default [
         boton('Otra partida', 'otra_partida', { estilo: 'principal', si: 'fin' }),
         { tipo: 'pestanas', pestanas: [
           { titulo: 'Ronda', piezas: [
-            nota('Cartas que les quedan a los demás', { si: 'no fin' }),
+            nota("{fin ? 'Partida terminada en ' + cuenta(rondas) + ' rondas' : 'Cartas que les quedan a los demás'}"),
             contador('numeros', 'Los números suman', 0, 500, 1, { si: 'no fin' }), contador('de_veinte', 'Roba dos, salta, cambio', 0, 30, 1, { si: 'no fin' }), contador('de_cincuenta', 'Comodines', 0, 10, 1, { si: 'no fin' }),
             texto("{vale_ > 0 ? 'Son ' + vale_ + ' puntos. ¿Quién ha acabado?' : 'Pon las cartas y toca a quien ha acabado'}", { tono: 'luz', si: 'no fin' }),
             { tipo: 'rejilla', de: 'jugadores', columnas: '2', texto: '{nombre}', activo: 'vale_ > 0', toca: 'gana_la_ronda', si: 'no fin' },
@@ -1245,7 +1246,7 @@ export default [
       id: 'continental', nombre: 'Continental', icono: '🎴', resumen: 'Las siete rondas y los puntos de cada uno',
       pide: ['Tanteo del continental', 'Jugamos al continental, apunta los puntos por ronda', 'Qué toca en cada ronda del continental: tríos y escaleras', 'Marcador de cartas de siete rondas donde gana quien menos tiene', 'Lleva las rondas de la carioca o continental', 'Puntos del rummy continental'],
       para: 'Continental: qué hay que hacer en cada una de las siete rondas y los puntos de cada uno; gana quien tenga menos.',
-      extra: { ajusta: {}, datos: {} }, rondas: 7,
+      extra: { ajusta: {}, datos: {} }, mas: [], al_deshacer: (haz) => haz,
       fin: 'ronda > 7',
       toca_: "['Dos tríos', 'Un trío y una escalera', 'Dos escaleras', 'Tres tríos', 'Dos tríos y una escalera', 'Un trío y dos escaleras', 'Tres escaleras'][min(ronda, 7) - 1]",
       arriba: { tono: 'luz', si: 'no fin', t: 'Ronda {ronda} de 7: {minusculas(toca_)}' },
@@ -1259,13 +1260,15 @@ export default [
       id: 'chinchon', nombre: 'Chinchón', icono: '🍶', resumen: 'Quien pasa del límite, fuera',
       pide: ['Puntos del chinchón', 'Jugamos al chinchón hasta cien', 'Tanteo del chinchón con eliminados', 'Quien pase de cien queda fuera, apunta las cartas', 'Menos diez para el que cierra, lleva la cuenta', 'He hecho chinchón'],
       para: 'Chinchón: puntos por ronda, menos diez al cerrar con todo ligado, y quien pasa del límite queda eliminado.',
-      extra: { ajusta: { limite: 'puntos a los que se elimina (100)' }, datos: { limite: 100 } },
-      fin: 'cuenta(jugadores) > 1 y ronda > 1 y cuenta(vivos) <= 1',
+      extra: { ajusta: { limite: 'puntos a los que se elimina (100)' }, datos: { limite: 100, campeon: '' } },
+      mas: [{ tipo: 'formulario', si: 'no fin y cuenta(vivos) > 0', campos: [{ id: 'quien', etiqueta: '¿Alguien ha hecho chinchón?', tipo: 'opciones', opciones: 'vivos.nombre', inicial: 'vivos[0].nombre' }], boton: '¡Chinchón!', al_enviar: [{ pon: 'campeon', valor: 'quien' }, { celebra: true }, { suena: 'fanfarria' }, { di: '¡Chinchón! Gana {campeon}' }] }],
+      al_deshacer: (haz) => [{ si: "campeon != ''", haz: [{ vacia: 'campeon' }], sino: haz }],
+      fin: "campeon != '' o (cuenta(jugadores) > 1 y ronda > 1 y cuenta(vivos) <= 1)",
       toca_: "''", arriba: { tono: 'luz', si: 'no fin', t: 'Ronda {ronda}. Al pasar de {limite}, fuera' },
       ajustes: [contador('limite', 'Fuera al pasar de', 25, 200, 25), nota('Quien cierra con las siete cartas ligadas se apunta -10. Con chinchón, siete seguidas del mismo palo, se gana la partida.')],
-      vivos: 'filtra(jugadores, total <= limite)', ganador: '(cuenta(vivos) > 0 ? vivos[0] : el_menor(jugadores, total)).nombre', como_se_usa: 'Pon los puntos de cada uno al acabar la ronda. Quien cierra bien, menos diez.',
+      vivos: 'filtra(jugadores, total <= limite)', ganador: "campeon != '' ? campeon : (cuenta(vivos) > 0 ? vivos[0] : el_menor(jugadores, total)).nombre", como_se_usa: 'Pon los puntos de cada uno al acabar la ronda. Quien cierra bien, menos diez.',
       pruebas: [
-        { con: { jugadores: ['Ana', 'Luis', 'Eva'], limite: 50 }, lee: ['Al pasar de 50, fuera'], pasos: [{ pon: 'Ana', valor: -10 }, { pon: 'Luis', valor: 51 }, { pon: 'Eva', valor: 50 }, { pulsa: 'Cerrar ronda' }, { lee: ['Luis fuera', 'Ana -10', 'Eva 50', { no: '¡Gana' }] }, { pon: 'Eva', valor: 1 }, { pulsa: 'Cerrar ronda' }, { lee: ['¡Gana Ana!', { efecto: 'celebra' }] }, { pulsa: 'Deshacer ronda' }, { lee: ['Ronda 2', { no: '¡Gana' }] }] },
+        { con: { jugadores: ['Ana', 'Luis', 'Eva'], limite: 50 }, lee: ['Al pasar de 50, fuera'], pasos: [{ pon: 'Ana', valor: -10 }, { pon: 'Luis', valor: 51 }, { pon: 'Eva', valor: 50 }, { pulsa: 'Cerrar ronda' }, { lee: ['Luis fuera', 'Ana -10', 'Eva 50', { no: '¡Gana' }] }, { pon: 'Eva', valor: 1 }, { pulsa: 'Cerrar ronda' }, { lee: ['¡Gana Ana!', { efecto: 'celebra' }] }, { pulsa: 'Deshacer ronda' }, { lee: ['Ronda 2', { no: '¡Gana' }] }, { envia: '¡Chinchón!', valores: { quien: 'Eva' } }, { lee: ['¡Gana Eva!', { efecto: 'di' }] }, { pulsa: 'Deshacer ronda' }, { lee: ['Ronda 2', { no: '¡Gana' }] }, { envia: '¡Chinchón!', valores: { quien: 'Eva' } }, { pulsa: 'Otra partida' }, { lee: ['Ronda 1.', 'Ana 0'] }] },
       ],
     },
   ].map((x) => ({
@@ -1279,20 +1282,21 @@ export default [
           { anade: 'historia', valor: 'mapa(jugadores, total)' }, { cada: 'jugadores', haz: [{ pon: 'jugadores', fila: 'indice', campo: 'total', valor: 'total + puntos' }, { pon: 'jugadores', fila: 'indice', campo: 'puntos', valor: '0' }] }, suma('ronda'),
           { si: 'fin', haz: [{ celebra: true }, { suena: 'fanfarria' }, { di: '¡Gana {ganador}!' }], sino: [{ suena: 'bien' }] },
         ] }],
-        deshacer_ronda: [{ si: 'cuenta(historia) > 0', haz: [{ cada: 'jugadores', haz: [{ pon: 'jugadores', fila: 'indice', campo: 'total', valor: 'numero(historia[-1][indice])' }] }, { quita: 'historia', fila: '-1' }, { pon: 'ronda', valor: 'max(ronda - 1, 1)' }] }],
-        otra_partida: [{ cada: 'jugadores', haz: [{ pon: 'jugadores', fila: 'indice', campo: 'total', valor: '0' }, { pon: 'jugadores', fila: 'indice', campo: 'puntos', valor: '0' }] }, { vacia: 'historia' }, { pon: 'ronda', valor: '1' }],
+        deshacer_ronda: x.al_deshacer([{ si: 'cuenta(historia) > 0', haz: [{ cada: 'jugadores', haz: [{ pon: 'jugadores', fila: 'indice', campo: 'total', valor: 'numero(historia[-1][indice])' }] }, { quita: 'historia', fila: '-1' }, { pon: 'ronda', valor: 'max(ronda - 1, 1)' }] }]),
+        otra_partida: [{ cada: 'jugadores', haz: [{ pon: 'jugadores', fila: 'indice', campo: 'total', valor: '0' }, { pon: 'jugadores', fila: 'indice', campo: 'puntos', valor: '0' }] }, { vacia: 'historia' }, { pon: 'ronda', valor: '1' }, ...(x.id === 'chinchon' ? [{ vacia: 'campeon' }] : [])],
       },
       cuerpo: { forma: 'montones', de: 'jugadores', valor: 'total', etiqueta: '{nombre}', texto: x.id === 'chinchon' ? "{total > limite ? 'fuera' : total}" : '{total}' },
       pantalla: [
         grande('¡Gana {ganador}!', { tono: 'luz', si: 'fin' }),
         texto(x.arriba.t, { tono: x.arriba.tono, si: x.arriba.si }),
+        boton('Cerrar ronda', 'cerrar_ronda', { estilo: 'principal', si: 'no fin', activo: 'cuenta(jugadores) > 0' }),
+        boton('Otra partida', 'otra_partida', { estilo: 'principal', si: 'fin' }),
         { tipo: 'pestanas', pestanas: [
           { titulo: 'Puntos', piezas: [
             { tipo: 'repite', de: 'vivos', vacia: 'Añade a los jugadores', si: 'no fin', piezas: [{ tipo: 'contador', dato: 'fila.puntos', etiqueta: '{nombre}', min: '-50', max: '500', paso: 5 }] },
             { tipo: 'formulario', si: 'no fin y cuenta(vivos) > 0', campos: [{ id: 'quien', etiqueta: 'O escríbelos: a', tipo: 'opciones', opciones: 'vivos.nombre', inicial: 'vivos[0].nombre' }, { id: 'cuantos', etiqueta: 'Puntos', tipo: 'numero' }], boton: 'Poner', al_enviar: [{ pon: 'jugadores', fila: 'posicion(jugadores, nombre == quien)', campo: 'puntos', valor: 'cuantos' }] },
-            boton('Cerrar ronda', 'cerrar_ronda', { estilo: 'principal', si: 'no fin', activo: 'cuenta(jugadores) > 0' }),
-            boton('Otra partida', 'otra_partida', { estilo: 'principal', si: 'fin' }),
-            boton('Deshacer ronda', 'deshacer_ronda', { activo: 'cuenta(historia) > 0' }),
+            ...x.mas,
+            boton('Deshacer ronda', 'deshacer_ronda', { activo: x.id === 'chinchon' ? "cuenta(historia) > 0 o campeon != ''" : 'cuenta(historia) > 0' }),
           ] },
           { titulo: 'Jugadores', piezas: [
             { tipo: 'formulario', campos: [{ id: 'nuevo', etiqueta: 'Nombre' }], boton: 'Añadir', al_enviar: [{ si: "todas(jugadores, contiene(nombre, 'Jugador ')) y ronda == 1", haz: [{ vacia: 'jugadores' }] }, { anade: 'jugadores', fila: { nombre: 'nuevo', total: '0', puntos: '0' } }] },

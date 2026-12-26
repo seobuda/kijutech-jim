@@ -25,7 +25,7 @@ const AVION = [
   avion('Líquidos, geles y cremas', 'depende', 'sí', 'En cabina, envases de hasta 100 ml, todos en una bolsa transparente de un litro'),
   avion('Medicinas', 'sí', 'sí', 'Llévalas contigo, con la receta. Si son líquidas pueden pasar de 100 ml'),
   avion('Comida y leche del bebé', 'sí', 'sí', 'La que haga falta para el viaje, aunque pase de 100 ml'),
-  avion('Batería externa', 'sí', 'no', 'Siempre contigo. Hasta 100 Wh, unos 27.000 mAh, sin pedir permiso'),
+  avion('Batería externa', 'sí', 'no', 'Siempre contigo: dos como mucho, de hasta 100 Wh, unos 27.000 mAh. A bordo no se pueden recargar'),
   avion('Portátil, tableta y móvil', 'sí', 'depende', 'Mejor contigo. Si los facturas, apagados del todo y protegidos'),
   avion('Cigarrillo electrónico', 'sí', 'no', 'Contigo, y a bordo no se puede usar ni cargar'),
   avion('Mechero', 'depende', 'no', 'Uno por persona y encima, en el bolsillo. Nunca en la maleta'),
@@ -91,7 +91,7 @@ const CAMPING = [
 ];
 const PLAYA = [
   llevar('', 'Toallas'), llevar('', 'Crema solar'), llevar('', 'Sombrilla'), llevar('', 'Agua fresca'), llevar('', 'Gorra y gafas de sol'), llevar('', 'Algo de comer, fruta'), llevar('', 'Sillas'), llevar('', 'Ropa seca para volver'), llevar('', 'Bolsa para la basura'), llevar('', 'Llaves, móvil y algo de dinero'), llevar('', 'Un libro o las palas'),
-  llevar('', 'Cubo, pala y rastrillo', 'ninos'), llevar('', 'Manguitos o chaleco', 'ninos'), llevar('', 'Camiseta de baño para el sol', 'ninos'), llevar('', 'Pañales de agua y toallitas', 'ninos'), llevar('', 'Muda de recambio', 'ninos'),
+  llevar('', 'Cubo, pala y rastrillo', 'ninos'), llevar('', 'Chaleco de flotación', 'ninos'), llevar('', 'Camiseta de baño para el sol', 'ninos'), llevar('', 'Pañales de agua y toallitas', 'ninos'), llevar('', 'Muda de recambio', 'ninos'),
   llevar('', 'Agua y cuenco del perro', 'perro'), llevar('', 'Correa y bolsitas', 'perro'), llevar('', 'Comprobar que dejan perros', 'perro'),
 ];
 const COCHE = [
@@ -148,10 +148,10 @@ export default [
       'Cuántas camisetas y calcetines llevo para cinco días', 'Cosas que hay que meter en la maleta', 'Tengo un viaje de trabajo de dos días y siempre me dejo algo',
     ],
     para: 'Qué meter en la maleta y cuánto de cada cosa según el tipo de viaje y los días, para ir tachando. No pesa el equipaje ni es para ir de camping.',
-    ajusta: { tipo: "'Playa', 'Ciudad', 'Montaña', 'Nieve' o 'Trabajo'", dias: 'cuántos días dura', extras: 'cosas concretas que haya dicho que quiere llevar: [{"que":"Cámara de fotos"}]' },
+    ajusta: { tipo: "'Playa', 'Ciudad', 'Montaña', 'Nieve' o 'Trabajo'", destino: 'a dónde va o de quién es la maleta: «Londres»', dias: 'cuántos días dura', extras: 'cosas concretas que haya dicho que quiere llevar: [{"que":"Cámara de fotos"}]' },
     invento: {
       nombre: 'La maleta', icono: '🧳', resumen: 'Qué llevar y cuánto, según el viaje y los días',
-      datos: { tipo: 'Ciudad', dias: 4, extras: [], cosas: MALETA },
+      datos: { tipo: 'Ciudad', destino: '', dias: 4, extras: [], cosas: MALETA },
       calculos: {
         toca: 'filtra(cosas, de == \'Todo\' o contiene(de, tipo))',
         total: 'cuenta(toca) + cuenta(extras)', dentro: 'cuenta(toca, hecho) + cuenta(extras, hecho)',
@@ -159,18 +159,20 @@ export default [
       acciones: { vaciar_maleta: [{ cada: 'cosas', haz: [{ pon: 'cosas', fila: 'indice', campo: 'hecho', valor: 'falso' }] }, { cada: 'extras', haz: [{ pon: 'extras', fila: 'indice', campo: 'hecho', valor: 'falso' }] }] },
       cuerpo: { forma: 'medidor', valor: 'dentro', max: 'total', texto: '{dentro}/{total}' },
       pantalla: [
+        { tipo: 'texto', estilo: 'titulo', texto: '{destino}', tono: 'luz', si: "destino != ''" },
         { tipo: 'opciones', dato: 'tipo', opciones: ['Playa', 'Ciudad', 'Montaña', 'Nieve', 'Trabajo'] },
         { tipo: 'contador', dato: 'dias', etiqueta: 'Días', min: 1, max: 60 },
         { tipo: 'lista', de: 'extras', si: 'cuenta(extras) > 0', texto: '{que}', marca: 'hecho', quitar: true },
         { tipo: 'lista', de: 'toca', texto: '{que}', derecha: "{(dia > 0 ? min(base + techo(dias * dia), tope) : base) > 1 ? '× ' + min(base + techo(dias * dia), tope) : ''}", marca: 'hecho', quitar: true },
         { tipo: 'formulario', campos: [{ id: 'que', etiqueta: 'Otra cosa' }], boton: 'Añadir', al_enviar: [{ anade: 'extras', fila: { que: 'que', hecho: 'falso' } }] },
+        { tipo: 'campo', dato: 'destino', etiqueta: 'A dónde vas' },
         { tipo: 'boton', texto: 'Empezar otra maleta', haz: 'vaciar_maleta', estilo: 'suave', activo: 'dentro > 0' },
       ],
       como_se_usa: 'Elige el tipo de viaje y los días, y ve tachando lo que metes.',
     },
     pruebas: [
       { con: { tipo: 'Playa', dias: 7, extras: ['Raquetas'] }, lee: ['Mudas de ropa interior · × 8', 'Camisetas · × 7', 'Bañadores · × 3', 'Raquetas', { no: 'Guantes' }, '0/23'], pasos: [{ marca: 'Bañadores' }, { marca: 'Raquetas' }, { lee: ['2/23'] }, { pulsa: 'Empezar otra maleta' }, { lee: ['0/23'] }] },
-      { con: { tipo: 'Nieve', dias: 1 }, lee: ['Mudas de ropa interior · × 2', 'Camisetas térmicas · × 2', 'Guantes', { no: 'Bañadores' }], pasos: [{ envia: 'Añadir', valores: { que: 'Cartas' } }, { lee: ['Cartas'] }, { pon: 'Días', valor: 2 }, { lee: ['Mudas de ropa interior · × 3'] }] },
+      { con: { tipo: 'Nieve', destino: 'Baqueira', dias: 1 }, lee: ['Baqueira', 'Mudas de ropa interior · × 2', 'Camisetas térmicas · × 2', 'Guantes', { no: 'Bañadores' }], pasos: [{ envia: 'Añadir', valores: { que: 'Cartas' } }, { lee: ['Cartas'] }, { pon: 'Días', valor: 2 }, { lee: ['Mudas de ropa interior · × 3'] }] },
     ],
   },
   {
@@ -238,10 +240,10 @@ export default [
       'Agenda del viaje con horas', 'Qué toca hoy en el viaje', 'Planifica una escapada de fin de semana, día 1 y día 2',
     ],
     para: 'Los planes de un viaje repartidos por días y horas. No es para guardar reservas con su código ni una lista suelta de sitios.',
-    ajusta: { dias: 'cuántos días dura', salida: 'primer día, AAAA-MM-DD', planes: 'lo que ya tenga pensado: [{"dia":1,"hora":"10:00","que":"Coliseo"}]; hora puede ir vacía' },
+    ajusta: { destino: 'a dónde va', dias: 'cuántos días dura', salida: 'primer día, AAAA-MM-DD', planes: 'lo que ya tenga pensado: [{"dia":1,"hora":"10:00","que":"Coliseo"}]; hora puede ir vacía' },
     invento: {
       nombre: 'Plan del viaje', icono: '🗺️', resumen: 'Qué hacer cada día, por horas',
-      datos: { dias: 3, dia_visto: 1, salida: '', planes: [] },
+      datos: { destino: '', dias: 3, dia_visto: 1, salida: '', planes: [] },
       calculos: { ver: 'min(dia_visto, dias)', hoy_toca: "ordena(filtra(planes, dia == ver), hora == '' ? '99' : hora)", hechos: 'cuenta(hoy_toca, hecho)' },
       acciones: {
         dia_siguiente: [{ si: 'ver < dias', haz: [{ pon: 'dia_visto', valor: 'ver + 1' }] }],
@@ -255,7 +257,7 @@ export default [
         ] },
         { tipo: 'pestanas', pestanas: [
           { titulo: 'El día', piezas: [
-            { tipo: 'texto', si: "salida != ''", texto: '{fecha(suma_dias(salida, ver - 1))}', tono: 'suave' },
+            { tipo: 'texto', si: "salida != '' o destino != ''", texto: "{destino}{salida != '' y destino != '' ? ' · ' : ''}{salida == '' ? '' : fecha(suma_dias(salida, ver - 1))}", tono: 'luz' },
             { tipo: 'formulario', campos: [{ id: 'que', etiqueta: 'Plan' }, { id: 'hora', etiqueta: 'Hora', tipo: 'hora', obligatorio: false }], boton: 'Añadir a este día', al_enviar: [{ anade: 'planes', fila: { dia: 'ver', hora: 'hora', que: 'que', hecho: 'falso' } }] },
             { tipo: 'lista', de: 'hoy_toca', texto: '{que}', derecha: '{hora}', marca: 'hecho', quitar: true, vacia: 'Este día está libre' },
           ] },
@@ -265,13 +267,14 @@ export default [
           { titulo: 'Fechas', piezas: [
             { tipo: 'contador', dato: 'dias', etiqueta: 'Días de viaje', min: 1, max: 60 },
             { tipo: 'campo', dato: 'salida', formato: 'fecha', etiqueta: 'Primer día' },
+            { tipo: 'campo', dato: 'destino', etiqueta: 'A dónde' },
           ] },
         ] },
       ],
       como_se_usa: 'Dime «el día dos, a las diez, el museo» y lo pongo en su sitio.',
     },
     pruebas: [
-      { con: { dias: 2, salida: '2027-05-01', planes: [{ dia: 1, hora: '17:00', que: 'Trastevere' }, { dia: 1, hora: '10:00', que: 'Coliseo' }, { dia: 2, que: 'Vaticano' }] }, lee: ['Día 1', '1 may', '1. [ ] Coliseo · 10:00', '2. [ ] Trastevere'],
+      { con: { destino: 'Roma', dias: 2, salida: '2027-05-01', planes: [{ dia: 1, hora: '17:00', que: 'Trastevere' }, { dia: 1, hora: '10:00', que: 'Coliseo' }, { dia: 2, que: 'Vaticano' }] }, lee: ['Día 1', 'Roma · ', '1 may', '1. [ ] Coliseo · 10:00', '2. [ ] Trastevere'],
         pasos: [{ pulsa: 'Siguiente ›' }, { envia: 'Añadir a este día', valores: { que: 'Paseo en barca', hora: '09:30' } }, { lee: ['Día 2', '2 may', '1. [ ] Paseo en barca · 09:30', '2. [ ] Vaticano', '[Siguiente ›] (apagado)'] }] },
       { lee: ['Este día está libre', { no: 'lunes' }] },
     ],
@@ -283,17 +286,17 @@ export default [
       'Cuántos días de trabajo me quedan antes de vacaciones', 'Un contador de días para el viaje', 'Tengo unas ganas de irme de vacaciones que no veas, ¿cuándo toca?',
     ],
     para: 'Cuenta atrás en días hasta un viaje o las vacaciones. No es para cumpleaños.',
-    ajusta: { salida: 'día en que se va, AAAA-MM-DD', vuelta: 'día en que vuelve, AAAA-MM-DD, si lo dice', destino: 'a dónde va' },
+    ajusta: { salida: 'día en que se va, AAAA-MM-DD', vuelta: 'día en que vuelve, AAAA-MM-DD, si lo dice', destino: 'a dónde va', motivo: 'si no hay destino, qué vacaciones son: «las vacaciones de Semana Santa»' },
     invento: {
       nombre: 'Cuenta atrás', icono: '🏖️', resumen: 'Los días que faltan para irte',
-      datos: { salida: '', vuelta: '', destino: '' },
+      datos: { salida: '', vuelta: '', destino: '', motivo: '' },
       calculos: {
         faltan: "salida == '' ? 0 : dias_entre(hoy(), salida)",
         dias_que_vienen: 'faltan > 0 ? mapa(rango(0, faltan - 1), dia_semana(suma_dias(hoy(), fila))) : []',
         sabados: "cuenta(dias_que_vienen, fila == 'sábado')", trabajo: "cuenta(dias_que_vienen, fila != 'sábado' y fila != 'domingo')",
         fuera_de_casa: "salida != '' y vuelta != '' y vuelta >= salida ? dias_entre(salida, vuelta) + 1 : 0",
         de_viaje: "salida != '' y faltan <= 0 y vuelta != '' y hoy() <= vuelta",
-        donde: "recorta(destino) == '' ? 'irte' : 'irte a ' + destino",
+        donde: "recorta(destino) != '' ? 'irte a ' + destino : recorta(motivo) != '' ? motivo : 'irte'",
       },
       cuerpo: { forma: 'texto', texto: "{salida == '' ? '?' : faltan > 0 ? faltan : faltan == 0 ? '¡Hoy!' : de_viaje ? '¡Ya!' : '✓'}" },
       pantalla: [
@@ -303,13 +306,14 @@ export default [
           { tipo: 'cifra', si: 'fuera_de_casa > 0', valor: 'fuera_de_casa', etiqueta: 'Días de viaje' },
         ] },
         { tipo: 'fila', piezas: [{ tipo: 'campo', dato: 'salida', formato: 'fecha', etiqueta: 'Te vas' }, { tipo: 'campo', dato: 'vuelta', formato: 'fecha', etiqueta: 'Vuelves' }] },
-        { tipo: 'campo', dato: 'destino', etiqueta: 'A dónde', pista: 'La playa, Lisboa…' },
+        { tipo: 'fila', piezas: [{ tipo: 'campo', dato: 'destino', etiqueta: 'A dónde', pista: 'La playa, Lisboa…' }, { tipo: 'campo', dato: 'motivo', etiqueta: 'O para qué', pista: 'las vacaciones' }] },
       ],
       como_se_usa: 'Dime qué día te vas y te cuento lo que falta.',
     },
     pruebas: [
       { con: { salida: '$hoy+14', vuelta: '$hoy+20', destino: 'Menorca' }, lee: ['cuerpo: texto 14', 'días para irte a Menorca', 'De lunes a viernes: 10', 'Fines de semana: 2', 'Días de viaje: 7'], pasos: [{ pon: 'Te vas', valor: '2020-01-01' }, { pon: 'Vuelves', valor: '2020-01-08' }, { lee: ['Ese viaje ya pasó'] }] },
       { con: { salida: '$hoy+1' }, lee: ['día para irte'] },
+      { con: { salida: '$hoy+9', motivo: 'las vacaciones de Semana Santa' }, lee: ['días para las vacaciones de Semana Santa'] },
       { con: { salida: '$hoy-2', vuelta: '$hoy+2' }, lee: ['estás de viaje'] },
       { lee: ['¿Qué día te vas?'] },
     ],
@@ -321,29 +325,31 @@ export default [
       'Mi coche gasta 6 litros a los cien, ¿qué me cuesta ir a Burgos?', 'Repartir la gasolina entre los que vamos', 'Me sale más barato ir en coche',
     ],
     para: 'Lo que cuesta un viaje en coche (combustible y peajes) y a cuánto sale por persona. No calcula la hora de llegada.',
-    ajusta: { km: 'kilómetros de ida', ida_vuelta: 'true si es ida y vuelta', consumo: 'litros a los 100 km', precio: 'euros por litro', peajes: 'euros de peajes y aparcamiento, en total', personas: 'cuántos pagan' },
+    ajusta: { km: 'kilómetros de ida', ida_vuelta: 'true si es ida y vuelta', consumo: 'litros a los 100 km', precio: 'euros por litro', peajes: 'euros de peajes y aparcamiento, en total', fijo: 'si ya sabe lo que ha costado la gasolina, esos euros; 0 si hay que calcularlo', personas: 'cuántos pagan' },
     invento: {
       nombre: 'Gasolina del viaje', icono: '⛽', resumen: 'Lo que cuesta ir en coche y a cuánto sale cada uno',
-      datos: { km: 100, ida_vuelta: true, consumo: 6.5, precio: 1.5, peajes: 0, personas: 1 },
-      calculos: { recorrido: 'max(0, km) * (ida_vuelta ? 2 : 1)', litros: 'recorrido * max(0, consumo) / 100', gasolina: 'litros * max(0, precio)', total: 'gasolina + max(0, peajes)', cada_uno: 'total / max(1, personas)' },
+      datos: { km: 100, ida_vuelta: true, consumo: 6.5, precio: 1.5, peajes: 0, fijo: 0, personas: 1 },
+      calculos: { recorrido: 'max(0, km) * (ida_vuelta ? 2 : 1)', litros: 'recorrido * max(0, consumo) / 100', gasolina: 'fijo > 0 ? fijo : litros * max(0, precio)', total: 'gasolina + max(0, peajes)', cada_uno: 'total / max(1, personas)' },
       cuerpo: { forma: 'texto', texto: '{euros(cada_uno)}' },
       pantalla: [
         { tipo: 'texto', estilo: 'grande', texto: "{personas > 1 ? 'por persona' : 'en total'}", tono: 'luz' },
         { tipo: 'fila', piezas: [
           { tipo: 'cifra', valor: 'euros(total)', etiqueta: 'Total', si: 'personas > 1' },
-          { tipo: 'cifra', valor: 'redondea(litros, 1)', etiqueta: 'Litros' }, { tipo: 'cifra', valor: 'num(recorrido)', etiqueta: 'Kilómetros' },
+          { tipo: 'cifra', valor: 'redondea(litros, 1)', etiqueta: 'Litros', si: 'fijo <= 0' }, { tipo: 'cifra', valor: 'num(recorrido)', etiqueta: 'Kilómetros', si: 'fijo <= 0' },
         ] },
-        { tipo: 'fila', piezas: [{ tipo: 'campo', dato: 'km', formato: 'numero', etiqueta: 'Kilómetros de ida' }, { tipo: 'campo', dato: 'precio', formato: 'numero', etiqueta: 'Euros por litro' }] },
-        { tipo: 'interruptor', dato: 'ida_vuelta', etiqueta: 'Ida y vuelta' },
+        { tipo: 'fila', si: 'fijo <= 0', piezas: [{ tipo: 'campo', dato: 'km', formato: 'numero', etiqueta: 'Kilómetros de ida' }, { tipo: 'campo', dato: 'precio', formato: 'numero', etiqueta: 'Euros por litro' }] },
+        { tipo: 'interruptor', dato: 'ida_vuelta', etiqueta: 'Ida y vuelta', si: 'fijo <= 0' },
         { tipo: 'contador', dato: 'personas', etiqueta: 'Personas que pagan', min: 1, max: 9 },
-        { tipo: 'contador', dato: 'consumo', etiqueta: 'Litros a los 100 km', min: 0, max: 30, paso: 0.5 },
+        { tipo: 'contador', dato: 'consumo', etiqueta: 'Litros a los 100 km', min: 0, max: 30, paso: 0.5, si: 'fijo <= 0' },
         { tipo: 'contador', dato: 'peajes', etiqueta: 'Euros de peajes', min: 0, max: 2000, paso: 5 },
+        { tipo: 'campo', dato: 'fijo', formato: 'numero', etiqueta: 'Si ya sabes lo que ha costado la gasolina (€)' },
       ],
       como_se_usa: 'Dime los kilómetros, lo que gasta tu coche y a cómo está la gasolina.',
     },
     pruebas: [
       { con: { km: 350, ida_vuelta: true, consumo: 6, precio: 1.6, peajes: 20, personas: 4 }, lee: ['21,80 €', 'por persona', 'Total: 87,20 €', 'Litros: 42', 'Kilómetros: 700'], pasos: [{ pon: 'Ida y vuelta' }, { lee: ['13,40 €', 'Total: 53,60 €'] }, { pon: 'Personas que pagan', valor: 1 }, { lee: ['53,60 €', 'en total'] }] },
       { con: { km: 0 }, lee: ['0 €'] },
+      { con: { fijo: 45, personas: 5 }, lee: ['texto 9 €', 'Total: 45 €', { no: 'Litros' }], pasos: [{ pon: 'Euros de peajes', valor: 10 }, { lee: ['texto 11 €'] }] },
     ],
   },
   {
@@ -351,29 +357,32 @@ export default [
     pide: [
       'A qué hora tengo que salir de casa', 'Mi vuelo sale a las 10:40, ¿cuándo salgo?', 'A qué hora me levanto para coger el tren de las ocho', 'Tengo que estar en el aeropuerto dos horas antes, calcula cuándo me voy',
       'Que no se me escape el avión mañana', 'Cuándo salgo para llegar a tiempo', 'Tengo cita a las cinco y tardo cuarenta minutos',
+      'Siempre llego tarde, calcula cuándo empezar a arreglarme', 'Entro a trabajar a las 8, a qué hora me levanto', 'Que me avise cuando tenga que irme al médico',
     ],
     para: 'Calcular hacia atrás a qué hora levantarse y salir de casa para llegar a tiempo a un vuelo, tren, autobús o cita. No calcula cuándo llegas si sales ya.',
-    ajusta: { hora_fija: 'hora del vuelo, tren o cita, HH:MM', que: "'Vuelo', 'Vuelo largo' (fuera de Europa), 'Tren', 'Autobús' o 'Cita'", camino: 'minutos que se tarda en llegar', prepararse: 'minutos desde que se levanta hasta que sale' },
+    ajusta: { hora_fija: 'hora del vuelo, tren o cita, HH:MM', que: "'Vuelo', 'Vuelo largo' (fuera de Europa), 'Tren', 'Autobús' o 'Cita' (el resto: trabajo, médico, una fiesta)", sitio: 'adónde va, con su artículo: «el médico»', camino: 'minutos que se tarda en llegar', con_antes: 'minutos que quiere estar allí antes, solo si lo dice', margen: 'minutos de más por si hay atasco', prepararse: 'minutos desde que se levanta hasta que sale' },
     invento: {
       nombre: 'Hora de salir', icono: '⏰', resumen: 'Cuándo levantarte y salir de casa para llegar a tiempo',
-      datos: { hora_fija: '10:00', que: 'Vuelo', camino: 30, margen: 10, prepararse: 45, tipos: [{ cual: 'Vuelo', antes: 120, lugar: 'al aeropuerto' }, { cual: 'Vuelo largo', antes: 180, lugar: 'al aeropuerto' }, { cual: 'Tren', antes: 30, lugar: 'a la estación' }, { cual: 'Autobús', antes: 20, lugar: 'a la estación' }, { cual: 'Cita', antes: 5, lugar: 'al sitio' }] },
+      datos: { hora_fija: '10:00', que: 'Vuelo', sitio: '', con_antes: -1, camino: 30, margen: 10, prepararse: 45, tipos: [{ cual: 'Vuelo', antes: 120, lugar: 'al aeropuerto' }, { cual: 'Vuelo largo', antes: 180, lugar: 'al aeropuerto' }, { cual: 'Tren', antes: 30, lugar: 'a la estación' }, { cual: 'Autobús', antes: 20, lugar: 'a la estación' }, { cual: 'Cita', antes: 5, lugar: 'al sitio' }] },
       calculos: {
-        tipo: 'busca(tipos, cual == que)', antes_de: 'tipo == nada ? 0 : tipo.antes', atras: 'antes_de + camino + margen',
+        tipo: 'busca(tipos, cual == que)', antes_de: 'con_antes >= 0 ? con_antes : tipo == nada ? 0 : tipo.antes', atras: 'antes_de + camino + margen',
         salir: 'suma_minutos(hora_fija, -atras)', levantarse: 'suma_minutos(salir, -prepararse)', llegar: 'suma_minutos(hora_fija, -antes_de)',
         vispera: "minutos_entre('00:00', hora_fija) < atras",
       },
       acciones: { avisame: [{ avisa: 'Es hora de salir de casa', minutos: 'minutos_entre(hora(), salir)' }, { di: 'Te aviso a las {salir}' }] },
       cuerpo: { forma: 'texto', texto: "{hora_fija == '' ? '¿?' : salir}" },
       pantalla: [
-        { tipo: 'texto', estilo: 'grande', texto: "{hora_fija == '' ? '¿A qué hora es?' : vispera ? 'Sal de casa el día antes' : 'Sal de casa'}", tono: 'luz' },
-        { tipo: 'opciones', dato: 'que', opciones: 'tipos.cual' },
+        { tipo: 'texto', estilo: 'grande', texto: "{hora_fija == '' ? '¿A qué hora es?' : (sitio == '' ? 'Sal de casa' : 'Sal para ' + sitio) + (vispera ? ' el día antes' : '')}", tono: 'luz' },
+        { tipo: 'opciones', dato: 'que', opciones: 'tipos.cual', al_cambiar: [{ pon: 'con_antes', valor: '-1' }] },
         { tipo: 'fila', piezas: [{ tipo: 'campo', dato: 'hora_fija', formato: 'hora', etiqueta: 'A qué hora es' }, { tipo: 'campo', dato: 'camino', formato: 'numero', etiqueta: 'Minutos de camino' }] },
         { tipo: 'lista', si: "hora_fija != ''", de: "[['Levántate', levantarse], ['Llegas ' + (tipo == nada ? '' : tipo.lugar), suma_minutos(llegar, -margen)], [que, hora_fija]]", texto: '{fila[0]}', derecha: '{fila[1]}' },
         { tipo: 'boton', texto: 'Avísame para salir', haz: 'avisame', activo: "hora_fija != ''" },
         { tipo: 'grupo', titulo: 'Tiempos, en minutos', piezas: [
-          { tipo: 'repite', de: 'filtra(tipos, cual == que)', piezas: [{ tipo: 'contador', dato: 'fila.antes', etiqueta: 'Estar allí antes', min: 0, max: 300, paso: 5 }] },
+          { tipo: 'contador', dato: 'con_antes', etiqueta: 'Estar allí antes', min: 0, max: 300, paso: 5, si: 'con_antes >= 0' },
+          { tipo: 'repite', de: 'filtra(tipos, cual == que)', si: 'con_antes < 0', piezas: [{ tipo: 'contador', dato: 'fila.antes', etiqueta: 'Estar allí antes', min: 0, max: 300, paso: 5 }] },
           { tipo: 'contador', dato: 'margen', etiqueta: 'Por si hay atasco', min: 0, max: 120, paso: 5 },
           { tipo: 'contador', dato: 'prepararse', etiqueta: 'En prepararte', min: 0, max: 240, paso: 5 },
+          { tipo: 'campo', dato: 'sitio', etiqueta: 'Adónde vas', pista: 'el médico' },
         ] },
       ],
       como_se_usa: 'Dime a qué hora sale y cuánto tardas en llegar.',
@@ -381,6 +390,8 @@ export default [
     pruebas: [
       { con: { hora_fija: '10:40', que: 'Vuelo', camino: 45 }, lee: ['cuerpo: texto 07:45', 'Levántate · 07:00', 'Llegas al aeropuerto · 08:30', 'Vuelo · 10:40'], pasos: [{ pon: 'Por si hay atasco', valor: 0 }, { lee: ['cuerpo: texto 07:55'] }, { pulsa: 'Avísame para salir' }, { lee: [{ efecto: 'avisa' }] }] },
       { con: { hora_fija: '01:00', que: 'Vuelo largo', camino: 20 }, lee: ['cuerpo: texto 21:30', 'el día antes'], pasos: [{ accion: 'avisame' }] },
+      // 18:20 menos 90 de antelación, 50 de camino y nada de margen: 16:00
+      { con: { hora_fija: '18:20', que: 'Cita', sitio: 'el médico', con_antes: 90, margen: 0, camino: 50 }, lee: ['cuerpo: texto 16:00', 'Sal para el médico', 'Levántate · 15:15'], pasos: [{ pon: 'Estar allí antes', valor: 60 }, { lee: ['cuerpo: texto 16:30'] }, { pon: '', valor: 'Tren' }, { lee: ['cuerpo: texto 17:00'] }] },
       { con: { hora_fija: '17:00', que: 'Cita', camino: 40 }, lee: ['cuerpo: texto 16:05'], pasos: [{ pon: 'Estar allí antes', valor: 15 }, { lee: ['cuerpo: texto 15:55'] }] },
     ],
   },
@@ -425,9 +436,9 @@ export default [
     id: 'diferencia_horaria',
     pide: [
       'Qué hora es ahora en Nueva York', 'Diferencia horaria con Japón', 'Cuántas horas de diferencia hay con México', 'A qué hora puedo llamar a mi hermana, que vive en Argentina',
-      'Mi hijo está en Australia, ¿qué hora tiene?', 'Si aquí son las seis, qué hora es en Los Ángeles', 'Reloj mundial de varias ciudades',
+      'Mi hijo está en Australia, ¿qué hora tiene?', 'Si aquí son las seis, qué hora es en Los Ángeles',
     ],
-    para: 'Qué hora es en otra ciudad del mundo, cuántas horas hay de diferencia con la península y cuándo es buen momento para llamar.',
+    para: 'Una sola ciudad de las grandes: qué hora es, cuántas horas hay de diferencia con la península y cuándo es buen momento para llamar. Para varias a la vez, u otra que no esté en su lista, reloj_mundial.',
     ajusta: { ciudad: "una de estas, tal cual: 'Atenas', 'Bangkok', 'Bogotá', 'Buenos Aires', 'Canarias', 'Ciudad de México', 'Delhi', 'Dubái', 'Estambul', 'Lima', 'Londres', 'Los Ángeles', 'Miami', 'Nueva York', 'Pekín', 'Punta Cana', 'Santiago de Chile', 'São Paulo', 'Seúl', 'Sídney', 'Singapur', 'Tokio'", hora_aqui: 'hora de España que quiere comparar, HH:MM; vacía es ahora' },
     invento: {
       nombre: 'Hora en el mundo', icono: '🌍', resumen: 'Qué hora es allí y cuándo llamar',
@@ -476,19 +487,20 @@ export default [
       'Tengo 800 euros para el viaje, ayúdame a no pasarme', 'Presupuesto de las vacaciones', 'Cuánto puedo gastar al día en el viaje', 'Controla lo que llevo gastado en Lisboa',
       'Apunta mis gastos de vacaciones por tipo', 'Cuánto dinero me queda para lo que falta de viaje', 'No quiero gastar más de cien euros al día fuera de casa',
     ],
-    para: 'El presupuesto de un viaje: lo gastado, lo que queda y cuánto se puede gastar cada día. No reparte entre varias personas.',
-    ajusta: { tope: 'euros en total para el viaje', dias: 'cuántos días dura', gastos: 'lo ya gastado: [{"que":"Vuelos","euros":120,"tipo":"Transporte"}]; tipo: Comida, Alojamiento, Transporte, Visitas, Compras u Otros' },
+    para: 'El presupuesto de un viaje: lo gastado, lo que queda, cuánto se puede gastar cada día y a cuánto sale por persona. Para saber quién ha pagado qué y quién debe a quién, gastos_viaje.',
+    ajusta: { destino: 'a dónde', tope: 'euros en total para el viaje; 0 si no lo dice', personas: 'cuántos van', dias: 'cuántos días dura', gastos: 'lo ya gastado: [{"que":"Vuelos","euros":120,"tipo":"Transporte"}]; tipo: Comida, Alojamiento, Transporte, Visitas, Compras u Otros' },
     invento: {
       nombre: 'Presupuesto del viaje', icono: '💶', resumen: 'Lo que llevas gastado y lo que puedes gastar al día',
-      datos: { tope: 500, dias: 5, dia: 1, gastos: [], tipos: ['Comida', 'Alojamiento', 'Transporte', 'Visitas', 'Compras', 'Otros'] },
+      datos: { destino: '', personas: 1, tope: 500, dias: 5, dia: 1, gastos: [], tipos: ['Comida', 'Alojamiento', 'Transporte', 'Visitas', 'Compras', 'Otros'] },
       calculos: { gastado: 'suma(gastos, euros)', queda: 'tope - gastado', dias_que_faltan: 'max(1, dias - dia + 1)', al_dia: 'max(0, queda) / dias_que_faltan' },
       acciones: {
         dia_siguiente: [{ si: 'dia < dias', haz: [{ pon: 'dia', valor: 'dia + 1' }] }],
-        apuntado: [{ si: 'queda < 0', haz: [{ di: 'Te has pasado {euros(-queda)}' }] }],
+        apuntado: [{ si: 'tope > 0 y queda < 0', haz: [{ di: 'Te has pasado {euros(-queda)}' }] }],
       },
       cuerpo: { forma: 'medidor', valor: 'gastado', max: 'tope', texto: '{euros(gastado)}' },
       pantalla: [
-        { tipo: 'fila', piezas: [
+        { tipo: 'texto', estilo: 'titulo', si: "destino != '' o personas > 1", texto: "{destino}{destino != '' y personas > 1 ? ': ' : ''}{personas > 1 ? euros(gastado / personas) + ' por persona' : ''}", tono: 'luz' },
+        { tipo: 'fila', si: 'tope > 0 o cuenta(gastos) == 0', piezas: [
           { tipo: 'cifra', valor: 'euros(abs(queda))', etiqueta: "{queda < 0 ? 'Te has pasado' : 'Te quedan'}", tono: "queda < 0 ? 'coral' : 'luz'" },
           { tipo: 'cifra', valor: 'euros(al_dia)', etiqueta: 'Puedes al día' },
         ] },
@@ -502,6 +514,8 @@ export default [
           ] },
           { titulo: 'Ajustes', piezas: [
             { tipo: 'campo', dato: 'tope', formato: 'numero', etiqueta: 'Euros para el viaje' },
+            { tipo: 'campo', dato: 'destino', etiqueta: 'A dónde' },
+            { tipo: 'contador', dato: 'personas', etiqueta: 'Cuántos vais', min: 1, max: 60 },
             { tipo: 'contador', dato: 'dias', etiqueta: 'Días de viaje', min: 1, max: 90 },
             { tipo: 'contador', dato: 'dia', etiqueta: 'Vas por el día', min: 1, max: 'dias' },
           ] },
@@ -513,45 +527,7 @@ export default [
       { con: { tope: 800, dias: 4, gastos: [{ que: 'Vuelos', euros: 200, tipo: 'Transporte' }] }, lee: ['Te quedan: 600 €', 'Puedes al día: 150 €', 'Transporte 200 €'],
         pasos: [{ envia: 'Apuntar', valores: { que: 'Cena', euros: '37,50', tipo: 'Comida' } }, { accion: 'dia_siguiente' }, { lee: ['562,50 €', 'Puedes al día: 187,50 €', 'Comida 37,50 €'] }, { envia: 'Apuntar', valores: { que: 'Hotel', euros: 600, tipo: 'Alojamiento' } }, { lee: ['Te has pasado: 37,50 €', 'Puedes al día: 0 €', { efecto: 'di' }] }] },
       { con: { tope: 0 }, lee: ['Te quedan: 0 €'] },
-    ],
-  },
-  {
-    id: 'votar_destino',
-    pide: [
-      'No nos ponemos de acuerdo en dónde ir de vacaciones', 'Votación entre playa, montaña o ciudad', 'Que cada uno vote el destino', 'Elegimos el viaje entre todos',
-      'Roma, París o Praga, ¿cuál gana?', 'Una votación para decidir a dónde vamos', 'Somos cinco y cada uno quiere ir a un sitio distinto',
-    ],
-    para: 'Votar entre varios destinos de viaje, con un voto por persona, y ver cuál gana.',
-    ajusta: { sitios: 'los destinos: [{"nombre":"Roma"}]', votantes: 'cuántas personas votan' },
-    invento: {
-      nombre: 'Votar destino', icono: '🗳️', resumen: 'Cada uno vota y sale el destino ganador',
-      datos: { sitios: [{ nombre: 'Playa', votos: 0 }, { nombre: 'Montaña', votos: 0 }, { nombre: 'Ciudad', votos: 0 }], votantes: 4, ultimos: [], suerte: '' },
-      calculos: { dados: 'suma(sitios, votos)', acabado: 'dados > 0 y dados >= votantes', lideres: 'filtra(sitios, votos == max(sitios, votos) y votos > 0)', gana: "no acabado ? '' : cuenta(lideres) == 1 ? lideres[0].nombre : suerte" },
-      acciones: {
-        votar: [{ si: 'dados < votantes', haz: [{ pon: 'sitios', fila: 'indice', campo: 'votos', valor: 'votos + 1' }, { anade: 'ultimos', valor: 'nombre' }, { suena: 'toque' }, { haz: 'mirar_final' }] }],
-        mirar_final: [{ si: 'acabado', haz: [{ si: "gana != ''", haz: [{ celebra: true }, { di: '¡Gana {gana}!' }], sino: [{ di: 'Hay empate' }] }] }],
-        deshacer_voto: [{ si: 'cuenta(ultimos) > 0', haz: [{ pon: 'sitios', fila: 'posicion(sitios, nombre == ultimos[-1])', campo: 'votos', valor: 'busca(sitios, nombre == ultimos[-1]).votos - 1' }, { quita: 'ultimos', fila: 'cuenta(ultimos) - 1' }, { vacia: 'suerte' }] }],
-        desempatar: [{ si: "acabado y gana == ''", haz: [{ pon: 'suerte', valor: 'elige(lideres).nombre' }, { haz: 'mirar_final' }] }],
-        votar_de_nuevo: [{ cada: 'sitios', haz: [{ pon: 'sitios', fila: 'indice', campo: 'votos', valor: '0' }] }, { vacia: 'ultimos' }, { vacia: 'suerte' }],
-      },
-      cuerpo: { forma: 'montones', de: 'sitios', valor: 'votos', etiqueta: '{nombre}', texto: '{votos}' },
-      pantalla: [
-        { tipo: 'texto', estilo: 'grande', texto: "{no acabado ? 'Vota la persona ' + (dados + 1) + ' de ' + votantes : gana != '' ? '¡Gana ' + gana + '!' : 'Empate: ' + junta(lideres.nombre, ' y ')}", tono: 'luz' },
-        { tipo: 'rejilla', de: 'sitios', columnas: 2, texto: '{nombre}', toca: 'votar', activo: 'dados < votantes' },
-        { tipo: 'boton', texto: 'Que decida la suerte', haz: 'desempatar', estilo: 'principal', si: "acabado y gana == ''" },
-        { tipo: 'fila', piezas: [{ tipo: 'boton', texto: 'Quitar un voto', haz: 'deshacer_voto', activo: 'cuenta(ultimos) > 0' }, { tipo: 'boton', texto: 'Votar de nuevo', haz: 'votar_de_nuevo', activo: 'dados > 0' }] },
-        { tipo: 'contador', dato: 'votantes', etiqueta: 'Cuántos votáis', min: 1, max: 40 },
-        { tipo: 'grupo', titulo: 'Destinos', piezas: [
-          { tipo: 'formulario', campos: [{ id: 'nombre', etiqueta: 'Otro destino' }], boton: 'Añadir', al_enviar: [{ si: 'no contiene(sitios.nombre, nombre)', haz: [{ anade: 'sitios', fila: { nombre: 'nombre', votos: '0' } }] }] },
-          { tipo: 'lista', de: 'sitios', texto: '{nombre}', al_quitar: [{ quita: 'ultimos', donde: 'fila == nombre' }, { quita: 'sitios', fila: 'indice' }] },
-        ] },
-      ],
-      como_se_usa: 'Id pasando el móvil y que cada uno toque su destino.',
-    },
-    pruebas: [
-      { con: { sitios: ['Roma', 'París'], votantes: 3 }, lee: ['Vota la persona 1 de 3', 'Roma', { no: 'Playa' }],
-        pasos: [{ toca: 'Roma' }, { toca: 'París' }, { pulsa: 'Quitar un voto' }, { lee: ['París 0', 'Vota la persona 2 de 3'] }, { toca: 'Roma' }, { toca: 'París' }, { lee: ['¡Gana Roma!', { efecto: 'celebra' }] }] },
-      { con: { sitios: ['Roma', 'París'], votantes: 2 }, pasos: [{ toca: 'Roma' }, { toca: 'París' }, { lee: ['Empate: Roma y París'] }, { pulsa: 'Que decida la suerte' }, { lee: ['¡Gana', { efecto: 'celebra' }] }, { pulsa: 'Votar de nuevo' }, { envia: 'Añadir', valores: { nombre: 'Praga' } }, { lee: ['Praga', 'Vota la persona 1'] }] },
+      { con: { destino: 'Lisboa', personas: 2, tope: 0, gastos: [{ que: 'Vuelos', euros: 240, tipo: 'Transporte' }, { que: 'Hotel', euros: 360, tipo: 'Alojamiento' }, { que: 'Comida', euros: 200, tipo: 'Comida' }] }, lee: ['texto 800 €|800 €', 'Lisboa: 400 € por persona', { no: 'Te has pasado' }] },
     ],
   },
   {
@@ -702,7 +678,7 @@ export default [
       'Organiza dónde dormimos todos', 'Habitaciones del hotel para el grupo', 'Reparto de literas del albergue',
     ],
     para: 'Repartir a un grupo entre habitaciones según las camas que tiene cada una, a mano o a suertes.',
-    ajusta: { habitaciones: 'habitaciones y sus plazas: [{"nombre":"Buhardilla","camas":3}]', gente: 'quiénes son: [{"nombre":"Ana"}]' },
+    ajusta: { habitaciones: 'habitaciones y sus plazas: [{"nombre":"Buhardilla","camas":3}]', gente: 'quiénes son: [{"nombre":"Ana"}]; si solo dice cuántos, «Persona 1», «Persona 2»…' },
     invento: {
       nombre: 'Quién duerme dónde', icono: '🛏️', resumen: 'Reparte al grupo entre las habitaciones',
       datos: { habitaciones: [{ nombre: 'Habitación 1', camas: 2 }, { nombre: 'Habitación 2', camas: 2 }], gente: [], sueltos: [], plazas: [] },
@@ -878,40 +854,12 @@ export default [
     ],
   },
   {
-    id: 'cambio_moneda',
-    pide: [
-      'Pasar euros a dólares', 'Cuánto son 30 libras en euros', 'Conversor de moneda para el viaje', 'A cuánto me sale esto en yenes', 'El euro está a 1,08, calcula',
-      'Una chuleta de precios en coronas', 'Cambio de divisas, que me lío con los precios de allí',
-    ],
-    para: 'Pasar precios de otra moneda a euros y al revés, con el cambio puesto a mano. No sabe el cambio del día.',
-    ajusta: { moneda: 'nombre de la moneda en plural: dólares, libras, yenes', cambio: 'cuántas unidades de esa moneda da 1 euro (si dice cuántos euros vale la moneda, 1 dividido por eso)', importe: 'cantidad que quiere pasar', a_euros: 'true de moneda a euros, false de euros a moneda' },
-    invento: {
-      nombre: 'Cambio de moneda', icono: '💱', resumen: 'Pasa precios a euros y al revés',
-      datos: { moneda: 'dólares', cambio: 1.1, importe: 20, a_euros: true },
-      calculos: { son: 'cambio > 0 ? (a_euros ? importe / cambio : importe * cambio) : 0', escala: 'cambio > 0 ? 10 ^ redondea(logaritmo(cambio, 10)) : 1' },
-      cuerpo: { forma: 'texto', texto: "{a_euros ? euros(son) : num(son, son == redondea(son) ? 0 : 2)}" },
-      pantalla: [
-        { tipo: 'texto', estilo: 'grande', texto: "{a_euros ? 'son ' + num(importe) + ' ' + moneda : moneda + ' son ' + num(importe) + ' €'}", tono: 'luz' },
-        { tipo: 'campo', dato: 'importe', formato: 'numero', etiqueta: 'Cantidad' },
-        { tipo: 'opciones', dato: 'a_euros', opciones: [{ texto: 'A euros', valor: true }, { texto: 'Desde euros', valor: false }] },
-        { tipo: 'fila', piezas: [{ tipo: 'campo', dato: 'cambio', formato: 'numero', etiqueta: '1 euro son' }, { tipo: 'campo', dato: 'moneda', etiqueta: 'Moneda' }] },
-        { tipo: 'texto', estilo: 'nota', texto: 'Mira el cambio de hoy en tu banco y ponlo aquí.' },
-        { tipo: 'tabla', si: 'cambio > 0', de: 'mapa([1, 2, 5, 10, 20, 50, 100], fila * escala)', columnas: [{ titulo: 'Allí', texto: '{num(fila)}' }, { titulo: 'En euros', texto: '{euros(fila / cambio, 2)}' }] },
-      ],
-      como_se_usa: 'No tengo el cambio del día: míralo, dímelo y te paso los precios.',
-    },
-    pruebas: [
-      { con: { moneda: 'yenes', cambio: 160, importe: 4000 }, lee: ['texto 25 €', 'son 4000 yenes|son 4.000 yenes', '100 | 0,63 €', '1000 | 6,25 €|1.000 | 6,25 €'], pasos: [{ pon: '', valor: false }, { pon: 'Cantidad', valor: 10 }, { lee: ['1600|1.600', 'yenes son 10 €'] }] },
-      { con: { moneda: 'libras', cambio: 0.8, importe: 30 }, lee: ['texto 37,50 €', '1 | 1,25 €'], pasos: [{ pon: '1 euro son', valor: 0 }, { lee: ['texto 0 €'] }] },
-    ],
-  },
-  {
     id: 'kilometros_trabajo',
     pide: [
       'Apunta los kilómetros que hago con mi coche para el trabajo', 'Cuánto me tienen que pagar de kilometraje', 'Registro de desplazamientos del mes', 'Hoy he hecho 45 kilómetros a ver a un cliente',
-      'Kilómetros a 26 céntimos', 'Hoja de dietas y kilometraje', 'Suma los trayectos que hago con el coche este mes',
+      'Kilómetros a 26 céntimos', 'Hoja de kilometraje', 'Suma los trayectos que hago con el coche este mes',
     ],
-    para: 'Apuntar trayectos en coche propio, mes a mes, y lo que toca cobrar por kilómetro.',
+    para: 'Solo kilómetros: apuntar trayectos en coche propio, sumarlos mes a mes y lo que toca cobrar por ellos. Si además hay tickets, comidas u hoteles que devolver, gastos_empresa.',
     ajusta: { precio: 'euros por kilómetro', trayectos: 'los que ya haya dicho: [{"que":"Cliente en Getafe","km":45,"dia":"2027-01-12"}]' },
     invento: {
       nombre: 'Kilometraje', icono: '🛣️', resumen: 'Los kilómetros del mes y lo que te deben',

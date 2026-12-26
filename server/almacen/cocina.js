@@ -77,7 +77,7 @@ export default [
     id: 'escalar_receta',
     pide: [
       'Tengo una receta para cuatro y somos siete', 'Pásame las cantidades a más personas', 'Ajusta los ingredientes para seis comensales',
-      'La receta es para ocho y solo cenamos dos, cuánto pongo de cada cosa', 'Una regla de tres para cocinar', 'Duplicar una receta', 'Reduce esta receta a la mitad',
+      'La receta es para ocho y solo cenamos dos, cuánto pongo de cada cosa', 'Una regla de tres para cocinar', 'Duplicar una receta', 'Reduce esta receta a la mitad', 'Adaptar una receta de 4 a 10 personas: 200 gramos de harina y 2 huevos',
     ],
     para: 'Cambiar las cantidades de una receta que ya tiene la persona a otro número de comensales. No trae recetas hechas.',
     ajusta: {
@@ -454,7 +454,7 @@ export default [
         { tipo: 'opciones', dato: 'cosa', opciones: 'tiempos.nombre', al_cambiar: [{ pon: 'extra', valor: '0' }, { haz: 'de_cero' }] },
         ...mandos('hacer', 'La freidora ha terminado: {minusculas(cosa)}'),
         { tipo: 'contador', dato: 'extra', etiqueta: 'Minutos de más o de menos', min: '-15', max: '30', al_cambiar: 'de_cero' },
-        { tipo: 'texto', texto: 'Orientativo: cada freidora es un mundo. La primera vez, míralo antes.', estilo: 'nota' },
+        { tipo: 'texto', texto: 'Orientativo: cada freidora es un mundo. El pollo y la carne picada, bien hechos por dentro: el pollo, a 74º.', estilo: 'nota' },
       ],
       como_se_usa: 'Elige qué vas a hacer y dale a empezar. A la mitad te aviso para darle la vuelta.',
     },
