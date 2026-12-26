@@ -49,8 +49,8 @@ export function viste(p, { datos = {}, nombre = '' } = {}) {
     if (typeof antes === 'string' && typeof v === 'number') nuevo = String(v);
     if (clase(nuevo) !== clase(antes)) return { ok: false, error: `${k}: tenía que ser ${clase(antes)}` };
     if (Array.isArray(antes)) {
-      // vaciar lo que trae es que no ha dicho nada de eso
-      if (!nuevo.length) continue;
+      // un desplegable no se deja sin opciones: es que no ha dicho cuáles quiere
+      if (!nuevo.length && antes.length && new RegExp(`"opciones":"${k}[."]`).test(JSON.stringify(spec.pantalla))) continue;
       const modelo = camposDe(spec, k);
       if (Object.keys(modelo).length) {
         const [primero] = Object.keys(modelo);

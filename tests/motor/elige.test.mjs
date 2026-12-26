@@ -23,7 +23,7 @@ test('se nota lo que falta y no lo que está', () => {
   assert.deepEqual(con([{ que: 'Casa', euros: 320, paga: 'Bea' }, { que: 'Compra', euros: 95, paga: 'Quique' }, { que: 'Gasolina', euros: 45, paga: 'Marta' }]), []);
 });
 
-test('un dato que no existe se dice, y una lista vacía no borra la que trae', () => {
+test('un dato que no existe se dice, y un desplegable no se queda sin opciones', () => {
   const v = viste(plantilla('gastos_categorias'), { datos: { categorias: [], colores: ['rojo'] } });
   assert.equal(v.ok, true);
   assert.deepEqual(v.sobran, ['colores']);
