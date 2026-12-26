@@ -23,7 +23,11 @@ export const llano = (t) => {
   return r;
 };
 const esFecha = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
-const suma = (fecha, dias) => new Date(Date.parse(fecha) + dias * DIA).toISOString().slice(0, 10);
+/** '' si se sale de los años que se pueden escribir. */
+const suma = (fecha, dias) => {
+  const f = new Date(Date.parse(fecha) + dias * DIA).toISOString().slice(0, 10);
+  return esFecha(f) ? f : '';
+};
 const entre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DIA);
 export const sinNombre = (t) => /^(persona|jugador|opcion|companero|conductor|concursante)( \d+)?$/.test(llano(t));
 const esta = (nombres, n) => nombres.some((x) => llano(x) === llano(n));
@@ -57,6 +61,11 @@ function filaNueva(l, p, nombre) {
   if (!l.campo) return nombre;
   const f = { [l.campo]: nombre, ...l.nueva };
   return completa([f], camposDe({ datos: p.spec.datos, pantalla: p.spec.pantalla ?? [], acciones: p.spec.acciones ?? {}, cronos: p.spec.cronos ?? {} }, l.dato))[0];
+}
+/** Quita a alguien de su lista. Los nombres se sacan una vez: con listas largas se nota. */
+function sin(l, p, nombre) {
+  const [xs, n] = [nombresDe(l, p.datos[l.dato]), llano(nombre)];
+  p.datos[l.dato] = p.datos[l.dato].filter((_, i) => llano(xs[i]) !== n);
 }
 const refs = (l) => l.ref ?? [];
 /** ¿Tiene esa persona algo apuntado aquí? Entonces no se la quita. */
@@ -248,13 +257,13 @@ export function conecta({ comun, visto, piezas, claves, orden = {} }) {
         if (!d) continue;
         for (const [de, a] of d.renombra) renombraEn(l, p, de, a);
         for (const [de, a] of d.ocupa) {
-          if (esta(lee(l, p.datos), a)) p.datos[l.dato] = p.datos[l.dato].filter((_, i) => llano(nombresDe(l, p.datos[l.dato])[i]) !== llano(de));
+          if (esta(lee(l, p.datos), a)) sin(l, p, de);
           else renombraEn(l, p, de, a);
         }
         for (const x of unicos(d.quita)) {
           if (esta(comun[l.clave] ?? [], x) || !esta(lee(l, p.datos), x)) continue;
           if (apuntado(l, p, x)) quedan.push({ id: p.id, nombre: x });
-          else p.datos[l.dato] = p.datos[l.dato].filter((_, i) => llano(nombresDe(l, p.datos[l.dato])[i]) !== llano(x));
+          else sin(l, p, x);
         }
         const faltan = (comun[l.clave] ?? []).filter((x) => esta(d.pon, x) && !esta(lee(l, p.datos), x));
         if (faltan.length) p.datos[l.dato] = [...p.datos[l.dato], ...faltan.map((x) => filaNueva(l, p, x))];
