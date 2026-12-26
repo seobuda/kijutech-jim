@@ -10,12 +10,12 @@ const corta = (t, n) => (t.length > n ? `${t.slice(0, n)}…` : t);
 const GUIA = `Una persona pide una herramienta para el móvil. Te doy unas cuantas que ya están hechas. Decide si una sirve y rellena sus datos. Contesta solo con JSON, sin nada más:
 - Sirve tal cual, cambiando solo sus datos: {"id":"…","datos":{…}}
 - Es claramente la misma herramienta, pero le falta algo concreto que ha pedido y que no se arregla con los datos: {"id":"…","datos":{…},"falta":"lo que hay que añadir o cambiar, en una frase"}
-- Ninguna es lo que pide, o hay dudas: {"id":null}
+- Ninguna es lo que pide, o hay dudas: {"id":null,"parecida":"id de la que funciona de forma más parecida, o null"}
 
 Reglas:
 - Sirve solo si hace lo que ha pedido, todo. Parecerse en el tema no basta. Si es otra cosa, {"id":null}: se le montará una a medida.
 - Que la hecha tenga alguna cosa de más no importa.
-- En datos, solo los que aparecen en «se ajusta» de esa herramienta, con la misma forma, y solo si la persona ha dicho algo sobre ellos. Todo lo que haya dicho (nombres, cantidades, plazos, precios, opciones) tiene que quedar puesto; si algo no cabe en ningún dato, va en falta. No inventes nada que no haya dicho. Los números, como números; las fechas, "AAAA-MM-DD"; las horas, "HH:MM".
+- En datos, solo los que aparecen en «se ajusta» de esa herramienta, con la misma forma, y solo si la persona ha dicho algo sobre ellos. Todo lo que haya dicho (nombres, cantidades, plazos, precios, opciones) tiene que quedar puesto; si algo no cabe en ningún dato, va en falta. Lo que ya queda resuelto con los datos no se pone en falta. No inventes nada que no haya dicho. Los números, como números; las fechas, "AAAA-MM-DD"; las horas, "HH:MM".
 - Una lista sustituye entera a la que trae.
 - Si hay una suya y sirve igual de bien, elige la suya: ya la tiene a su gusto.
 - "nombre": 2 a 4 palabras, solo si el que trae no encaja con lo que ha pedido.
@@ -39,7 +39,7 @@ export async function elige({ peticion, datos = '', suyas = [], peso = () => 1 }
   for (const [xs, parte] of [[busca(peticion, 8), 1], [busca(todo, 8), 0.5]]) for (const x of xs) vistos.set(x.id, Math.max(vistos.get(x.id) ?? 0, x.punto * parte * peso(x.id)));
   const del = [...vistos].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id]) => plantilla(id));
   const mias = new Map(indice(suyas.map((x) => ({ x, frases: [[x.nombre, 2], [x.resumen, 1], [x.pedido, 1]] })))(peticion, 2).map(({ x }, i) => [`suya${i + 1}`, x]));
-  const nada = { como: 'nada', parecidas: del.slice(0, 2), ms: 0 };
+  const nada = { como: 'nada', parecidas: [], ms: 0 };
   if (!del.length && !mias.size) return nada;
   const fecha = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: ZONA });
   const hechas = [
@@ -63,7 +63,7 @@ export async function elige({ peticion, datos = '', suyas = [], peso = () => 1 }
   const ms = Date.now() - t0;
   const suya = mias.get(r.id);
   const p = suya ? comoPlantilla(suya) : del.find((x) => x.id === r.id);
-  if (!p) return { ...nada, ms };
+  if (!p) return { ...nada, parecidas: del.filter((x) => x.id === r.parecida), ms };
   const v = viste(p, r);
   if (!v.ok) {
     console.log(`[almacen] ${suya ? 'una suya' : p.id} no se deja vestir: ${v.error}`);

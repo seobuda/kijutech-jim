@@ -783,7 +783,7 @@ async function sacaOMonta(ctx, { peticion, datos }, send) {
   const c = r.spec && compila(r.spec);
   if (r.como === 'hecha') return { m: { inv: c.invento, spec: r.spec, comoSeUsa: corta(limpio(r.comoSeUsa), 300) }, origen: r.de };
   if (r.como === 'casi') return { m: await monta(ctx, { peticion: r.falta, datos: `Lo que ha pedido entero: ${peticion}\n${datos}`, actual: { spec: r.spec, estado: estadoInicial(c.invento) } }, send), origen: '' };
-  return { m: await monta(ctx, { peticion, datos, actual: null, parecidas: r.parecidas.slice(0, 1).map((p) => fechas(p.invento)) }, send), origen: '' };
+  return { m: await monta(ctx, { peticion, datos, actual: null, parecidas: r.parecidas.map((p) => fechas(p.invento)) }, send), origen: '' };
 }
 
 // El almacén, para mirarlo y sacar una con el dedo: sin Claude, así que ni espera ni cuesta.
