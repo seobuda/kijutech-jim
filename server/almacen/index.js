@@ -1,7 +1,9 @@
 // El almacén: herramientas ya hechas y probadas. Sacar una de aquí no pasa por el taller: es al momento y no cuesta.
 // Cada archivo de esta carpeta es una categoría. Cómo se escribe una: docs/inventos/almacen.md
 import fs from 'node:fs';
+import '../../shared/inventos/juegos/todos.js';
 import { camposDe, compila, completa, estadoInicial, vista } from '../../shared/inventos/motor.js';
+import { llena } from '../bancos/index.js';
 
 const ZONA = process.env.SEARCH_TIMEZONE || 'Europe/Madrid';
 const esObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -67,6 +69,8 @@ export function viste(p, { datos = {}, nombre = '' } = {}) {
     spec.datos[k] = fechas(nuevo);
     puestos.push(k);
   }
+  const sinBanco = llena(spec.datos);
+  if (sinBanco) return { ok: false, error: sinBanco };
   const t = String(nombre ?? '').replace(/\s+/g, ' ').trim();
   if (t && t.length <= 40) spec.nombre = t;
   const c = compila(spec);

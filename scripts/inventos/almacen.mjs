@@ -3,8 +3,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { busca, CATEGORIAS, PLANTILLAS, palabras, viste } from '../../server/almacen/index.js';
+import { saca } from '../../server/bancos/index.js';
 import { aplana, dado, ensaya } from '../../shared/inventos/ensayo.js';
-import { compila, ejecuta, estrena, lee, LIMITES, tic, toca, vista } from '../../shared/inventos/motor.js';
+import { compila, ejecuta, estrena, lee, LIMITES, llega, tic, toca, vista } from '../../shared/inventos/motor.js';
 
 const llano = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s\u00a0\u202f]+/g, ' ').toLowerCase();
 /** Está escrito, y si es un número, entero: «9» no vale por «90». */
@@ -12,7 +13,7 @@ const esta = (todo, que) => {
   const q = llano(que).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`${/^\d/.test(q) ? '(?<![\\d.,])' : ''}${q}${/\d$/.test(q) ? '(?![\\d]|[.,]\\d)' : ''}`).test(todo);
 };
-const PLANOS = ['envia', 'pulsa', 'pon', 'marca', 'quita', 'toca', 'casilla', 'accion', 'espera', 'lee'];
+const PLANOS = ['envia', 'pulsa', 'pon', 'marca', 'quita', 'toca', 'casilla', 'accion', 'espera', 'dice', 'tira', 'ente', 'otra', 'lee'];
 
 /** Hace las pruebas de una plantilla. Devuelve los fallos y lo que se ha ido leyendo. */
 export function comprueba(p) {
@@ -39,6 +40,7 @@ export function comprueba(p) {
     const faltan = Object.keys(x.con ?? {}).filter((k) => !v.puestos.includes(k));
     if (faltan.length) di(`${aqui}: ${faltan.join(', ')} no está en «ajusta»`);
     for (const e of ensaya(v.spec, { semilla: 5 })) di(`${aqui}: ${e.donde}: ${e.mensaje}`);
+    Object.assign(v.spec.datos, x.banco); // las preguntas salen al azar: para probar, unas fijas
     const inv = compila(v.spec).invento;
     let e = estrena(inv);
     // una hora fija y cómoda: nada cambia de día a mitad de la prueba
@@ -93,6 +95,10 @@ export function comprueba(p) {
       } else if (k === 'pon') {
         pieza = cual(piezas().filter((y) => ['contador', 'campo', 'opciones', 'interruptor', 'deslizador'].includes(y.tipo) && es(y.etiqueta)));
         gesto = pieza?.tipo === 'interruptor' ? { que: 'alterna' } : { que: 'pon', valor: s.valor };
+      } else if (['dice', 'tira', 'ente', 'otra'].includes(k)) {
+        // en un tablero: { dice: 'caballo a f3' }, { tira: true }, { ente: true } y { otra: true }
+        pieza = piezas().find((y) => y.tipo === 'tablero');
+        gesto = { que: k, ...(k === 'dice' && { valor: s.dice }) };
       } else if (k === 'casilla') {
         pieza = cual(piezas().filter((y) => y.tipo === 'rejilla').slice(s.rejilla ?? 0));
         gesto = { que: 'toca', i: s.casilla };
@@ -108,6 +114,12 @@ export function comprueba(p) {
       if (!r.ok) return di(`${donde}: ${r.error}`);
       e = r.estado;
       efectos = r.efectos;
+      for (const f of efectos.filter((y) => y.tipo === 'trae')) {
+        const s2 = llega(inv, e, f, saca(f.banco, f), op());
+        if (!s2.ok) return di(`${donde}: ${s2.error}`);
+        e = s2.estado;
+        efectos = [...efectos, ...s2.efectos];
+      }
     });
     if (x.pasos?.length && !x.pasos.at(-1).lee) mira([], `${aqui}, al final`);
   });

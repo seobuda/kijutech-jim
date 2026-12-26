@@ -3,6 +3,7 @@
 // escribiendo, la pestaña elegida ni el scroll. Todo el texto entra con textContent.
 import type { OpcionVista, Pieza, Tono, Toque, Valor } from '../../../shared/inventos/motor.js';
 import { grafico } from './graficos';
+import type { Tablero } from './tablero';
 
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
   const e = document.createElement(tag);
@@ -32,7 +33,7 @@ const conComa = (v: Valor) => (typeof v === 'number' ? String(v).replace('.', ',
 
 type P<T extends Pieza['tipo']> = Extract<Pieza, { tipo: T }>;
 /** Resultado de tocar algo: el motivo si no se ha podido. */
-export type Toca = (clave: string, ev: Toque, opciones?: { seguido?: boolean; callado?: boolean; pieza?: string }) => string | null;
+export type Toca = (clave: string, ev: Toque, opciones?: { seguido?: boolean; callado?: boolean; pieza?: string; junto?: boolean }) => string | null;
 
 interface Nodo {
   el: HTMLElement;
@@ -52,7 +53,11 @@ export class Pintor {
   constructor(
     private raiz: HTMLElement,
     private toca: Toca,
+    /** ha llegado algo que se cargaba aparte: hay que volver a calcular la vista */
+    private repinta: () => void = () => undefined,
   ) {}
+  /** lo que se va a pintar lo ha hecho esta persona por voz: si le toca al ente, juega aquí */
+  propia = false;
 
   pinta(piezas: Pieza[]) {
     this.vistos.clear();
@@ -65,6 +70,25 @@ export class Pintor {
     // el botón principal de la pantalla se queda siempre a mano, aunque haya que bajar para llegar a él
     const fija = piezas.find((p) => esPrincipal(p) || (p.tipo === 'fila' && p.piezas.some(esPrincipal)));
     for (const h of this.raiz.children) h.classList.toggle('inv-fija', h === (fija && this.nodos.get(fija.clave)?.el));
+  }
+
+  /** Se nota, sin molestar, lo que ha cambiado otra persona. `antes`: lo que había pintado. */
+  ajeno(antes: Pieza[], ahora: Pieza[]) {
+    const hojas = (ps: Pieza[]): Pieza[] => ps.flatMap((p) => ('piezas' in p ? hojas(p.piezas) : p.tipo === 'repite' ? p.grupos.flatMap((g) => hojas(g.piezas)) : p.tipo === 'pestanas' ? p.pestanas.flatMap((s) => hojas(s.piezas)) : [p]));
+    const viejas = new Map(hojas(antes).map((p) => [p.clave, p]));
+    for (const p of hojas(ahora)) {
+      const v = viejas.get(p.clave);
+      const nodo = this.nodos.get(p.clave)?.el;
+      if (!nodo || (v && igual(v, p)) || p.tipo === 'separador' || p.tipo === 'crono' || p.tipo === 'boton') continue;
+      // de una lista o un tablero, solo lo que haya cambiado dentro
+      const [filas, eran, sitios] = p.tipo === 'lista' ? [p.filas, v?.tipo === 'lista' ? v.filas : [], nodo.querySelectorAll('li')] : p.tipo === 'rejilla' ? [p.casillas, v?.tipo === 'rejilla' ? v.casillas : [], nodo.querySelectorAll('button')] : [null, null, null];
+      if (!filas) destello(nodo);
+      else {
+        const sin = p.tipo === 'lista'; // en una lista, bajar un puesto no es cambiar
+        const habia = new Set(eran.map((f) => JSON.stringify(sin ? { ...f, i: 0 } : f)));
+        filas.forEach((f, i) => sitios[i] && !habia.has(JSON.stringify(sin ? { ...f, i: 0 } : f)) && destello(sitios[i] as HTMLElement));
+      }
+    }
   }
 
   vacia() {
@@ -187,6 +211,8 @@ export class Pintor {
         return this.crono(p.clave);
       case 'rejilla':
         return this.rejilla(p.clave);
+      case 'tablero':
+        return this.tablero(p);
       case 'fila': {
         const e = el('div');
         return f<'fila'>(e, (q) => {
@@ -664,6 +690,23 @@ export class Pintor {
     };
   }
 
+  /** Los juegos se cargan aparte, al abrir uno: a las demás herramientas no les cuestan nada. */
+  private tablero(p: P<'tablero'>) {
+    const e = el('div');
+    let t: Tablero | null = null;
+    const carga = () => {
+      e.replaceChildren(el('p', 'inv-vacia', 'Preparando el tablero…'));
+      import('./tablero').then(async (m) => {
+        await m.carga(p.juego);
+        t = new m.Tablero(p.clave, p.juego, this.toca, () => this.propia);
+        e.replaceChildren(t.el);
+        this.repinta();
+      }).catch(() => e.replaceChildren(el('p', 'inv-vacia', 'No he podido traer el tablero'), boton('inv-boton', 'Probar otra vez', carga)));
+    };
+    carga();
+    return { el: e, pon: ((q: P<'tablero'>) => q.listo && t?.pon(q)) as (p: Pieza) => void };
+  }
+
   private hazPestanas(clave: string) {
     const e = el('div');
     const lista = el('div', 'inv-pestanas-lista');
@@ -731,6 +774,8 @@ function firma(p: Pieza): string {
       return `tabla:${p.tocable}${p.columnas.length}`;
     case 'rejilla':
       return `rejilla:${p.tocable}`;
+    case 'tablero':
+      return `tablero:${p.juego}`;
     case 'grafico':
       return `grafico:${p.forma}`;
     case 'formulario':
@@ -849,6 +894,12 @@ function aspa() {
 const calma = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function entra(e: HTMLElement) {
   if (!calma()) e.animate?.([{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+}
+function destello(e: HTMLElement) {
+  e.classList.remove('ajeno');
+  void e.offsetWidth; // si ya estaba, empieza otra vez
+  e.classList.add('ajeno');
+  e.addEventListener('animationend', () => e.classList.remove('ajeno'), { once: true });
 }
 function destella(e: HTMLElement) {
   if (!calma()) e.animate?.([{ opacity: 0.45 }, { opacity: 1 }], { duration: 240 });

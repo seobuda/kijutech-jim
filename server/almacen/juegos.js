@@ -1,4 +1,6 @@
 // Juegos: con sus reglas, hasta el final de la partida. Cómo se escribe una: docs/inventos/almacen.md
+import { temasDe } from '../bancos/index.js';
+
 export const titulo = 'Juegos';
 export const icono = '🎲';
 
@@ -65,6 +67,44 @@ const LINEAS4 = [[0, 1], [1, 0], [1, 1], [1, -1]].flatMap(([df, dc]) => Array.fr
   return f3 < 6 && c3 >= 0 && c3 < 7 ? [[0, 1, 2, 3].map((k) => (f + k * df) * 7 + c + k * dc)] : [];
 }));
 
+// ---------- juegos de tablero: la pieza «tablero» se sabe las reglas ----------
+const RIVALES = [{ texto: 'Contra el ente', valor: true }, { texto: 'Dos personas', valor: false }];
+const deDos = ({ nombre, icono, resumen, juego, reglas, como_se_usa }) => ({
+  nombre, icono, resumen,
+  datos: { contra_ente: true, nivel: 'Normal', color: 'Blancas', uno: 'Tú', dos: '', partida: '' },
+  calculos: { jugadores: "contra_ente ? (color == 'Blancas' ? [uno, 'El ente'] : ['El ente', uno]) : [uno == 'Tú' o vacio(uno) ? 'Blancas' : uno, vacio(dos) ? 'Negras' : dos]" },
+  cuerpo: { forma: 'pequeno' },
+  pantalla: [
+    { tipo: 'tablero', juego, dato: 'partida', jugadores: 'jugadores', nivel: 'nivel' },
+    { tipo: 'grupo', titulo: 'Quién juega y reglas', piezas: [
+      { tipo: 'opciones', dato: 'contra_ente', opciones: RIVALES, al_cambiar: cero('partida') },
+      { tipo: 'opciones', dato: 'nivel', etiqueta: 'Nivel del ente', opciones: ['Fácil', 'Normal', 'Difícil'], si: 'contra_ente' },
+      { tipo: 'opciones', dato: 'color', etiqueta: 'Tus fichas', opciones: ['Blancas', 'Negras'], si: 'contra_ente', al_cambiar: cero('partida') },
+      { ...fila({ tipo: 'campo', dato: 'uno', etiqueta: 'Blancas' }, { tipo: 'campo', dato: 'dos', etiqueta: 'Negras' }), si: 'no contra_ente' },
+      nota(reglas),
+      boton('Empezar de cero', cero('partida'), { estilo: 'suave' }),
+    ] },
+  ],
+  como_se_usa,
+});
+const deVarios = ({ nombre, icono, resumen, juego, nivel, reglas, como_se_usa }) => ({
+  nombre, icono, resumen,
+  datos: { jugadores: [{ nombre: 'Tú' }, { nombre: 'El ente' }], ...(nivel && { nivel: 'Normal' }), partida: '' },
+  cuerpo: { forma: 'dado', valor: "max(de_partida(partida, 'dado'), 1)" },
+  pantalla: [
+    { tipo: 'tablero', juego, dato: 'partida', jugadores: 'jugadores', ...(nivel && { nivel: 'nivel' }) },
+    { tipo: 'grupo', titulo: 'Quién juega y reglas', piezas: [
+      { tipo: 'lista', de: 'jugadores', texto: '{nombre}', al_quitar: [{ quita: 'jugadores', fila: 'indice' }, ...cero('partida')], vacia: 'Añade a quien juegue' },
+      { tipo: 'formulario', si: 'cuenta(jugadores) < 4', campos: [{ id: 'nuevo', etiqueta: 'Otro jugador' }], boton: 'Añadir', al_enviar: [{ si: 'no vacio(nuevo) y cuenta(jugadores) < 4', haz: [{ anade: 'jugadores', fila: { nombre: 'nuevo' } }, ...cero('partida')] }] },
+      boton('Que juegue el ente', [{ anade: 'jugadores', fila: { nombre: "'El ente'" } }, ...cero('partida')], { si: "cuenta(jugadores) < 4 y todas(jugadores, nombre != 'El ente')" }),
+      ...(nivel ? [{ tipo: 'opciones', dato: 'nivel', etiqueta: 'Nivel del ente', opciones: ['Fácil', 'Normal', 'Difícil'], si: "alguna(jugadores, nombre == 'El ente')" }] : []),
+      nota(reglas),
+      boton('Empezar de cero', cero('partida'), { estilo: 'suave' }),
+    ] },
+  ],
+  como_se_usa,
+});
+
 // ---------- hundir la flota: flotas preparadas de antemano (4, 3, 3, 2 y 2 casillas, sin tocarse, en 8×8) ----------
 const FLOTAS = (() => {
   const r = azarFijo(29);
@@ -86,80 +126,8 @@ const FLOTAS = (() => {
 /** Una baraja de frases que no se repiten hasta que han salido todas. */
 const mazo = (frases, orden = 'orden') => [{ si: `cuenta(${orden}) == 0`, haz: [{ pon: orden, valor: `baraja(rango(0, cuenta(${frases}) - 1))` }] }];
 
-// ---------- bancos de preguntas y frases ----------
-// tema|pregunta|la buena|tres malas
-const PREGUNTAS = `Geografía|¿Cuál es el río más largo de la península ibérica?|Tajo|Ebro|Duero|Guadalquivir
-Geografía|¿Cuál es la capital de Australia?|Canberra|Sídney|Melbourne|Perth
-Geografía|¿En qué isla está el Teide?|Tenerife|Gran Canaria|La Palma|Lanzarote
-Geografía|¿Cuántas comunidades autónomas tiene España?|17|15|19|21
-Geografía|¿Cuál es el país más grande del mundo?|Rusia|Canadá|China|Brasil
-Geografía|¿Qué océano hay entre África y Australia?|Índico|Atlántico|Pacífico|Ártico
-Geografía|¿Cuál es la capital de Turquía?|Ankara|Estambul|Esmirna|Antalya
-Geografía|¿En qué provincia está el pico Mulhacén?|Granada|Almería|Huesca|León
-Geografía|¿Qué dos ciudades autónomas tiene España?|Ceuta y Melilla|Ceuta y Cádiz|Melilla y Tarifa|Tarifa y Algeciras
-Geografía|¿Cuál es el desierto cálido más grande?|Sáhara|Gobi|Kalahari|Atacama
-Geografía|¿Qué país tiene forma de bota?|Italia|Grecia|Portugal|Croacia
-Geografía|¿Por qué ciudad pasa el Támesis?|Londres|París|Dublín|Ámsterdam
-Historia|¿En qué año llegó Colón a América?|1492|1478|1512|1521
-Historia|¿En qué año cayó el muro de Berlín?|1989|1979|1991|1985
-Historia|¿Quién fue el primer hombre en pisar la Luna?|Neil Armstrong|Buzz Aldrin|Yuri Gagarin|John Glenn
-Historia|¿De qué año es la Constitución española actual?|1978|1975|1981|1931
-Historia|¿Qué civilización construyó Machu Picchu?|Los incas|Los mayas|Los aztecas|Los olmecas
-Historia|¿Quiénes eran los Reyes Católicos?|Isabel y Fernando|Juana y Felipe|Carlos e Isabel|Alfonso y Leonor
-Historia|¿Qué emperador francés perdió en Waterloo?|Napoleón|Luis XIV|Carlomagno|Robespierre
-Historia|¿En qué ciudad mataron a John F. Kennedy?|Dallas|Washington|Nueva York|Chicago
-Historia|¿Qué volcán enterró Pompeya?|Vesubio|Etna|Estrómboli|Krakatoa
-Historia|¿En qué año empezó la Segunda Guerra Mundial?|1939|1914|1936|1941
-Historia|¿Qué pueblo levantó el acueducto de Segovia?|Los romanos|Los árabes|Los visigodos|Los íberos
-Historia|¿Quién dio la primera vuelta al mundo completa?|Juan Sebastián Elcano|Cristóbal Colón|Vasco da Gama|Hernán Cortés
-Ciencia|¿Cuál es el planeta más grande del sistema solar?|Júpiter|Saturno|Neptuno|La Tierra
-Ciencia|¿Cuál es el símbolo químico del oro?|Au|Ag|Or|Go
-Ciencia|¿Cuántos huesos tiene una persona adulta?|206|186|226|306
-Ciencia|¿Qué gas toman las plantas para hacer la fotosíntesis?|Dióxido de carbono|Oxígeno|Nitrógeno|Helio
-Ciencia|¿Cuál es el animal más rápido corriendo?|Guepardo|León|Galgo|Antílope
-Ciencia|¿Quién propuso la teoría de la relatividad?|Einstein|Newton|Galileo|Tesla
-Ciencia|¿Cuántas patas tiene una araña?|8|6|10|12
-Ciencia|¿Qué órgano fabrica la insulina?|Páncreas|Hígado|Riñón|Bazo
-Ciencia|¿Qué planeta está más cerca del Sol?|Mercurio|Venus|Marte|La Tierra
-Ciencia|¿Quién descubrió la penicilina?|Fleming|Pasteur|Curie|Ramón y Cajal
-Ciencia|¿Cuál es el metal líquido a temperatura ambiente?|Mercurio|Plomo|Estaño|Aluminio
-Ciencia|¿Cuál es el mamífero más grande?|Ballena azul|Elefante africano|Cachalote|Orca
-Arte y letras|¿Quién escribió Don Quijote de la Mancha?|Cervantes|Lope de Vega|Quevedo|Góngora
-Arte y letras|¿Quién pintó Las meninas?|Velázquez|Goya|El Greco|Murillo
-Arte y letras|¿Quién pintó el Guernica?|Picasso|Dalí|Miró|Sorolla
-Arte y letras|¿En qué museo está La Gioconda?|Louvre|Prado|Uffizi|Museo Británico
-Arte y letras|¿Quién diseñó la Sagrada Familia?|Gaudí|Calatrava|Moneo|Domènech i Montaner
-Arte y letras|¿Quién escribió Romeo y Julieta?|Shakespeare|Dickens|Oscar Wilde|Molière
-Arte y letras|¿Quién escribió La casa de Bernarda Alba?|García Lorca|Machado|Valle-Inclán|Benavente
-Arte y letras|¿Quién escribió Cien años de soledad?|García Márquez|Vargas Llosa|Borges|Cortázar
-Arte y letras|¿Quién pintó La noche estrellada?|Van Gogh|Monet|Gauguin|Cézanne
-Arte y letras|¿Quién esculpió el David de Florencia?|Miguel Ángel|Donatello|Bernini|Rodin
-Arte y letras|¿Quién creó a Sherlock Holmes?|Arthur Conan Doyle|Agatha Christie|Edgar Allan Poe|Julio Verne
-Arte y letras|¿Cómo se llama el burro de Juan Ramón Jiménez?|Platero|Rucio|Rocinante|Babieca
-Deporte|¿Cada cuántos años son los Juegos Olímpicos de verano?|4|2|3|5
-Deporte|¿Cuántos jugadores tiene un equipo de fútbol en el campo?|11|10|9|12
-Deporte|¿Quién marcó el gol de la final del Mundial de 2010?|Iniesta|Villa|Torres|Xavi
-Deporte|¿En qué superficie se juega Roland Garros?|Tierra batida|Hierba|Pista dura|Moqueta
-Deporte|¿Cuánto mide un maratón, más o menos?|42 km|40 km|45 km|50 km
-Deporte|¿Qué ciudad española fue sede olímpica en 1992?|Barcelona|Madrid|Sevilla|Valencia
-Deporte|¿Cuántos puntos vale un triple en baloncesto?|3|2|1|4
-Deporte|¿De qué color es el maillot del líder del Tour?|Amarillo|Rosa|Rojo|Verde
-Deporte|¿De qué país viene el sumo?|Japón|China|Corea|Mongolia
-Deporte|¿Cuántos jugadores por equipo juegan al pádel?|2|1|3|4
-Deporte|¿Cuántos hoyos tiene un campo de golf normal?|18|9|12|21
-Deporte|¿Qué deporte practicaba Muhammad Ali?|Boxeo|Baloncesto|Atletismo|Judo
-Cine y música|¿Quién dirigió Todo sobre mi madre?|Almodóvar|Amenábar|Berlanga|Bayona
-Cine y música|¿De qué ciudad eran los Beatles?|Liverpool|Londres|Mánchester|Dublín
-Cine y música|¿Cuántas cuerdas tiene una guitarra española?|6|4|5|12
-Cine y música|¿Cómo se llama el ogro verde del pantano?|Shrek|Hulk|Yoda|Gru
-Cine y música|¿Quién compuso Las cuatro estaciones?|Vivaldi|Mozart|Bach|Beethoven
-Cine y música|¿Quién cantaba en Queen?|Freddie Mercury|David Bowie|Elton John|Mick Jagger
-Cine y música|¿Quién dirigió Titanic?|James Cameron|Steven Spielberg|Ridley Scott|Peter Jackson
-Cine y música|¿Quién dirigió Psicosis?|Hitchcock|Kubrick|Orson Welles|Billy Wilder
-Cine y música|¿Qué es Nemo, el de la película?|Un pez payaso|Un delfín|Un tiburón|Una tortuga
-Cine y música|¿Quién cantaba Mediterráneo?|Serrat|Sabina|Raphael|Nino Bravo
-Cine y música|¿De qué país era el grupo ABBA?|Suecia|Noruega|Dinamarca|Alemania
-Cine y música|¿Qué compositor se quedó sordo?|Beethoven|Mozart|Chopin|Verdi`.split('\n');
+// ---------- frases (las preguntas del trivial y del rosco, en server/bancos) ----------
+const TEMAS = temasDe('trivial');
 const YO_NUNCA = `me he quedado dormido en el cine
 he fingido estar enfermo para no ir a clase o al trabajo
 he enviado un mensaje a la persona equivocada
@@ -292,80 +260,9 @@ const CARTONES = (() => {
 const NAIPE = "{['1', '2', '3', '4', '5', '6', '7', 'Sota', 'Caballo', 'Rey'][resto(fila, 10)]} de {['oros', 'copas', 'espadas', 'bastos'][suelo(fila / 10)]}";
 /** Para comparar respuestas: sin tildes, mayúsculas ni espacios de más. */
 const LLANO = (x) => ['áa', 'ée', 'íi', 'óo', 'úu', 'üu'].reduce((f, [a, b]) => `sustituye(${f}, '${a}', '${b}')`, `minusculas(recorta(${x}))`);
-// ---------- roscos: letra|palabra|definición|c si solo la contiene ----------
-const ROSCOS = [`A|Abeja|Insecto que hace miel
-B|Brújula|Instrumento con una aguja que señala el norte
-C|Cebra|Animal parecido al caballo, con rayas blancas y negras
-D|Desayuno|Primera comida del día
-E|Espejo|Superficie de cristal en la que te ves
-F|Farmacia|Tienda donde se compran las medicinas
-G|Guitarra|Instrumento de seis cuerdas, típico del flamenco
-H|Hormiga|Insecto pequeño que vive en hormigueros
-I|Iglú|Casa hecha con bloques de hielo
-J|Jirafa|Animal con el cuello más largo
-L|Limón|Fruta amarilla y muy ácida
-M|Martillo|Herramienta para clavar clavos
-N|Navidad|Fiesta que se celebra el 25 de diciembre
-Ñ|Araña|Animal de ocho patas que teje telas|c
-O|Otoño|Estación en la que se caen las hojas
-P|Paraguas|Objeto para no mojarse cuando llueve
-Q|Queso|Alimento que se hace con leche cuajada
-R|Reloj|Aparato que marca la hora
-S|Semáforo|Señal con luces roja, ámbar y verde
-T|Tortuga|Reptil lento, con caparazón
-U|Uva|Fruta con la que se hace el vino
-V|Volcán|Montaña que echa lava
-X|Taxi|Coche con conductor que te lleva y cobra por el viaje|c
-Y|Yogur|Postre de leche fermentada que se vende en vasitos
-Z|Zapato|Lo que se pone en el pie, encima del calcetín`, `A|Aceite|Líquido que se saca de las aceitunas
-B|Bufanda|Prenda de lana que abriga el cuello
-C|Camello|Animal del desierto con dos jorobas
-D|Delfín|Mamífero marino muy listo que salta fuera del agua
-E|Escalera|Serie de peldaños para subir y bajar
-F|Fuego|Lo que apagan los bomberos
-G|Gazpacho|Sopa fría de tomate, típica de Andalucía
-H|Hospital|Edificio donde se cura a los enfermos
-I|Isla|Trozo de tierra rodeado de agua por todas partes
-J|Jabón|Lo que usas con agua para lavarte las manos
-L|Lunes|Primer día de la semana
-M|Mariposa|Insecto de alas de colores que antes fue oruga
-N|Nevera|Electrodoméstico que mantiene fríos los alimentos
-Ñ|Montaña|Elevación grande del terreno|c
-O|Oveja|Animal del que se saca la lana
-P|Pirámide|Construcción en la que enterraban a los faraones
-Q|Quijote|Apellido del hidalgo que luchó contra los molinos
-R|Rey|En el ajedrez, la pieza a la que se da jaque mate
-S|Sacacorchos|Utensilio para abrir botellas de vino
-T|Tijeras|Instrumento con dos hojas que sirve para cortar papel
-U|Uña|Parte dura que crece en la punta de los dedos
-V|Verano|Estación más calurosa del año
-X|Boxeo|Deporte en el que se pelea con guantes en un ring|c
-Y|Yate|Barco de recreo, a menudo de lujo
-Z|Zanahoria|Hortaliza naranja que gusta a los conejos`, `A|Ajedrez|Juego de tablero con alfiles, torres y peones
-B|Bombilla|Objeto de cristal que da luz
-C|Cactus|Planta con pinchos que aguanta casi sin agua
-D|Dentista|Profesional que cuida los dientes
-E|Eclipse|Fenómeno en el que la Luna tapa al Sol
-F|Fantasma|Aparición que se dibuja con una sábana blanca
-G|Girasol|Flor grande y amarilla de la que salen las pipas
-H|Huevo|Lo que ponen las gallinas
-I|Invierno|Estación más fría del año
-J|Jamón|Pata curada del cerdo
-L|Lágrima|Gota que sale de los ojos al llorar
-M|Maleta|Bolsa rígida en la que se lleva la ropa de viaje
-N|Nube|Masa blanca o gris del cielo de la que cae la lluvia
-Ñ|Piña|Fruta tropical con corona de hojas verdes|c
-O|Océano|El Atlántico o el Pacífico, por ejemplo
-P|Pingüino|Ave que no vuela y vive en la Antártida
-Q|Quince|Número que va después del catorce
-R|Rana|Animal verde que salta y croa
-S|Siesta|Rato que se duerme después de comer
-T|Tenedor|Cubierto con púas para pinchar la comida
-U|Universidad|Lugar donde se estudia una carrera
-V|Vela|Cilindro de cera con mecha que se enciende
-X|Saxofón|Instrumento de viento metálico, muy usado en el jazz|c
-Y|Yema|Parte amarilla del huevo
-Z|Zorro|Animal astuto, de cola larga y pelo rojizo`].map((t) => t.split('\n'));
+
+/** Dos roscos pequeños, para las pruebas. */
+const ABEJA = [['A|Abeja|Insecto que hace miel||', 'B|Brújula|Señala el norte||', 'C|Cebra|Tiene rayas||', 'D|Dado|Se tira en muchos juegos||', 'E|Eco|Sonido que vuelve||'], ['A|Avión|Vehículo que vuela||aeroplano']];
 
 export default [
   {
@@ -756,24 +653,33 @@ export default [
   {
     id: 'trivial',
     pide: ['Un trivial de cultura general', 'Hazme preguntas de cultura general', 'Quiz con varias respuestas', 'Preguntas y respuestas para jugar en familia', 'Trivial entre Ana y Luis', 'Preguntas de geografía e historia', 'Concurso de preguntas por turnos', 'A ver cuánto sé: ponme a prueba'],
-    para: 'Trivial de cultura general con cuatro respuestas, por turnos y con puntos: geografía, historia, ciencia, arte, deporte y cine. Para definiciones por letra, el rosco.',
-    ajusta: { jugadores: 'quiénes juegan: [{"nombre":"Ana"}]', tema: '«Todo», «Geografía», «Historia», «Ciencia», «Arte y letras», «Deporte» o «Cine y música»', por_jugador: 'preguntas para cada uno' },
+    para: 'Trivial de cultura general con cuatro respuestas, por turnos y con puntos, de cultura general o de los temas que se elijan. Para definiciones por letra, el rosco.',
+    ajusta: { jugadores: 'quiénes juegan: [{"nombre":"Ana"}]', temas: `solo si dice de qué: ["${TEMAS[0]}"]. Hay: ${TEMAS.join('; ')}`, por_jugador: 'preguntas para cada uno' },
     invento: {
       nombre: 'Trivial', icono: '🧐', resumen: 'Preguntas de cultura general con puntos',
-      datos: { jugadores: [{ nombre: 'Tú', puntos: 0 }], tema: 'Todo', por_jugador: 10, hechas: 0, actual: '', respuestas: [], dicha: '', usadas: [], jugando: false, preguntas: PREGUNTAS },
+      datos: { jugadores: [{ nombre: 'Tú', puntos: 0 }], temas: [], por_jugador: 10, hechas: 0, actual: '', respuestas: [], dicha: '', usadas: [], jugando: false, preguntas: '$banco:trivial:60:temas' },
       calculos: {
         p: "parte(actual, '|')", total: 'por_jugador * max(cuenta(jugadores), 1)', turno: 'resto(hechas, max(cuenta(jugadores), 1))', quien: 'jugadores[turno].nombre',
         fin: "no jugando y hechas >= total y hechas > 0", ranking: 'ordena(jugadores, -puntos)', empate: 'cuenta(jugadores, puntos == max(jugadores, puntos)) > 1',
+        valen: "filtra(preguntas, cuenta(temas) == 0 o contiene(temas, parte(fila, '|')[0]))", nuevas: 'filtra(valen, no contiene(usadas, fila))',
+        temas_nuevas: "mapa(nuevas, parte(fila, '|')[0])", pocas: 'cuenta(nuevas) < total', agotadas: "jugando y actual == ''",
+        falta_tema: 'cuenta(temas) == 0 ? cuenta(unicos(temas_nuevas)) < 4 : alguna(temas, cuenta(filtra(temas_nuevas, fila == fuera)) * cuenta(temas) < total)',
       },
       acciones: {
         empezar: [{ cada: 'jugadores', haz: [{ pon: 'jugadores', fila: 'indice', campo: 'puntos', valor: '0' }] }, { vacia: 'hechas' }, { pon: 'jugando', valor: 'verdadero' }, { haz: 'pregunta_nueva' }],
         pregunta_nueva: [
-          { vacia: 'dicha' },
-          { si: "no alguna(preguntas, (tema == 'Todo' o contiene(fila, tema + '|')) y no contiene(usadas, indice))", haz: [{ vacia: 'usadas' }] },
-          { pon: 'actual', valor: "elige(filtra(preguntas, (tema == 'Todo' o contiene(fila, tema + '|')) y no contiene(usadas, indice)))" },
-          { anade: 'usadas', valor: 'posicion(preguntas, fila == actual)' }, { pon: 'respuestas', valor: 'baraja(trozo(p, 2, 6))' },
+          { vacia: 'dicha' }, { vacia: 'respuestas' }, { vacia: 'actual' },
+          { si: 'cuenta(nuevas) > 0', haz: [
+            // primero el tema: así salen todos por igual
+            { pon: 'actual', valor: 'elige(unicos(temas_nuevas))' }, { pon: 'actual', valor: "elige(filtra(nuevas, parte(fila, '|')[0] == actual))" },
+            { anade: 'usadas', valor: 'actual' }, { pon: 'respuestas', valor: 'baraja(trozo(p, 2, 6))' },
+          ] },
         ],
-        contestar: [{ si: "jugando y dicha == '' y no vacio(fila)", haz: [
+        mas_preguntas: [{ trae: 'preguntas', banco: 'trivial', cuantas: 'limita(total, 60, 120)', temas: 'temas', luego: 'han_llegado' }],
+        han_llegado: [{ vacia: 'usadas' }, { si: 'agotadas', haz: 'pregunta_nueva' }],
+        repetir: [{ vacia: 'usadas' }, { si: 'agotadas', haz: 'pregunta_nueva' }],
+        cambiar_temas: [{ si: 'falta_tema', haz: 'mas_preguntas' }],
+        contestar: [{ si: "jugando y actual != '' y dicha == '' y no vacio(fila)", haz: [
           { pon: 'dicha', valor: 'fila' },
           { si: 'dicha == p[2]', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'puntos', valor: 'jugadores[turno].puntos + 1' }, { suena: 'bien' }], sino: [{ suena: 'mal' }, { vibra: true }] },
         ] }],
@@ -782,26 +688,35 @@ export default [
       },
       cuerpo: { forma: 'pequeno' },
       pantalla: [
-        nota("{p[0]} · {quien == 'Tú' ? 'pregunta' : quien + ', pregunta'} {suelo(hechas / max(cuenta(jugadores), 1)) + 1} de {por_jugador}", { si: 'jugando' }),
-        { tipo: 'texto', estilo: 'titulo', texto: '{p[1]}', si: 'jugando' },
-        { tipo: 'rejilla', de: 'respuestas', columnas: '2', tono: "dicha == '' ? 'normal' : fila == p[2] ? 'verde' : fila == dicha ? 'coral' : 'suave'", activo: "dicha == ''", toca: 'contestar', si: 'jugando' },
+        nota("{p[0]} · {quien == 'Tú' ? 'pregunta' : quien + ', pregunta'} {suelo(hechas / max(cuenta(jugadores), 1)) + 1} de {por_jugador}", { si: 'jugando y no agotadas' }),
+        { tipo: 'texto', estilo: 'titulo', texto: '{p[1]}', si: 'jugando y no agotadas' },
+        { tipo: 'rejilla', de: 'respuestas', columnas: '2', tono: "dicha == '' ? 'normal' : fila == p[2] ? 'verde' : fila == dicha ? 'coral' : 'suave'", activo: "dicha == ''", toca: 'contestar', si: 'jugando y no agotadas' },
+        grande('Ya han salido todas las preguntas que tenía', { si: 'agotadas' }),
+        boton('Más preguntas', 'mas_preguntas', { estilo: 'grande', si: 'agotadas' }),
+        boton('Repetir las que han salido', 'repetir', { si: 'agotadas', activo: 'cuenta(valen) > 0' }),
         boton("{hechas + 1 >= total ? 'Ver el resultado' : 'Siguiente'}", 'seguir', { estilo: 'principal', si: "jugando y dicha != ''" }),
         grande("{cuenta(jugadores) < 2 ? 'Has acertado ' + jugadores[0].puntos + ' de ' + total : empate ? '¡Empate a ' + ranking[0].puntos + '!' : '¡Gana ' + ranking[0].nombre + '!'}", { tono: 'luz', si: 'fin' }),
         { tipo: 'lista', de: 'fin ? ranking : jugadores', texto: '{nombre}', derecha: "{puntos == 1 ? '1 punto' : puntos + ' puntos'}", tono: "jugando y nombre == quien ? 'luz' : 'normal'", si: 'jugando o fin', quitar: false },
-        boton("{fin ? 'Jugar otra vez' : 'Empezar'}", 'empezar', { estilo: 'grande', si: 'no jugando' }),
+        nota("{cuenta(nuevas) == 0 ? 'No quedan preguntas nuevas' : cuenta(nuevas) == 1 ? 'Solo queda 1 pregunta nueva' : 'Solo quedan ' + cuenta(nuevas) + ' preguntas nuevas'}", { si: 'no jugando y pocas' }),
+        boton('Más preguntas', 'mas_preguntas', { estilo: 'grande', si: 'no jugando y pocas' }),
+        boton("{fin ? 'Jugar otra vez' : 'Empezar'}", 'empezar', { si: 'no jugando y pocas' }),
+        boton("{fin ? 'Jugar otra vez' : 'Empezar'}", 'empezar', { estilo: 'grande', si: 'no jugando y no pocas' }),
         boton('Dejarlo', 'dejarlo', { estilo: 'suave', si: 'jugando' }),
         { tipo: 'grupo', titulo: 'La partida', si: 'no jugando', piezas: [
-          { tipo: 'opciones', dato: 'tema', etiqueta: 'Preguntas de', opciones: ['Todo', 'Geografía', 'Historia', 'Ciencia', 'Arte y letras', 'Deporte', 'Cine y música'] },
           contador('por_jugador', 'Preguntas para cada uno', 1, 30),
           { tipo: 'formulario', campos: [{ id: 'nuevo', etiqueta: 'Otro jugador' }], boton: 'Añadir', al_enviar: [{ anade: 'jugadores', fila: { nombre: 'nuevo', puntos: '0' } }, { vacia: 'hechas' }] },
           { tipo: 'lista', de: 'jugadores', texto: '{nombre}', si: 'no fin', al_quitar: [{ si: 'cuenta(jugadores) > 1', haz: [{ quita: 'jugadores', fila: 'indice' }, { vacia: 'hechas' }] }] },
+          { tipo: 'opciones', dato: 'temas', etiqueta: 'Temas (sin elegir, de todo)', opciones: TEMAS, varias: true, al_cambiar: 'cambiar_temas' },
         ] },
       ],
-      como_se_usa: 'Toca empezar y elige la respuesta. Podéis jugar varios por turnos.',
+      como_se_usa: 'Toca empezar y elige la respuesta. Podéis jugar varios por turnos. Si se acaban, pide más preguntas.',
     },
     pruebas: [
-      { con: { jugadores: ['Ana', 'Luis'], por_jugador: 1, tema: 'Deporte' }, lee: ['Ana', 'Luis', 'Empezar'], pasos: [{ pulsa: 'Empezar' }, { lee: ['Deporte · Ana, pregunta 1 de 1', 'Ana · 0 puntos', { no: 'Siguiente' }] }, { casilla: 0 }, { lee: ['Siguiente'] }, { pulsa: 'Siguiente' }, { lee: ['Luis, pregunta 1 de 1'] }, { casilla: 1 }, { pulsa: 'Ver el resultado' }, { lee: ['¡Gana Ana!|¡Gana Luis!|¡Empate a', { efecto: 'celebra' }] }, { pulsa: 'Jugar otra vez' }, { lee: ['Ana, pregunta 1 de 1', 'Ana · 0 puntos'] }, { pulsa: 'Dejarlo' }, { lee: ['Empezar'] }] },
-      { con: { por_jugador: 2, tema: 'Ciencia' }, pasos: [{ pulsa: 'Empezar' }, { casilla: 0 }, { pulsa: 'Siguiente' }, { casilla: 0 }, { pulsa: 'Ver el resultado' }, { lee: ['Has acertado 0 de 2|Has acertado 1 de 2|Has acertado 2 de 2'] }] },
+      { con: { jugadores: ['Ana', 'Luis'], por_jugador: 1, temas: ['Geografía'] }, lee: ['Ana', 'Luis', 'Empezar'], pasos: [{ pulsa: 'Empezar' }, { lee: ['Geografía · Ana, pregunta 1 de 1', 'Ana · 0 puntos', { no: 'Siguiente' }] }, { casilla: 0 }, { lee: ['Siguiente'] }, { pulsa: 'Siguiente' }, { lee: ['Luis, pregunta 1 de 1'] }, { casilla: 1 }, { pulsa: 'Ver el resultado' }, { lee: ['¡Gana Ana!|¡Gana Luis!|¡Empate a', { efecto: 'celebra' }] }, { pulsa: 'Jugar otra vez' }, { lee: ['Ana, pregunta 1 de 1', 'Ana · 0 puntos'] }, { pulsa: 'Dejarlo' }, { lee: ['Empezar'] }] },
+      { con: { por_jugador: 2, temas: ['Ciencia'] }, pasos: [{ pulsa: 'Empezar' }, { lee: ['Ciencia y naturaleza · pregunta 1 de 2'] }, { casilla: 0 }, { pulsa: 'Siguiente' }, { casilla: 0 }, { pulsa: 'Ver el resultado' }, { lee: ['Has acertado 0 de 2|Has acertado 1 de 2|Has acertado 2 de 2'] }] },
+      // se acaban a media partida: otra tanda, y sigue por donde iba
+      { con: { por_jugador: 2 }, banco: { preguntas: ['Historia|¿Uno?|Sí|No|Quizá|Nunca'] }, lee: ['Solo queda 1 pregunta nueva', 'Más preguntas'], pasos: [{ pulsa: 'Empezar' }, { toca: 'Sí' }, { pulsa: 'Siguiente' }, { lee: ['Ya han salido todas', { no: '¿Uno?' }] }, { pulsa: 'Más preguntas' }, { lee: ['pregunta 2 de 2', { no: 'Ya han salido' }, { no: '¿Uno?' }] }, { casilla: 0 }, { pulsa: 'Ver el resultado' }, { lee: ['Has acertado 1 de 2|Has acertado 2 de 2', { no: 'preguntas nuevas' }] }] },
+      { con: { por_jugador: 2 }, banco: { preguntas: ['Historia|¿Uno?|Sí|No|Quizá|Nunca'] }, pasos: [{ pulsa: 'Empezar' }, { toca: 'No' }, { pulsa: 'Siguiente' }, { pulsa: 'Repetir las que han salido' }, { lee: ['¿Uno?', 'pregunta 2 de 2'] }] },
     ],
   },
   {
@@ -1311,8 +1226,8 @@ export default [
   })),
   {
     id: 'turnos_parchis',
-    pide: ['Dado y turnos para el parchís', 'Jugamos al parchís, lleva los turnos', 'A quién le toca en el parchís', 'Tira el dado del parchís y avísame si repito', 'Parchís con tres seises a casa', 'Hemos perdido el dado y somos cuatro al parchís'],
-    para: 'Dado y turnos para jugar al parchís con el tablero de casa: avisa del cinco, del seis que repite y de los tres seises. No trae tablero. Para la oca, el juego de la oca.',
+    pide: ['Dado y turnos para el parchís', 'Tenemos el tablero del parchís, lleva los turnos', 'A quién le toca en el parchís', 'Tira el dado del parchís y avísame si repito', 'Parchís con tres seises a casa', 'Hemos perdido el dado y somos cuatro al parchís'],
+    para: 'Solo dado y turnos, para jugar al parchís con el tablero de casa: avisa del cinco, del seis que repite y de los tres seises. No trae tablero: para jugar aquí, el parchís.',
     ajusta: { jugadores: 'quiénes juegan, en orden: [{"nombre":"Ana"}]' },
     invento: {
       nombre: 'Turnos de parchís', icono: '🎲', resumen: 'El dado, los turnos y las reglas del seis',
@@ -1347,52 +1262,65 @@ export default [
     ],
   },
   {
+    id: 'ajedrez',
+    pide: ['Jugamos al ajedrez', 'Échame una partida de ajedrez', 'Un tablero de ajedrez para dos', 'Ajedrez contra el ente en fácil', 'Quiero darte jaque mate', 'Enséñame a mover las piezas del ajedrez'],
+    para: 'Ajedrez completo con su tablero, contra el ente en tres niveles o entre dos personas: enroque, al paso, coronación, jaque mate y tablas. El reloj de ajedrez, con el tablero de casa, es otra.',
+    ajusta: { contra_ente: 'verdadero contra el ente; falso, dos personas', nivel: 'Fácil, Normal o Difícil', color: 'Blancas o Negras, las de la persona', uno: 'la persona; si son dos, las blancas', dos: 'si son dos, las negras' },
+    invento: deDos({
+      nombre: 'Ajedrez', icono: '♟️', juego: 'ajedrez', resumen: 'Con todas las reglas, contra el ente o entre dos',
+      reglas: 'Son tablas solas: la misma posición tres veces, cincuenta jugadas sin comer ni mover peón, o no tener con qué dar mate.',
+      como_se_usa: 'Toca una pieza y luego dónde va, o dímelo: caballo a efe tres.',
+    }),
+    pruebas: [
+      { lee: ['Te toca'], pasos: [{ dice: 'peón a e4' }, { lee: ['Juega el ente'] }, { ente: true }, { lee: ['Te toca'] }, { dice: 'caballo a efe tres' }, { ente: true }, { lee: ['Te toca'] }] },
+      { con: { contra_ente: false, uno: 'Ana', dos: 'Luis' }, lee: ['Le toca a Ana'], pasos: [{ dice: 'f3' }, { dice: 'e5' }, { dice: 'g4' }, { dice: 'dama a h4' }, { lee: ['¡Gana Luis!', 'Jaque mate', 'Luis 1', 'Otra partida', { efecto: 'celebra' }] }, { otra: true }, { lee: ['Le toca a Ana', 'Luis 1'] }] },
+      { con: { color: 'Negras', nivel: 'Fácil' }, lee: ['Juega el ente'], pasos: [{ ente: true }, { lee: ['Te toca'] }] },
+    ],
+  },
+  {
+    id: 'damas',
+    pide: ['Jugamos a las damas', 'Una partida de damas españolas', 'Un tablero de damas para dos personas', 'Las damas contra el ente', 'Damas con captura obligatoria', 'Echamos unas damas'],
+    para: 'Damas españolas con su tablero, contra el ente en tres niveles o entre dos personas: comer es obligatorio, lo máximo posible, y la dama vuela.',
+    ajusta: { contra_ente: 'verdadero contra el ente; falso, dos personas', nivel: 'Fácil, Normal o Difícil', color: 'Blancas o Negras, las de la persona', uno: 'la persona; si son dos, las blancas', dos: 'si son dos, las negras' },
+    invento: deDos({
+      nombre: 'Damas', icono: '⚪', juego: 'damas', resumen: 'Damas españolas, contra el ente o entre dos',
+      reglas: 'Damas españolas: es obligatorio comer, y lo más y mejor posible. El peón solo come hacia delante. Quien no puede mover, pierde.',
+      como_se_usa: 'Toca una ficha y luego dónde va, o dímelo: de de tres a e cuatro.',
+    }),
+    pruebas: [
+      { lee: ['Te toca'], pasos: [{ dice: 'de d3 a e4' }, { lee: ['Juega el ente'] }, { ente: true }, { lee: ['Te toca'] }] },
+      { con: { contra_ente: false }, lee: ['Juegan blancas'], pasos: [{ dice: 'd3 e4' }, { lee: ['Juegan negras'] }] },
+    ],
+  },
+  {
+    id: 'parchis',
+    pide: ['Jugamos al parchís', 'Un parchís con tablero', 'Parchís para cuatro', 'Echamos un parchís contra el ente', 'Quiero comer ficha y contar veinte', 'El tablero del parchís con dado y fichas'],
+    para: 'Parchís español completo, con tablero, dado y fichas, de 2 a 4 jugadores, con el ente si quieren: cinco para salir, barreras, seguros, comer cuenta veinte, meta diez y tercer seis a casa.',
+    ajusta: { jugadores: 'quiénes juegan, de 2 a 4: [{"nombre":"Ana"}]; el ente se llama «El ente»', nivel: 'Fácil, Normal o Difícil' },
+    invento: deVarios({
+      nombre: 'Parchís', icono: '🎲', juego: 'parchis', nivel: true, resumen: 'El de siempre, de 2 a 4 jugadores',
+      reglas: 'Con cinco se sale. El seis repite, y vale siete con todas fuera; el tercero manda la última ficha a casa. Comer cuenta veinte, también al salir, y llegar a la meta, diez.',
+      como_se_usa: 'Toca tirar y luego la ficha que quieras mover. También vale decirlo.',
+    }),
+    pruebas: [
+      { con: { jugadores: ['Ana', 'Luis'] }, lee: ['Le toca a Ana', 'Luis'], pasos: [{ tira: true }, { lee: ['Ana', { efecto: 'suena' }] }] },
+      { lee: ['Te toca'], pasos: [{ pulsa: 'Empezar de cero' }, { tira: true }] },
+      { con: { jugadores: ['Ana'] }, lee: ['Hacen falta de 2 a 4 jugadores'], pasos: [{ pulsa: 'Que juegue el ente' }, { lee: ['Le toca a Ana'] }] },
+    ],
+  },
+  {
     id: 'juego_oca',
     pide: ['Jugamos a la oca', 'De oca a oca y tiro porque me toca', 'El juego de la oca para Ana y Luis', 'Un juego de tablero para los niños', 'La oca con tablero y dado', 'Una partida de oca en familia'],
-    para: 'El juego de la oca completo, con tablero, dado y fichas, de 2 a 4 jugadores: ocas, puentes, posada, pozo, laberinto, cárcel y calavera.',
-    ajusta: { jugadores: 'quiénes juegan, de 2 a 4: [{"nombre":"Ana"}]' },
-    invento: {
-      nombre: 'La oca', icono: '🦢', resumen: 'De oca a oca, con todas las casillas',
-      datos: { jugadores: [{ nombre: 'Jugador 1', casilla: 0, espera: 0 }, { nombre: 'Jugador 2', casilla: 0, espera: 0 }], turno: 0, sale: 1, dice: '', ganador: -1, repite_: false, busca_: false, ocas: [5, 9, 14, 18, 23, 27, 32, 36, 41, 45, 50, 54, 59, 63] },
-      calculos: { quien: 'jugadores[turno].nombre', esta_: 'jugadores[turno].casilla', n: 'cuenta(jugadores)' },
-      acciones: {
-        tirar: [{ si: 'ganador < 0 y n > 0', haz: [
-          { pon: 'sale', valor: 'azar(1, 6)' }, { pon: 'repite_', valor: 'falso' }, { suena: 'toque' }, { vibra: true },
-          { pon: 'jugadores', fila: 'turno', campo: 'casilla', valor: 'esta_ + sale > 63 ? 126 - esta_ - sale : esta_ + sale' },
-          { pon: 'dice', valor: "quien + ' saca un ' + sale + ' y va a la ' + esta_" }, { haz: 'mira_casilla' },
-          { si: 'esta_ == 63', haz: [{ pon: 'ganador', valor: 'turno' }, { celebra: true }, { suena: 'fanfarria' }, { di: '¡{quien} llega a la meta y gana!' }], sino: [{ si: 'no repite_', haz: 'pasar_turno' }] },
-        ] }],
-        mira_casilla: [
-          { si: 'contiene(ocas, esta_) y esta_ < 63', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'casilla', valor: 'busca(ocas, fila > esta_)' }, { pon: 'dice', valor: "'De oca a oca, a la ' + esta_ + ', y tira porque le toca'" }, { pon: 'repite_', valor: 'verdadero' }, { suena: 'bien' }], sino: [
-            { si: 'esta_ == 6 o esta_ == 12', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'casilla', valor: '18 - esta_' }, { pon: 'dice', valor: "'De puente a puente, a la ' + esta_ + ', y tira otra vez'" }, { pon: 'repite_', valor: 'verdadero' }], sino: [
-              { si: 'esta_ == 26 o esta_ == 53', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'casilla', valor: '79 - esta_' }, { pon: 'dice', valor: "'De dado a dado, a la ' + esta_ + ', y tira otra vez'" }, { pon: 'repite_', valor: 'verdadero' }] },
-            ] },
-          ] },
-          { si: 'esta_ == 19', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'espera', valor: '1' }, { pon: 'dice', valor: "quien + ' cae en la posada: un turno sin tirar'" }] },
-          { si: 'esta_ == 31', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'espera', valor: '3' }, { pon: 'dice', valor: "quien + ' cae al pozo: tres turnos sin tirar'" }, { suena: 'mal' }] },
-          { si: 'esta_ == 42', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'casilla', valor: '30' }, { pon: 'dice', valor: "quien + ' se pierde en el laberinto: a la 30'" }, { suena: 'mal' }] },
-          { si: 'esta_ == 56', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'espera', valor: '2' }, { pon: 'dice', valor: "quien + ' va a la cárcel: dos turnos sin tirar'" }, { suena: 'mal' }] },
-          { si: 'esta_ == 58', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'casilla', valor: '1' }, { pon: 'dice', valor: "quien + ' cae en la calavera: vuelta a la 1'" }, { suena: 'mal' }] },
-        ],
-        pasar_turno: [{ pon: 'busca_', valor: 'verdadero' }, { cada: 'rango(1, 16)', haz: [{ si: 'busca_ y n > 0', haz: [{ pon: 'turno', valor: 'resto(turno + 1, n)' }, { si: 'jugadores[turno].espera > 0', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'espera', valor: 'jugadores[turno].espera - 1' }], sino: [{ pon: 'busca_', valor: 'falso' }] }] }] }],
-        otra_partida: [{ cada: 'jugadores', haz: [{ pon: 'jugadores', fila: 'indice', campo: 'casilla', valor: '0' }, { pon: 'jugadores', fila: 'indice', campo: 'espera', valor: '0' }] }, ...cero('turno', 'dice'), { pon: 'ganador', valor: '-1' }],
-      },
-      cuerpo: { forma: 'dado', valor: 'sale' },
-      pantalla: [
-        texto("{ganador >= 0 ? '¡Gana ' + jugadores[ganador].nombre + '!' : (dice == '' ? '' : dice + '. ') + (repite_ ? 'Repite ' : 'Le toca a ') + quien}", { tono: "['coral', 'azul', 'verde', 'amarillo'][resto(ganador >= 0 ? ganador : turno, 4)]", si: 'n > 0' }),
-        boton('Tirar', 'tirar', { estilo: 'principal', si: 'ganador < 0', activo: 'n > 0' }),
-        boton('Otra partida', 'otra_partida', { estilo: 'principal', si: 'ganador >= 0' }),
-        { tipo: 'rejilla', de: 'rango(1, 63)', columnas: 9, texto: "{alguna(jugadores, casilla == fuera) ? ['🔴', '🔵', '🟢', '🟡'][resto(posicion(jugadores, casilla == fuera), 4)] : contiene(ocas, fila) y fila < 63 ? '🦢' : fila == 6 o fila == 12 ? '🌉' : fila == 26 o fila == 53 ? '🎲' : fila == 19 ? '🏨' : fila == 31 ? '💧' : fila == 42 ? '🌀' : fila == 56 ? '🔒' : fila == 58 ? '💀' : fila == 63 ? '🏁' : fila}", tono: "alguna(jugadores, casilla == fuera) ? ['coral', 'azul', 'verde', 'amarillo'][resto(posicion(jugadores, casilla == fuera), 4)] : 'suave'" },
-        { tipo: 'lista', de: 'jugadores', texto: "{['🔴', '🔵', '🟢', '🟡'][resto(indice, 4)]} {nombre}", detalle: "{espera > 0 ? (espera == 1 ? 'Un turno sin tirar' : espera + ' turnos sin tirar') : ''}", derecha: "{casilla == 0 ? 'Salida' : 'Casilla ' + casilla}", al_quitar: [{ quita: 'jugadores', fila: 'indice' }, { haz: 'otra_partida' }], vacia: 'Añade a los jugadores' },
-        { tipo: 'formulario', si: 'n < 4', campos: [{ id: 'nuevo', etiqueta: 'Otro jugador' }], boton: 'Añadir', al_enviar: [{ si: "todas(jugadores, contiene(nombre, 'Jugador ') y casilla == 0)", haz: [{ vacia: 'jugadores' }] }, { si: 'n < 4', haz: [{ anade: 'jugadores', fila: { nombre: 'nuevo', casilla: '0', espera: '0' } }] }] },
-        nota('Para ganar hay que caer justo en la 63; si te pasas, retrocedes.'),
-      ],
+    para: 'El juego de la oca completo, con tablero, dado y fichas, de 2 a 4 jugadores, con el ente si quieren: ocas, puentes, posada, pozo, laberinto, cárcel y calavera.',
+    ajusta: { jugadores: 'quiénes juegan, de 2 a 4: [{"nombre":"Ana"}]; el ente se llama «El ente»' },
+    invento: deVarios({
+      nombre: 'La oca', icono: '🦢', juego: 'oca', resumen: 'De oca a oca, con todas las casillas',
+      reglas: 'Posada, un turno sin tirar. Cárcel, dos. Pozo, hasta que pase otro o tres turnos. Laberinto, a la 30. Calavera, a la 1. Hay que caer justo en la 63.',
       como_se_usa: 'Toca tirar y la ficha se mueve sola. Yo me sé las reglas.',
-    },
+    }),
     pruebas: [
-      { con: { jugadores: ['Ana', 'Luis'] }, lee: ['Le toca a Ana', 'Ana · Salida'], pasos: [{ pulsa: 'Tirar' }, { lee: ['Ana saca un|De oca a oca|De puente a puente', 'Luis · Salida'] }, { pulsa: 'Tirar' }] },
-      // desde la 57: 1 calavera (vuelve a la 1), 2 oca y meta, 6 meta; el resto, 60, 61, 62
-      { con: { jugadores: [{ nombre: 'Ana', casilla: 57, espera: 0 }, { nombre: 'Luis', casilla: 18, espera: 0 }] }, pasos: [{ pulsa: 'Tirar' }, { lee: ['¡Gana Ana!|vuelta a la 1|Casilla 60|Casilla 61|Casilla 62'] }] },
+      { con: { jugadores: ['Ana', 'Luis'] }, lee: ['Le toca a Ana'], pasos: [{ tira: true }, { lee: ['Ana', { efecto: 'suena' }] }] },
+      { lee: ['Te toca'], pasos: [{ tira: true }] },
     ],
   },
   {
@@ -1402,18 +1330,24 @@ export default [
     ajusta: { segundos: 'segundos para todo el rosco (150)' },
     invento: {
       nombre: 'El rosco', icono: '⭕', resumen: 'Una palabra por letra, de la A a la Z',
-      datos: { segundos: 150, cual: 0, estados: [], van: 0, jugando: false, ultima: '', roscos: ROSCOS },
+      datos: { segundos: 150, cual: 0, estados: [], van: 0, jugando: false, dicho: '', ultima: '', roscos: '$banco:rosco:4' },
       calculos: {
         lista_: 'mapa(roscos[cual], parte(fila, \'|\'))', n: 'cuenta(lista_)', p: 'lista_[van]', bien: 'cuenta(estados, fila == 1)', mal_: 'cuenta(estados, fila == 2)',
-        pendientes: 'cuenta(estados, fila == 0)', fin: 'cuenta(estados) > 0 y no jugando',
+        pendientes: 'cuenta(estados, fila == 0)', fin: 'cuenta(estados) > 0 y no jugando', ultimo: 'fin y cual + 1 >= cuenta(roscos)',
+        valen: `mapa(parte(p[1] + ',' + p[4], ','), ${LLANO('fila')})`,
       },
       cronos: { tiempo: { segundos: 'segundos', al_terminar: 'se_acabo' } },
       acciones: {
         empezar: [{ si: 'no jugando', haz: [{ si: 'fin', haz: [{ pon: 'cual', valor: 'resto(cual + 1, cuenta(roscos))' }] }, { pon: 'estados', valor: 'repite(0, n)' }, ...cero('van', 'ultima'), { pon: 'jugando', valor: 'verdadero' }, { crono: 'tiempo', orden: 'reinicia' }, { crono: 'tiempo', orden: 'empieza' }] }],
         contestar: [{ si: "jugando y recorta(respuesta) != ''", haz: [
-          { si: `${LLANO('respuesta')} == ${LLANO('p[1]')}`, haz: [{ pon: 'estados', fila: 'van', valor: '1' }, { pon: 'ultima', valor: "'¡Sí! ' + p[1]" }, { suena: 'bien' }], sino: [{ pon: 'estados', fila: 'van', valor: '2' }, { pon: 'ultima', valor: "'No. Era ' + p[1]" }, { suena: 'mal' }] },
+          { pon: 'dicho', valor: LLANO('respuesta') },
+          // «una abeja» o «las abejas» también es «abeja»
+          { si: "contiene(['el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas'], parte(dicho, ' ')[0]) y contiene(dicho, ' ')", haz: [{ pon: 'dicho', valor: "recorta(trozo(dicho, largo(parte(dicho, ' ')[0])))" }] },
+          { si: "alguna(valen, fila != '' y (dicho == fila o dicho == fila + 's' o dicho == fila + 'es' o fila == dicho + 's' o fila == dicho + 'es'))", haz: [{ pon: 'estados', fila: 'van', valor: '1' }, { pon: 'ultima', valor: "'¡Sí! ' + p[1]" }, { suena: 'bien' }], sino: [{ pon: 'estados', fila: 'van', valor: '2' }, { pon: 'ultima', valor: "'No. Era ' + p[1]" }, { suena: 'mal' }] },
           { haz: 'siguiente_letra' },
         ] }],
+        mas_roscos: [{ trae: 'roscos', banco: 'rosco', cuantas: '4', luego: 'han_llegado' }],
+        han_llegado: [{ pon: 'cual', valor: '-1' }, { haz: 'empezar' }],
         pasapalabra: [{ si: 'jugando', haz: [{ vacia: 'ultima' }, { haz: 'siguiente_letra' }] }],
         siguiente_letra: [{ si: 'pendientes == 0', haz: 'se_acabo', sino: [{ pon: 'van', valor: 'busca(rango(van + 1, van + n), estados[resto(fila, n)] == 0)' }, { pon: 'van', valor: 'resto(van, n)' }] }],
         se_acabo: [{ pon: 'jugando', valor: 'falso' }, { crono: 'tiempo', orden: 'para' }, { suena: 'fanfarria' }, { si: 'bien == n', haz: [{ celebra: true }] }, { di: "{bien == n ? '¡Rosco completo!' : 'Has acertado ' + bien + ' de ' + n}" }],
@@ -1425,7 +1359,9 @@ export default [
         boton('Pasapalabra', 'pasapalabra', { si: 'jugando' }),
         texto('{ultima}', { tono: "contiene(ultima, '¡Sí!') ? 'verde' : 'coral'", si: "jugando y ultima != ''" }),
         grande("{bien == n ? '¡Rosco completo!' : bien + ' bien, ' + mal_ + ' mal'}", { tono: 'luz', si: 'fin' }),
-        boton("{fin ? 'Otro rosco' : 'Empezar'}", 'empezar', { estilo: 'grande', si: 'no jugando' }),
+        boton('Más roscos', 'mas_roscos', { estilo: 'grande', si: 'ultimo' }),
+        boton('Repetir desde el primero', 'empezar', { si: 'ultimo' }),
+        boton("{fin ? 'Otro rosco' : 'Empezar'}", 'empezar', { estilo: 'grande', si: 'no jugando y no ultimo' }),
         { tipo: 'crono', crono: 'tiempo', botones: false, si: 'jugando' },
         { tipo: 'rejilla', de: 'lista_', columnas: 9, texto: '{fila[0]}', tono: "estados[indice] == 1 ? 'verde' : estados[indice] == 2 ? 'coral' : jugando y indice == van ? 'luz' : 'normal'" },
         { tipo: 'lista', de: 'lista_', texto: '{fila[1]}', detalle: '{fila[2]}', derecha: "{estados[indice] == 1 ? 'Bien' : estados[indice] == 2 ? 'Mal' : 'Sin decir'}", si: 'fin' },
@@ -1434,7 +1370,7 @@ export default [
       como_se_usa: 'Toca empezar. Dime la palabra, o di «pasapalabra».',
     },
     pruebas: [
-      { con: { segundos: 60 }, lee: ['A-Z', 'Empezar'], pasos: [{ pulsa: 'Empezar' }, { lee: ['Insecto que hace miel', '01:00'] }, { envia: 'Contestar', valores: { respuesta: 'abeja' } }, { lee: ['¡Sí! Abeja', 'texto B'] }, { envia: 'Contestar', valores: { respuesta: 'ballena' } }, { lee: ['No. Era Brújula'] }, { pulsa: 'Pasapalabra' }, { lee: ['texto D'] }, { espera: 60 }, { lee: ['1 bien, 1 mal', '1/25', 'Sin decir', { efecto: 'di' }] }, { pulsa: 'Otro rosco' }, { lee: ['texto A', { no: 'Insecto que hace miel' }] }] },
+      { con: { segundos: 60 }, banco: { roscos: ABEJA }, lee: ['A-Z', 'Empezar'], pasos: [{ pulsa: 'Empezar' }, { lee: ['Insecto que hace miel', '01:00'] }, { envia: 'Contestar', valores: { respuesta: ' Las Abejas ' } }, { lee: ['¡Sí! Abeja', 'texto B'] }, { envia: 'Contestar', valores: { respuesta: 'ballena' } }, { lee: ['No. Era Brújula'] }, { pulsa: 'Pasapalabra' }, { lee: ['texto D'] }, { espera: 60 }, { lee: ['1 bien, 1 mal', '1/5', 'Sin decir', { efecto: 'di' }] }, { pulsa: 'Otro rosco' }, { lee: ['texto A', 'Vehículo'] }, { envia: 'Contestar', valores: { respuesta: 'aeroplano' } }, { lee: ['¡Rosco completo!', '1/1', 'Más roscos', 'Repetir desde el primero'] }, { pulsa: 'Más roscos' }, { lee: ['texto A', '01:00', { no: 'Vehículo' }] }] },
       { con: {}, pasos: [{ pulsa: 'Empezar' }, ...veces(25, { envia: 'Contestar', valores: { respuesta: 'x' } }), { lee: ['0 bien, 25 mal'] }] },
     ],
   },

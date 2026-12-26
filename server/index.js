@@ -15,6 +15,9 @@ import { imgHandler, preciosHandler } from './fichas.js';
 import { apuntaDiag, apuntaPeticion, borrarHandler, permisoHandler, startCuaderno, terminaCuaderno } from './cuaderno.js';
 import * as memoria from './memoria.js';
 import * as inventos from './inventos.js';
+import * as juntos from './juntos.js';
+import { otraTanda } from './bancos/index.js';
+import * as planes from './planes.js';
 import { cierraOido, ponOido } from './oido.js';
 import { clave, olvidaMovil, olvidaMovilesDe, suscribir, sincronizar, probar, tickHandler, cargaAvisos, startAvisos } from './avisos.js';
 
@@ -71,7 +74,10 @@ const jsonSmall = express.json({ limit: '16kb' });
 const jsonPhoto = express.json({ limit: '4mb' });
 app.use((req, res, next) => (req.path === '/api/chat' || /^\/api\/(cosas|inventos)\//.test(req.path) ? next() : jsonSmall(req, res, next)));
 
-const auth = createAuth(process.env.APP_PIN || '', olvidaMovilesDe);
+const auth = createAuth(process.env.APP_PIN || '', async (id) => {
+  olvidaMovilesDe(id);
+  await juntos.alBorrarCuenta(id);
+});
 
 // --- API pública (sin entrar) ---
 app.get('/api/health', async (req, res) => {
@@ -150,10 +156,28 @@ app.post('/api/inventos/_taller', inventos.tallerYa); // solo responde en las pr
 app.get('/api/inventos', inventos.lista);
 app.get('/api/almacen', ritmo('inventos'), inventos.almacen);
 app.post('/api/almacen/:id', ritmo('inventos'), inventos.sacaDelAlmacen);
+app.post('/api/bancos/:nombre', ritmo('inventos'), otraTanda);
 app.get('/api/inventos/:id', inventos.ver);
 app.put('/api/inventos/:id/estado', inventos.ponEstado);
 app.post('/api/inventos/:id', inventos.cambia);
 app.delete('/api/inventos/:id', inventos.borra);
+// las que comparte con otras personas: ella y quien traiga el enlace, nadie más
+app.use('/api/juntos', ritmo('juntos'));
+app.post('/api/juntos/mirar', juntos.mirar);
+app.post('/api/juntos/unirse', juntos.unirse);
+app.get('/api/juntos/:id/vivo', juntos.vivo);
+app.post('/api/juntos/:id/compartir', juntos.compartir);
+app.post('/api/juntos/:id/anular', juntos.anular);
+app.post('/api/juntos/:id/quitar', juntos.quitar);
+app.post('/api/juntos/:id/dejar', juntos.dejar);
+// los planes: varias herramientas que comparten datos
+app.use('/api/planes', ritmo('inventos'));
+app.get('/api/planes', planes.lista);
+app.get('/api/planes/:id', planes.ver);
+app.post('/api/planes/:id', planes.pon);
+app.delete('/api/planes/:id', planes.borra);
+app.post('/api/planes/:id/herramientas', planes.ponHerramienta);
+app.delete('/api/planes/:id/herramientas/:inv', planes.quitaHerramienta);
 app.get('/api/cuenta/datos', ritmo('cuaderno'), memoria.misDatos);
 app.post('/api/cuenta/borrar', auth.borraCuenta);
 // quien administra: quién entra y cuánto gasta (nunca lo que recuerda de cada uno)
@@ -186,7 +210,7 @@ app.get('/sw.js', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-cache');
   next();
 });
-app.use('/assets', express.static(path.join(DIST, 'assets'), { immutable: true, maxAge: '365d' }));
+app.use('/assets', express.static(path.join(DIST, 'assets'), { immutable: true, maxAge: '365d' }), (req, res) => res.status(404).end()); // de otra versión: nunca la página en su lugar, que el móvil la guardaría
 app.use('/models', express.static(path.join(DIST, 'models'), { maxAge: '30d' }));
 app.use(express.static(DIST, { index: false }));
 // detector de caras del ente (MediaPipe): sus archivos wasm, servidos desde node_modules
@@ -204,7 +228,7 @@ app.get(/.*/, (req, res) => {
     return res.status(500).send('Falta compilar el frontend: ejecuta "npm run build".');
   }
   res.setHeader('Cache-Control', 'no-cache');
-  res.sendFile(index);
+  res.sendFile(page, { root: DIST }); // con la ruta entera, no sirve nada si alguna carpeta de más arriba empieza por punto
 });
 
 // errores no previstos (JSON mal formado, cuerpo demasiado grande…): respuesta corta, sin trazas
@@ -251,6 +275,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
     server.close(() => void adios());
     server.closeIdleConnections();
     cierraOido();
+    juntos.cierraJuntos();
     setTimeout(() => void adios(), 8000).unref();
   });
 }

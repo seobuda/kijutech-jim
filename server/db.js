@@ -13,6 +13,11 @@ const URL_BD = process.env.DATABASE_URL || '';
 export const hayBD = !!URL_BD;
 let pool = null;
 
+// Las dos maneras de poder ver una herramienta compartida (paso 5): estar en el grupo o traer la llave de un enlace que vale
+const DENTRO = `exists (select 1 from juntos_gente g where g.junto_id = juntos.id and g.persona_id = nullif(current_setting('app.persona', true), '')::uuid
+     and juntos.gente @> jsonb_build_array(jsonb_build_object('id', g.miembro)))`;
+const LLAVE = (t) => `coalesce((${t}.llaves ->> nullif(current_setting('app.llave', true), ''))::bigint > extract(epoch from now()), false)`;
+
 // Cada cambio de esquema es un paso nuevo al final. Los ya publicados no se tocan nunca.
 const PASOS = [
   `create table estado (clave text primary key, valor jsonb not null, cambiado timestamptz not null default now());
@@ -159,6 +164,73 @@ const PASOS = [
    alter table inventos add column pedido text not null default '';
    alter table inventos add column notado int not null default 0;
    create table contadores (clave text primary key, n int not null default 0);`,
+
+  // 5: herramientas compartidas (docs/inventos/juntos.md). Lo de todos vive en `juntos`; cada persona conserva su fila en
+  // `inventos`, con la última copia que ha visto, y en `juntos_gente` solo ve la suya: ahí está qué número tiene en el grupo.
+  // Se está en un grupo si se tiene ese papel y el número sigue en `gente` (quitar a alguien es quitar su número).
+  // `llaves`: la huella de cada enlace y cuándo caduca (segundos). Quien trae una que vale (`app.llave`) puede mirar y unirse.
+  `create table juntos (
+     id uuid primary key,
+     nombre text not null,
+     icono text not null default '',
+     resumen text not null default '',
+     spec json not null,
+     estado json not null,
+     version int not null default 1,
+     forma int not null default 1,
+     gente jsonb not null default '[]',
+     llaves jsonb not null default '{}',
+     cerrado boolean not null default false,
+     creado timestamptz not null default now(),
+     cambiado timestamptz not null default now()
+   );
+   create table juntos_gente (
+     persona_id uuid not null references personas on delete cascade,
+     junto_id uuid not null references juntos on delete cascade,
+     miembro uuid not null default gen_random_uuid(),
+     primary key (persona_id, junto_id)
+   );
+   create index juntos_gente_junto on juntos_gente (junto_id);
+   alter table inventos add column junto uuid;
+   alter table inventos add column junto_version int not null default 0;
+   alter table inventos add column envios jsonb not null default '[]';
+   alter table juntos enable row level security;
+   alter table juntos force row level security;
+   alter table juntos_gente enable row level security;
+   alter table juntos_gente force row level security;
+   create policy ver_lo_mio on juntos_gente for select using (persona_id = nullif(current_setting('app.persona', true), '')::uuid);
+   create policy salir on juntos_gente for delete using (persona_id = nullif(current_setting('app.persona', true), '')::uuid);
+   create policy entrar_con_llave on juntos_gente for insert with check (
+     persona_id = nullif(current_setting('app.persona', true), '')::uuid
+     and exists (select 1 from juntos j where j.id = junto_id and ${LLAVE('j')}));
+   create policy ver on juntos for select using (${DENTRO} or ${LLAVE('juntos')});
+   create policy cambiar on juntos for update using (${DENTRO} or ${LLAVE('juntos')});
+   create policy quitar on juntos for delete using (${DENTRO});
+   create policy crear on juntos for insert with check (nullif(current_setting('app.persona', true), '') is not null and ${LLAVE('juntos')});`,
+
+  // 6: los planes. Cada uno junta varias herramientas de `inventos`
+  // y guarda lo que tienen en común (`comun`) y lo último que se vio en cada una (`visto`; ver server/planes/conecta.js).
+  // `conecta` cuenta las veces que se ha escrito en una herramienta desde otra: así se sabe si el móvil trae algo viejo.
+  `create table planes (
+     persona_id uuid not null references personas on delete cascade,
+     id uuid not null default gen_random_uuid(),
+     tipo text not null default '',
+     nombre text not null,
+     icono text not null default '',
+     comun json not null default '{}',
+     visto json not null default '{}',
+     creado timestamptz not null default now(),
+     usado timestamptz not null default clock_timestamp(),
+     primary key (persona_id, id)
+   );
+   alter table planes enable row level security;
+   alter table planes force row level security;
+   create policy solo_lo_suyo on planes using (persona_id = nullif(current_setting('app.persona', true), '')::uuid);
+   alter table inventos add column plan uuid;
+   alter table inventos add column en_plan int not null default 0;
+   alter table inventos add column conecta int not null default 0;
+   alter table inventos add foreign key (persona_id, plan) references planes on delete set null (plan);
+   create index inventos_plan on inventos (persona_id, plan) where plan is not null;`,
 ];
 
 // El rol es de todo el servidor de PostgreSQL y no va en las copias: se asegura en cada arranque.

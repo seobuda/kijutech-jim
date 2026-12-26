@@ -3,6 +3,7 @@
 // la hace funcionar y dice qué hay que pintar. No toca la pantalla ni la red: devuelve «efectos».
 // Es el mismo en el servidor y en el navegador. El lenguaje se explica en docs/inventos/lenguaje.md.
 import { ambito, analiza, analizaTexto, cierto, compara, duracion, enTexto, escribe, evalua, FormulaError, FUNCIONES, igual, MAX_LISTA, numero, recorre } from './formula.js';
+import { JUEGOS, leeTablero, tocaTablero, vistaTablero } from './tablero.js';
 
 export { duracion, enTexto, numero, FormulaError };
 
@@ -46,6 +47,8 @@ const PIEZAS = {
   grafico: { forma: ['barras', 'linea', 'tarta'], de: 'L!', etiqueta: 'T', valor: 'E!', texto: 'T', tono: 'E' },
   progreso: { valor: 'E!', max: 'E!', etiqueta: 'T', tono: 'E' },
   crono: { crono: 'C!', etiqueta: 'T', botones: 'B' },
+  // G = juego de tablero (sus reglas, en juegos/): la partida entera va en un dato de texto
+  tablero: { juego: 'G!', dato: 'D!', jugadores: 'E!', nivel: 'E', al_cambiar: 'P' },
   rejilla: { de: 'L!', columnas: 'E', texto: 'T', tono: 'E', toca: 'P', activo: 'E' },
   fila: { piezas: 'H!' },
   grupo: { titulo: 'T', piezas: 'H!' },
@@ -54,7 +57,7 @@ const PIEZAS = {
   separador: {},
 };
 export const TIPOS_PIEZA = Object.keys(PIEZAS);
-const PASOS = ['pon', 'anade', 'quita', 'vacia', 'si', 'cada', 'haz', 'di', 'celebra', 'suena', 'vibra', 'crono', 'avisa', 'no_avises', 'pregunta', 'copia'];
+const PASOS = ['pon', 'anade', 'quita', 'vacia', 'si', 'cada', 'haz', 'di', 'celebra', 'suena', 'vibra', 'crono', 'avisa', 'no_avises', 'pregunta', 'copia', 'trae'];
 const SONIDOS = ['toque', 'bien', 'mal', 'campana', 'fanfarria', 'tic'];
 /** Lo que solo es aspecto: si una pieza no lo tiene, se deja pasar sin más. */
 const ADORNOS = new Set(['tono', 'estilo', 'vacia']);
@@ -333,6 +336,11 @@ export function compila(entrada) {
         return { avisa: plantilla(p.avisa, `${donde}.avisa`, conAzar), minutos: F(p.minutos, 'minutos'), ...(p.cada_dia === true && { cada_dia: true }) };
       case 'no_avises':
         return { no_avises: typeof p.no_avises === 'string' ? plantilla(p.no_avises, `${donde}.no_avises`, conAzar) : true };
+      case 'trae':
+        datoDe(p.trae, `${donde}.trae`, 'lista');
+        if (typeof p.banco !== 'string') return void mal(donde, 'Falta «banco»: de cuál se trae');
+        if (p.luego !== undefined && !Object.hasOwn(acciones, p.luego)) mal(`${donde}.luego`, `No existe la acción «${corto(p.luego)}»`);
+        return { trae: String(p.trae), banco: p.banco, cuantas: F(p.cuantas ?? 60, 'cuantas'), temas: F(p.temas ?? '[]', 'temas'), luego: p.luego === undefined ? '' : String(p.luego) };
       default:
         return void mal(donde, `Paso desconocido (${corto(Object.keys(p).join(', '))}). Valen: ${PASOS.join(', ')}`);
     }
@@ -518,6 +526,10 @@ export function compila(entrada) {
         case 'O':
           o[k] = opciones(v, d, en);
           break;
+        case 'G':
+          if (!Object.hasOwn(JUEGOS, v)) mal(d, `Tiene que ser uno de: ${Object.keys(JUEGOS).join(', ')}`);
+          o[k] = String(v);
+          break;
         case 'K':
           if (!Array.isArray(v) || !v.length || v.length > 6) mal(d, 'De 1 a 6 columnas');
           else o[k] = v.map((c, i) => ({ titulo: String(c?.titulo ?? '').slice(0, 30), texto: plantilla(c?.texto ?? '', `${d}[${i}].texto`, enFila) }));
@@ -539,6 +551,7 @@ export function compila(entrada) {
       }
     }
     if (p.tipo === 'lista' && (o.quitar || o.marca) && !sale(p.de)) mal(donde, '«quitar» y «marca» necesitan que «de» salga de una lista de los datos (entera, filtrada u ordenada)');
+    if (p.tipo === 'tablero' && typeof inv.datos[o.dato] !== 'string') mal(`${donde}.dato`, 'La partida se guarda en un dato de texto que empieza vacío');
     if (p.tipo === 'formulario' && !o.al_enviar && !o.en) mal(donde, 'Falta «en» (la lista donde se guarda) o «al_enviar» (qué se hace)');
     return o;
   };
@@ -668,6 +681,7 @@ function contexto(inv, estado, ent, { azar = false, extra } = {}) {
   return ctx;
 }
 
+const MINIMO = 0.1; // segundos: una cuenta atrás más corta no se nota, y si se repite no deja hacer otra cosa
 const guardable = (v, hondo = 0) => {
   if (v === undefined || hondo > 6) return null;
   if (typeof v === 'number') return Number.isFinite(v) ? v || 0 : null; // tampoco -0
@@ -679,7 +693,7 @@ const guardable = (v, hondo = 0) => {
 
 /**
  * Hace una lista de pasos (o una acción por su nombre). No cambia el estado que recibe: o sale todo o no sale nada.
- * Devuelve { ok, estado, efectos, error? }. Efectos: { tipo: 'di'|'celebra'|'suena'|'vibra'|'avisa'|'pregunta'|'copia'|'crono', … }.
+ * Devuelve { ok, estado, efectos, error? }. Efectos: { tipo: 'di'|'celebra'|'suena'|'vibra'|'avisa'|'pregunta'|'copia'|'trae'|'crono', … }.
  */
 export function ejecuta(inv, estado, que, opciones = {}) {
   const ent = entorno(opciones);
@@ -784,6 +798,7 @@ export function ejecuta(inv, estado, que, opciones = {}) {
         const m = numero(ev(p.minutos));
         if (m > 0) efectos.push({ tipo: 'avisa', texto: di(p.avisa), minutos: Math.min(43_200, Math.round(m * 10) / 10), ...(p.cada_dia && { cadaDia: true }) });
       } else if (p.no_avises !== undefined) efectos.push({ tipo: 'no_avises', texto: p.no_avises === true ? '' : di(p.no_avises) });
+      else if (p.trae !== undefined) efectos.push({ tipo: 'trae', dato: p.trae, banco: p.banco, cuantas: numero(ev(p.cuantas)) || 60, temas: [ev(p.temas) ?? []].flat().map(String), van: String(nuevo.datos[`${p.trae}_van`] ?? ''), luego: p.luego });
       else if (p.crono !== undefined) {
         ordenaCrono(p.crono, p.orden);
         cambia();
@@ -801,7 +816,7 @@ export function ejecuta(inv, estado, que, opciones = {}) {
       const abajo = inv.cronos[id].segundos !== null;
       if (abajo && c.total !== null && c.lleva >= c.total) Object.assign(c, { lleva: 0, total: null });
       if (abajo) c.total = ctx.totalDe(id);
-      if (abajo && !(c.total > 0)) c.total = null; // cero segundos: no hay nada que contar
+      if (abajo && !(c.total >= MINIMO)) c.total = null; // cero segundos: no hay nada que contar
       else c.desde = ent.ahora;
     }
     efectos.push({ tipo: 'crono', id, orden });
@@ -816,31 +831,51 @@ export function ejecuta(inv, estado, que, opciones = {}) {
     return { ok: false, estado, efectos: [], error: err.message };
   }
 }
+/** Ha llegado lo que pedía un efecto `trae`: { filas, van } del banco. Se pone, y se hace lo de después. */
+export function llega(inv, estado, efecto, { filas, van }, opciones = {}) {
+  const marca = `${efecto.dato}_van`;
+  return ejecuta(inv, estado, [
+    { pon: efecto.dato, valor: 'filas_' }, ...(Object.hasOwn(inv.datos, marca) ? [{ pon: marca, valor: 'van_' }] : []), ...(efecto.luego ? [{ haz: efecto.luego }] : []),
+  ], { ...opciones, extra: { filas_: filas, van_: van } });
+}
+/** Las cuentas atrás que ya tenían que haber acabado, la que antes acabó primero: [[id, cuándo], …]. */
+const vencidas = (inv, estado, ahora) => Object.entries(estado.cronos)
+  .filter(([id, c]) => c.desde && c.total !== null && Object.hasOwn(inv.cronos, id) && inv.cronos[id].segundos !== null)
+  .map(([id, c]) => [id, c.desde + Math.max(0, c.total - c.lleva) * 1000])
+  .filter(([, fin]) => fin <= ahora)
+  .sort((a, b) => a[1] - b[1]);
+const VUELTAS = 1000; // una noche entera de una que se repite cada medio minuto
 /** Pasa el tiempo: termina las cuentas atrás que hayan llegado a cero (aunque la app estuviera cerrada). */
 export function tic(inv, estado, opciones = {}) {
   const ent = entorno(opciones);
   let actual = estado;
   const efectos = [];
-  for (const [id, def] of Object.entries(inv.cronos)) {
-    for (let vuelta = 0; vuelta < 50; vuelta++) {
-      const c = actual.cronos[id];
-      if (!c?.desde || c.total === null || def.segundos === null) break;
-      const fin = c.desde + Math.max(0, c.total - c.lleva) * 1000;
-      if (fin > ent.ahora) break;
-      actual = copia(actual);
-      Object.assign(actual.cronos[id], { desde: 0, lleva: c.total });
-      efectos.push({ tipo: 'fin', id, tarde: Math.round((ent.ahora - fin) / 1000) });
-      // una cuenta atrás que acaba siempre se nota, aunque no se haya dicho cómo
-      const r = ejecuta(inv, actual, def.al_terminar.length ? def.al_terminar : [{ suena: 'campana' }, { vibra: true }], { ...opciones, ahora: fin });
-      if (r.ok) {
-        actual = r.estado;
-        efectos.push(...r.efectos);
-      }
-      if (def.repite && !actual.cronos[id].desde) {
-        const s = ejecuta(inv, actual, [{ crono: id, orden: 'reinicia' }, { crono: id, orden: 'empieza' }], { ...opciones, ahora: fin });
-        actual = s.estado;
-      }
+  // por orden de cuándo acaban: una puede poner en marcha otra, y esa volver a poner la primera
+  for (let vuelta = 0; vuelta < VUELTAS; vuelta++) {
+    const [[id, fin] = []] = vencidas(inv, actual, ent.ahora);
+    if (!id) break;
+    const def = inv.cronos[id];
+    actual = copia(actual);
+    Object.assign(actual.cronos[id], { desde: 0, lleva: actual.cronos[id].total });
+    efectos.push({ tipo: 'fin', id, tarde: Math.round((ent.ahora - fin) / 1000) });
+    // una cuenta atrás que acaba siempre se nota, aunque no se haya dicho cómo
+    const r = ejecuta(inv, actual, def.al_terminar.length ? def.al_terminar : [{ suena: 'campana' }, { vibra: true }], { ...opciones, ahora: fin });
+    if (r.ok) {
+      actual = r.estado;
+      efectos.push(...r.efectos);
     }
+    if (def.repite && !actual.cronos[id].desde) {
+      const s = ejecuta(inv, actual, [{ crono: id, orden: 'reinicia' }, { crono: id, orden: 'empieza' }], { ...opciones, ahora: fin });
+      actual = s.estado;
+    }
+    if (efectos.length > 400) efectos.splice(0, efectos.length - 400);
+  }
+  // tan atrasada que no se pone al día: sigue desde ahora, o se queda acabada si no dura nada
+  for (const [id, fin] of vencidas(inv, actual, ent.ahora)) {
+    actual = copia(actual);
+    const c = actual.cronos[id];
+    const dura = c.total * 1000;
+    Object.assign(c, dura >= MINIMO * 1000 ? { desde: ent.ahora - ((ent.ahora - fin) % dura), lleva: 0 } : { desde: 0, lleva: Math.max(0, c.total) });
   }
   return { estado: actual, efectos, cambiado: actual !== estado };
 }
@@ -947,6 +982,8 @@ export function vista(inv, estado, opciones = {}) {
       }
       case 'rejilla':
         return { ...o, columnas: Math.max(1, Math.min(12, Math.round(numero(p.columnas === undefined ? 3 : F(p.columnas))) || 3)), tocable: !!p.toca, casillas: filasDe().map(({ x, i, en }) => ({ i, texto: p.texto === undefined ? enTexto(x) : T(p.texto, en), tono: tono(en), activa: p.activo === undefined || cierto(F(p.activo, en)) })) };
+      case 'tablero':
+        return { ...o, ...vistaTablero(p.juego, dato(), F(p.jugadores), p.nivel === undefined ? '' : enTexto(F(p.nivel))) };
       case 'fila':
         return { ...o, piezas: pinta(p.piezas, clave, filas) };
       case 'grupo':
@@ -1006,6 +1043,7 @@ function leeDato(ref, estado, filas) {
 /**
  * Lo que hace la persona sobre una pieza de la vista. `que`:
  *  pulsa (boton) · mas/menos (contador) · pon {valor} (campo, contador, deslizador, interruptor, opciones) ·
+ *  tira · juega/dice/ente {valor} · otra (tablero, en tablero.js) ·
  *  toca {i} · marca {i} · quita {i} (lista, tabla, rejilla) · envia {valores} (formulario) · alterna/reinicia (crono)
  */
 export function toca(inv, estado, clave, ev, opciones = {}) {
@@ -1101,6 +1139,12 @@ export function toca(inv, estado, clave, ev, opciones = {}) {
         const v = numero(ev.valor);
         return Number.isFinite(v) ? pon(v) : nada('Eso no es un número');
       }
+      case 'tablero': {
+        const j = tocaTablero(p.juego, leeDato(p.dato, estado, filas), F(p.jugadores), p.nivel === undefined ? '' : enTexto(F(p.nivel)), ev, ent.azar);
+        if (j.error) return nada(j.error);
+        const r = pon(j.texto);
+        return r.ok ? { ...r, efectos: [...j.efectos, ...r.efectos] } : r;
+      }
       case 'interruptor':
         return pon(ev.valor === undefined ? !cierto(leeDato(p.dato, estado, filas)) : !!ev.valor);
       case 'opciones': {
@@ -1188,6 +1232,7 @@ export function lee(inv, estado, opciones = {}) {
       case 'progreso': return out.push(`${e}${Math.round(p.parte * 100)} %`);
       case 'crono': return out.push(`${e}${p.texto}${p.enMarcha ? ' (en marcha)' : ''}`);
       case 'rejilla': return out.push(`Casillas: ${p.casillas.map((c) => c.texto || '·').join(' ')}`);
+      case 'tablero': return out.push(...leeTablero(p));
       case 'fila': return pasa(p.piezas);
       case 'grupo': return p.titulo && out.push(p.titulo), pasa(p.piezas);
       case 'repite': return p.grupos.length ? p.grupos.forEach((g) => pasa(g.piezas)) : p.vacia && out.push(p.vacia);

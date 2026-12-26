@@ -186,7 +186,7 @@ body.ente #pin-form input { background: var(--boton); color: var(--ink); border:
 body.ente #pin-form input::placeholder { color: var(--suave); }
 body.ente #pin-form input:focus { border-color: var(--ente); }
 body.ente #pin-form input[readonly] { color: var(--suave); }
-body.ente #pin-nota, body.ente #pin-dueno { font-size: 15px; line-height: 1.4; color: var(--suave); }
+body.ente :is(#pin-nota, #pin-dueno, #pin-sin-cuenta) { font-size: 15px; line-height: 1.4; color: var(--suave); }
 body.ente #pin-nota a, body.ente #pin-dueno strong { color: var(--ente); }
 body.ente #pin-btn { background: var(--ink); color: #000; }
 body.ente #pin-error { color: var(--coral); }
@@ -259,7 +259,10 @@ body.ente #pin-error { color: var(--coral); }
 .ente-ajustes .uso .barra i { display: block; height: 100%; background: var(--luz); }
 .ente-ajustes .uso-avisos:empty { display: none; }
 
-.ente-offline { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6; padding: 8px 14px; border-radius: 999px; background: #3a1d15; color: var(--coral); font-size: 15px; white-space: nowrap; }
+.ente-offline { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6; padding: 8px 14px; border-radius: 999px; background: #3a1d15; color: var(--coral); font-size: 15px; white-space: nowrap; pointer-events: none; }
+/* con una herramienta o un plan, debajo de la cabecera: sin red también se deshace, se comparte y se cierra */
+body.con-invento .ente-offline { top: calc(54px + env(safe-area-inset-top)); }
+body.con-invento:has(#ente-invento:not([hidden]) .plan-tira) .ente-offline { top: calc(100px + env(safe-area-inset-top)); }
 .ente-offline[hidden] { display: none; }
 
 /* ---------- galería: un producto cada vez, dentro del ente ---------- */
@@ -350,11 +353,26 @@ body.con-invento #ente-avisos { bottom: auto; top: calc(56px + env(safe-area-ins
 #ente-invento[hidden] { display: none; }
 #ente-invento :is(button, input, select, textarea) { font-family: inherit; }
 .inv-cabeza { position: absolute; top: env(safe-area-inset-top); left: 0; right: 0; display: flex; align-items: center; padding: 4px 6px 0 20px; pointer-events: auto; }
-.inv-cabeza h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-nombre { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
+.inv-con { font-size: 15px; line-height: 1.25; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-ico.puesto { color: var(--ente); }
+/* lo que ha cambiado otra persona */
+#ente-invento .ajeno { animation: inv-ajeno 1.4s ease-out; }
+#ente-invento .ajeno:not(button) { border-radius: 10px; }
+@keyframes inv-ajeno { from { background-color: rgb(70 217 188 / 0.16); box-shadow: 0 0 0 5px rgb(70 217 188 / 0.16); } to { background-color: rgb(70 217 188 / 0); box-shadow: 0 0 0 5px rgb(70 217 188 / 0); } }
+.ente-juntos.ocupada { pointer-events: none; opacity: 0.7; }
+.juntos-gente { margin: 0; padding: 0; list-style: none; }
+.juntos-gente li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--linea); font-size: 17px; }
+.juntos-gente span { min-width: 0; overflow-wrap: anywhere; }
+.juntos-gente button { flex: none; min-height: 44px; padding: 0 0 0 16px; border: 0; background: none; color: var(--suave); font: inherit; font-size: 16px; }
+:is(.juntos-gente button, .ente-juntos .accion).seguro { color: var(--coral); font-weight: 600; }
+.bolsillo-con { font-size: 15px; line-height: 1.3; color: var(--ente); }
+.inv-cabeza h2 { margin: 0; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-cabeza > h2 { flex: 1; min-width: 0; }
 .inv-cabeza h2 span { margin-right: 8px; }
 .inv-ico { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); }
 .inv-ico svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transition: fill 0.2s; }
-.montando .inv-cabeza > :is(h2, .inv-ico:not(:last-child)) { visibility: hidden; }
+.montando .inv-cabeza > :is(.inv-nombre, .inv-ico:not(:last-child)) { visibility: hidden; }
 .inv-ico:active { background: var(--boton); }
 .inv-ico:disabled { opacity: 0.3; }
 .inv-ico[aria-pressed='true'] { color: var(--luz); }
@@ -422,7 +440,7 @@ body.con-invento #ente-avisos { bottom: auto; top: calc(56px + env(safe-area-ins
 .inv-fija::before { content: ''; position: absolute; inset: -14px -20px -10px; z-index: -1; background: linear-gradient(transparent, #000 14px); pointer-events: none; }
 /* un solo botón principal por pantalla */
 #ente-invento .inv-dentro:has(> .inv-fija) .inv-formulario > .inv-boton[data-estilo='principal'] { background: #2b302e; color: var(--ink); }
-.hay-abajo .inv-boton.inv-fija { box-shadow: 0 -8px 16px 10px #000; }
+.hay-abajo .inv-boton.inv-fija { box-shadow: 0 -2px 8px 6px #000; }
 .inv-boton.inv-fija::before { content: none; }
 
 /* lo que se rellena */
@@ -592,8 +610,8 @@ body.ente .inv-pestana:focus-visible { outline-offset: -3px; }
 .inv-aviso button { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--ink); color: #000; font-size: 16px; font-weight: 600; }
 
 /* ---------- el bolsillo: las herramientas guardadas ---------- */
-.ente-bolsillo .cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.ente-bolsillo .quitar { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--boton); color: var(--ink); font-size: 17px; }
+:is(.ente-bolsillo, .ente-juntos) .cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+:is(.ente-bolsillo, .ente-juntos) .quitar { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--boton); color: var(--ink); font-size: 17px; }
 .bolsillo-cuerpo { display: flex; flex-direction: column; }
 .bolsillo-cuerpo > h3 { margin: 10px 0 0; font-size: 15px; font-weight: 400; color: var(--suave); }
 .bolsillo-cuerpo > .accion.cerrar { margin-top: 18px; }

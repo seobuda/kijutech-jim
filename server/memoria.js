@@ -678,7 +678,8 @@ export async function misDatos(req, res) {
     recuerdos: await q('select texto, desde, hasta from recuerdos order by desde'),
     conversaciones: await q('select m.t, m.de, m.texto from mensajes m order by m.id'),
     cosas: await q('select tipo, datos from cosas'),
-    herramientas: await q('select nombre, resumen, fijado, creado, usado, estado, spec from inventos order by creado'),
+    planes: await q('select id, nombre, tipo, comun, creado, usado from planes order by creado'),
+    herramientas: (await q('select i.plan, i.nombre, i.resumen, i.fijado, i.creado, i.usado, coalesce(j.estado, i.estado) as estado, coalesce(j.spec, i.spec) as spec, j.id is not null as compartida from inventos i left join juntos j on j.id = i.junto order by i.creado')).map((h) => (h.spec && typeof h.spec === 'object' ? { ...h, spec: { ...h.spec, nombre: h.nombre } } : h)),
     usoGuardado: await q('select t, tipo, datos from sucesos where persona_id = $1 order by id', [p.id]),
   }));
   res.setHeader('Content-Disposition', 'attachment; filename="mis-datos-del-ente.json"');

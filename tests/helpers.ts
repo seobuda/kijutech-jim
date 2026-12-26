@@ -114,7 +114,7 @@ export const revisa = (page: Page) =>
       const cs = getComputedStyle(e);
       const n = `${e.tagName}.${e.className} «${(e.textContent ?? '').slice(0, 24)}»`;
       if (suyo && parseFloat(cs.fontSize) < 15) mal.push(`letra de ${cs.fontSize}: ${n}`);
-      if (!e.closest('.inv-tabla-caja, .inv-pestanas-lista') && (r.left < -1 || r.right > W + 1)) mal.push(`se sale: ${n}`);
+      if (!e.closest('.inv-tabla-caja, .inv-pestanas-lista, .plan-tira') && (r.left < -1 || r.right > W + 1)) mal.push(`se sale: ${n}`);
       if (e.matches('button, input, select, textarea') && (r.height < 43.5 || r.width < (e.closest('.inv-rejilla') ? 28 : 43.5)) && !e.closest('.inv-rejilla')) mal.push(`diana de ${Math.round(r.width)}x${Math.round(r.height)}: ${n}`);
       if (suyo && e.scrollWidth > e.clientWidth + 1 && cs.overflow === 'hidden' && cs.textOverflow !== 'ellipsis') mal.push(`cortado: ${n}`);
     }

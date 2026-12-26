@@ -571,3 +571,52 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **El azar del motor es el criptográfico**: hay una herramienta que inventa contraseñas.
 - **Olvidar borra también lo que el ente repitió** otro día (dos palabras del recuerdo en una respuesta suya). Fallaba desde el hito 24: quedaba
   en la conversación si antes se le había preguntado «¿qué recuerdas de mí?». Puede llevarse alguna respuesta de más; nunca lo que dijo la persona.
+
+## Hito 30, bancos de preguntas
+- **Qué ha salido no se apunta**: la herramienta guarda una semilla (el orden) y por dónde va en cada tema. Ocupa una línea y no se repite nada.
+- **La tanda es de 60** (unos 8 KB): da para varias partidas sin red y no carga ni el móvil ni a Claude. Al acabarse se cambia entera.
+- **«Más preguntas» no pasa por Claude**: `POST /api/bancos/:nombre`. Sin red se dice y se puede seguir con las que ya han salido.
+- **El trivial elige varios temas** (`temas`, una lista) en vez de uno. Los guardados de antes siguen como estaban, con sus 72 preguntas.
+- **El rosco perdona** tildes, artículos y plurales, y acepta los sinónimos que empiezan por su letra.
+- **Las 2.034 preguntas están escritas y repasadas de memoria**: otro las contestó sin ver la solución (coincidió en todas) y se afinaron 18.
+
+## Hito 30, compartir en directo
+- **Solo se comparte la herramienta y el nombre.** Quién ve qué lo decide PostgreSQL, no el código (paso 5 de `server/db.js`).
+- **Cualquiera del grupo puede invitar**; quitar a otros o dejar de compartirla para todos, solo quien la compartió. Si se va, hereda otra persona.
+- **El enlace vale 7 días y para varias personas** (10 enlaces, 20 personas). En la base solo está su huella. Quitar a alguien los anula todos.
+- **Por voz se abre la hoja, pero el enlace lo manda la persona**: Claude nunca lo ve.
+- **Dos a la vez** (`shared/inventos/mezcla.js`): los números suman los cambios, las listas juntan filas, y en lo demás vale lo que llegó antes.
+- **Quien sale se queda con una copia.** Las compartidas no se borran para hacer sitio. No se dice quién está conectado.
+
+## Hito 30, planes
+- **28 tipos escritos a mano**; si ninguno encaja, Claude elige entre lo que hay en el almacén. Una sola llamada corta.
+- **Nada inventado**: sin tope de dinero es 0, y si solo se dice el mes, la fecha se pregunta. Si solo se dice cuántos son, «Persona 1», «Persona 2»…
+- **Lo común se conecta comparando con lo último visto** (`server/planes/conecta.js`): no hay bucles y quien tiene algo apuntado no se borra.
+- **Mover la salida conserva los días.** Un sorteo ya hecho no se toca. Un gasto del presupuesto no pasa a «Gastos del viaje»: no se sabe quién pagó.
+- **Hasta 20 planes de 12 herramientas.** No cuentan entre las 60. Al quitar una del plan, si se había usado o se comparte, queda suelta.
+- **En un plan y compartida a la vez**: la otra persona ve la herramienta, nunca el plan. Lo que cambie llega al plan al abrirlo o al tocar algo.
+- **Siempre se pide turno en el plan antes de tocar una herramienta** (`tranca`): al revés, dos móviles se atascaban.
+
+## Hito 30, tableros
+- **Una pieza `tablero` y las reglas aparte** (`shared/inventos/juegos/`): la partida entera es un texto corto, y se comparte y se deshace como lo demás.
+- **Parchís**: comer cuenta 20 también al salir, la ficha del pasillo se salva del tercer seis, y si solo hay una jugada se hace sola.
+- **Damas españolas**: quien no puede mover pierde; tres damas contra una son tablas a las 12 jugadas.
+- **Oca**: la cárcel está en la 52; el pozo dura hasta que pase otro o tres turnos.
+- **La semilla del dado va en la partida**: deshacer y volver a tirar da lo mismo.
+- **Con dos móviles, el turno del ente lo juega el que acaba de mover**; si no lo hace en 3–4,5 s, el otro. Nadie tiene bloqueadas las fichas del otro.
+
+## Hito 30, la mudanza desde la v0.29
+- **Ensayada con el servidor y la app de la v0.29** sobre una base inventada (4 personas, 66 herramientas). Queda una prueba con una base guardada
+  de entonces (`tests/datos/base-v0.29.sql`); el ensayo entero no se guarda.
+- **Un móvil que no sabe que una herramienta se comparte** (la app vieja abierta) borraba lo que ponían los demás. El servidor recuerda, por sesión, lo
+  último que tenía ese móvil; si no lo sabe, no le deja quitar filas. Lo que quite en ese primer envío puede volver a salir: mejor eso que perder lo de otro.
+- **Un trozo de otra versión da 404**, no la página: el móvil la guardaba como si fuera el programa.
+- **Volver atrás tiene su SQL** (`despliegue/vuelta-a-v0.29.sql`): con solo la copia se perdía todo lo apuntado después.
+## Hito 30, repaso
+- **Cuentas atrás**: por debajo de 0,1 s no arrancan (la ruleta gira a pasos de 0,12). Al despertar se cuentan una a una hasta 1000 vueltas (ocho horas de una de 30 s); si hay más, sigue a compás desde ahora y esas no se cuentan.
+- **Una partida sin acabar y sin nada que hacer** solo puede ser falsa: empieza otra.
+- **Se va quien la compartió: caen todos los enlaces.** Si se va otra persona, siguen valiendo, también los que mandó ella.
+## Hito 30, repaso en pantalla
+- **En la tira de un plan solo llevan nombre las que comparten icono**, además de la abierta: con todos los nombres no cabe.
+- **En un móvil pequeño manda el botón, no el tablero**: en parchís y oca el tablero encoge hasta que «Tirar» se ve sin bajar.
+- **El «atrás» del navegador sale de la app**, como hasta ahora: llevar un historial sería una función nueva.

@@ -2,6 +2,8 @@
 // Se analizan a un árbol y se evalúan aquí: nunca se ejecuta código. Solo ven los datos de la herramienta.
 // Mismo archivo en el servidor y en el navegador.
 
+import { dePartida } from './tablero.js';
+
 export class FormulaError extends Error {}
 
 const MAX_LARGO = 1200;
@@ -394,6 +396,8 @@ export const FUNCIONES = {
     }
     return a;
   } },
+  // tableros: de_partida(partida, 'dado'), 'turno', 'gana', 'fin' o 'ganadas'
+  de_partida: f(2, 2, ([t, que]) => dePartida(t, que)),
   // cronómetros
   quedan: { min: 1, max: 1, crono: true },
   lleva: { min: 1, max: 1, crono: true },

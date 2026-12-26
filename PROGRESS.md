@@ -42,6 +42,10 @@
   elegir en menos de un segundo (`server/elige.js`), la que casi sirve se abre y se retoca encima, contadores anónimos de lo que gusta
   (`npm run uso`) y avisos de cada día. Mediciones en `docs/inventos/almacen.md`. Publicado el 26-dic-2026 como `v0.29`, junto con los
   hitos 27 y 28. Vuelta atrás: imagen `ente:v0.26` y copia `antes-v0.29.dump`.
+- Hito 30 (`hito-30-juntos`, 26-dic-2026; 199 pruebas de pantalla y servidor, 94 de reglas): **compartir herramientas en directo** (`server/juntos.js`, `shared/inventos/mezcla.js`), **planes** que montan
+  y conectan varias (`server/planes/`, `src/ente/planes/`), **tableros** (ajedrez, damas, parchís y oca: `shared/inventos/juegos/`) y **bancos de
+  preguntas** (`server/bancos/`). Pasos 5 y 6 de la base. Contrato en `docs/inventos/juntos.md`. SIN PUBLICAR: falta el «publica» del usuario.
+  Sin probar en iPhone real, ni el directo a través de Cloudflare.
 - Lo que flojea y por dónde buscarle solución: `docs/pendientes.md`.
 - Por tandas en paralelo, cada una con su servidor: `TEST_PORT=3111 npx playwright test hito18`.
 - Siguiente: más encargos del becario (`docs/becario/encargos.md`): horarios (trenes), sitios para

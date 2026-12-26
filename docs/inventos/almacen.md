@@ -19,10 +19,15 @@ antes de llamar al taller: si una sirve, le pone los datos de la persona y la ab
   vista. Solo cambia datos: nada de lo que diga la persona puede estar fijo en `pantalla` ni en `resumen`.
 - Datos de partida neutros: listas vacías, o «Jugador 1» si hacen falta para que funcione. Nunca gastos ni nombres inventados.
 - Fechas de partida: `'$hoy'`, `'$hoy+7'`, `'$hoy-3'` en los datos.
+- Bancos: `'$banco:trivial:60'` en un dato pone 60 preguntas de `server/bancos/trivial-*.js` al azar, repartidas por tema y dificultad
+  (`'$banco:trivial:60:temas'`: solo de los temas que haya en el dato `temas`). A su lado queda `<dato>_van`, que recuerda por dónde va; con el
+  paso `{ trae: 'preguntas', banco: 'trivial', cuantas: '60', temas: 'temas', luego: 'han_llegado' }` llega otra tanda sin repetir ninguna
+  hasta que hayan salido todas. Sin red no llega: tiene que poderse seguir con las que hay. Se comprueban con `node scripts/inventos/bancos.mjs`.
+  En `pruebas`, `banco: { preguntas: […] }` pone unas fijas.
 - `pruebas`: `con` son datos de `ajusta`; `lee`, lo que se tiene que leer (texto; `a|b` vale cualquiera; `{ no: 'x' }`; `{ efecto: 'celebra|di|suena|avisa' }`
   de lo último hecho). Los resultados se calculan a mano, no se copian de lo que sale.
 - Pasos: `{envia: 'Botón', valores: {…}}` `{pulsa: 'Botón'}` `{pon: 'Etiqueta', valor}` `{marca|quita|toca: 'texto de la fila'}` `{casilla: 0}`
-  `{accion: 'nombre'}` `{espera: segundos}` `{lee: […]}`. Si hay varios iguales, `cual: 1`.
+  `{accion: 'nombre'}` `{espera: segundos}` `{lee: […]}`. En un tablero: `{dice: 'caballo a f3'}` `{tira: true}` `{ente: true}` (su turno) `{otra: true}`. Si hay varios iguales, `cual: 1`.
 
 ## Comprobar
 - `node scripts/inventos/almacen.mjs viajes [--id=gastos_viaje] [--ver]`: la compila, la maneja al azar y hace sus pruebas.
@@ -48,5 +53,5 @@ antes de llamar al taller: si una sirve, le pone los datos de la persona y la ab
 
 ## Lo que se sabe que falla
 - Contar tandas («las chicotás») saca el contador de contracciones de parto: funciona, pero el tema no es.
-- El parchís es solo dado y turnos; el trivial tiene 72 preguntas y el rosco 3 juegos.
+- El parchís es solo dado y turnos.
 - Sin herramienta clara: retención de clientes, gastos anuales del coche, edad del perro, clave de una sala de escape.
