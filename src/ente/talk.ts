@@ -328,6 +328,8 @@ export class EnteTalk {
         return () => this.inventos?.usa(input as { id?: string; estado?: unknown; efectos?: Efecto[]; deshacer?: boolean });
       case 'bolsillo':
         return () => this.inventos?.bolsilloHace(input);
+      case 'plan':
+        return () => this.inventos?.planes?.hace(input);
       case 'volver_a_forma':
         return () => {
           this.corro?.recoger();

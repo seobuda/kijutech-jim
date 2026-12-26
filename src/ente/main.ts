@@ -27,6 +27,8 @@ import { Corro } from './corro';
 import { Bolsillo } from './inventos/bolsillo';
 import { Inventos } from './inventos/inventos';
 import { recogeEnlace } from './inventos/enlace';
+import { Planes } from './planes/planes';
+import './planes/planes.css';
 import { setupMotion } from './motion';
 import { setupMood } from './mood';
 import { FaceTracker, type HandGesture } from './face';
@@ -53,6 +55,7 @@ onSessionExpired(async () => {
   if (!cuenta || c.id === cuenta.id) return;
   // ha entrado otra persona: nada de lo que había aquí es suyo
   inventos.olvida();
+  planes.olvida();
   cosas.vacia();
   location.reload();
   await new Promise(() => undefined);
@@ -164,6 +167,7 @@ const bolsillo = new Bolsillo({
     inventos.apunta(id, c);
   },
   pide: (t) => void talk.send(t),
+  planes: (sitio, cierra) => planes.seccion(sitio, cierra),
   escribe: () => {
     bandejaAbierta(true, true);
     input.value = 'Hazme ';
@@ -175,6 +179,26 @@ recogeEnlace();
 window.addEventListener('hashchange', () => {
   if (recogeEnlace() && authenticated) void inventos.hoja.atiende();
 });
+// los planes: varias herramientas que comparten datos, con su portada
+const planes = new Planes({
+  stage,
+  entity,
+  sfx,
+  inventos,
+  shape: (s) => talk.shape(s),
+  ocupado: () => talk.busy || talk.diciendo || entity.mode === 'escuchando',
+  escribe: (t) => {
+    clearTimeout(notaTimer);
+    subtitle.textContent = t;
+    notaTimer = window.setTimeout(() => inventos.ocupa && subtitle.textContent === t && (subtitle.textContent = ''), 4500);
+  },
+  organiza: () => {
+    bandejaAbierta(true, true);
+    input.value = 'Organízame ';
+  },
+  onChange: () => renderFichas(),
+});
+inventos.planes = planes;
 const recuerdos = new Recuerdos({
   corro,
   say: (t) => (subtitle.textContent = t),
@@ -539,6 +563,7 @@ const api = {
   corroCtl: corro,
   inventosCtl: inventos,
   bolsilloCtl: bolsillo,
+  planesCtl: planes,
   /** la herramienta abierta */
   get invento() {
     return {
@@ -641,7 +666,9 @@ showPinScreen().then(async (c) => {
   entity.setExpression('alegre');
   setTimeout(() => entity.setExpression('neutral'), 1600);
   if (isDebug) mountDebug();
-  restoreState(inventos.restaura(c.id));
+  const conHerramienta = inventos.restaura(c.id);
+  if (conHerramienta) planes.entra(c.id);
+  restoreState(conHerramienta || planes.restaura(c.id));
   void inventos.hoja.atiende();
 });
 // la primera vez: qué es y por dónde empezar (las pruebas automáticas no la ven salvo que la pidan con ?bienvenida)
@@ -671,11 +698,13 @@ async function salir() {
   await avisos.olvidaMovil();
   await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
   inventos.olvida();
+  planes.olvida();
   cosas.vacia();
   location.reload();
 }
 const hojaCuenta = new HojaCuenta(async () => {
   inventos.olvida();
+  planes.olvida();
   cosas.vacia();
   location.reload();
 });
@@ -816,7 +845,7 @@ let fichasClave = '';
 function renderFichas() {
   const di = (texto: string) => () => void sendMaybeWithPhoto(texto);
   // si se recogió una herramienta para hacer otra cosa, se vuelve a ella con un toque
-  const volverA: [string, () => void][] = inventos.recogida ? [[`Volver a ${inventos.recogida.length > 22 ? `${inventos.recogida.slice(0, 21).trim()}…` : inventos.recogida}`, () => inventos.vuelve()]] : [];
+  const volverA: [string, () => void][] = inventos.recogida ? [[`Volver a ${inventos.recogida.length > 22 ? `${inventos.recogida.slice(0, 21).trim()}…` : inventos.recogida}`, () => inventos.vuelve()]] : planes.recogido ? [[`Volver a ${planes.recogido.length > 22 ? `${planes.recogido.slice(0, 21).trim()}…` : planes.recogido}`, () => planes.vuelve()]] : [];
   let lista: [string, () => void][] = [];
   if (!authenticated || talk.busy) lista = [];
   else if (corro.modo === 'mapa')

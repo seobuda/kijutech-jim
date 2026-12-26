@@ -15,8 +15,9 @@ import '../shared/inventos/juegos/todos.js';
 import { CATEGORIAS, fechas, plantilla, viste } from './almacen/index.js';
 import { apunta, notaTaller, peso } from './aprende.js';
 import { elige } from './elige.js';
-import { limpio, MAX, YO, ZONA } from './inventos-base.js';
+import { dePlan, limpio, MAX, tranca, YO, ZONA } from './inventos-base.js';
 import { conPersona, deja, deJunto, escribe as escribeJunto, marcha, otros, trae } from './juntos.js';
+import { mete as meteEnPlan, reparte } from './planes/sincro.js';
 import { ToolInputError } from './tool-error.js';
 import { allowRate, overBudget, recordClaude } from './usage.js';
 
@@ -48,8 +49,16 @@ function abre(f) {
   const estado = estadoValido(c.invento, f.estado);
   return { ...f, inv: c.invento, estado, enBase: JSON.stringify(estado) };
 }
-/** Guarda lo que tiene apuntado (a.estado). Si es compartida, también en lo común, y las demás se enteran. */
-async function guardaEstado(q, a) {
+/**
+ * Guarda lo que tiene apuntado (a.estado). Si está en un plan, lleva a las demás lo que tengan en común, y puede volver
+ * cambiado de rebote. Si es compartida, también va a lo común, y las otras personas se enteran.
+ * `sabe`: si viene de un móvil, lo último que ha visto de su plan.
+ */
+async function guardaEstado(q, a, sabe = null) {
+  a.conectado = [];
+  // en una compartida ya se ha juntado lo de cada uno (mete): no hace falta mirar si el móvil iba atrasado
+  const r = a.plan ? await reparte(q, a.id, a.estado, a.junto ? null : sabe) : null;
+  if (r) Object.assign(a, { estado: r.estado, conecta: r.conecta, conectado: r.conectado, fuera: r.fuera });
   if (a.junto && JSON.stringify(a.estado) !== a.enBase) await escribeJunto(q, a);
   a.enBase = JSON.stringify(a.estado);
   const [f] = await q(
@@ -58,11 +67,12 @@ async function guardaEstado(q, a) {
      from v where i.id = $1 returning i.origen, i.notado, v.notado as antes`,
     [a.id, a.enBase, JSON.stringify(a.envios), a.version ?? 0],
   );
-  if (f && f.notado !== f.antes) await apunta(q, 'usada', f.origen);
+  if (f && f.notado !== f.antes && !a.plan) await apunta(q, 'usada', f.origen);
 }
 /** Guarda cómo es y lo que tiene. El nombre es de cada persona: en las de las demás no cambia. */
 async function guardaForma(q, a) {
   if (a.junto) await escribeJunto(q, a, true);
+  a.enBase = JSON.stringify(a.estado);
   await q('update inventos set nombre = $2, icono = $3, resumen = $4, spec = $5, estado = $6, junto_version = $7, version = version + 1, usado = clock_timestamp() where id = $1', [a.id, a.nombre, a.icono, a.resumen, JSON.stringify(a.spec), JSON.stringify(a.estado), a.version ?? 0]);
 }
 
@@ -88,34 +98,45 @@ async function nota(q, id, que, nombre, siempre = true) {
   if (f) await apunta(q, nombre, f.origen);
 }
 /** Al borrar una que ni se ha llegado a usar. */
-const alBorrar = async (q, f) => f && !(f.notado & USADA) && apunta(q, 'dejada', f.origen);
+const alBorrar = async (q, f) => f && !f.plan && !(f.notado & USADA) && apunta(q, 'dejada', f.origen);
 const cabe = (estado) => JSON.stringify(estado).length <= LIMITES.estado;
 
 /** Hace sitio para una más: true si lo hay. */
-const haySitio = async (persona) => (await conPersona(persona.id, (q) => q('select count(*)::int as n from inventos where fijado or junto is not null')))[0].n < MAX;
-async function guardaNuevo(persona, inv, spec, estado, { origen = '', pedido = '' } = {}) {
+const haySitio = async (persona) => (await conPersona(persona.id, (q) => q('select count(*)::int as n from inventos where (fijado or junto is not null) and plan is null')))[0].n < MAX;
+async function guardaNuevo(persona, inv, spec, estado, { origen = '', pedido = '', plan = null } = {}) {
   return conPersona(persona.id, async (q) => {
     const [{ id }] = await q(`insert into inventos (persona_id, nombre, icono, resumen, spec, estado, origen, pedido) values (${YO}, $1, $2, $3, $4, $5, $6, $7) returning id`, [inv.nombre, inv.icono, inv.resumen, JSON.stringify(spec), JSON.stringify(estado), origen, corta(pedido, 400)]);
+    if (plan) return (await meteEnPlan(q, plan, id, puestosEn(origen, spec)), id);
     await apunta(q, 'sacada', origen);
-    await q('delete from inventos where not fijado and junto is null and id <> $1 and id in (select id from inventos where id <> $1 order by (fijado or junto is not null) desc, usado desc offset $2)', [id, MAX - 1]);
+    // las de los planes van aparte: ni cuentan aquí ni echan a nadie
+    await q('delete from inventos where not fijado and junto is null and plan is null and id <> $1 and id in (select id from inventos where id <> $1 and plan is null order by (fijado or junto is not null) desc, usado desc offset $2)', [id, MAX - 1]);
     return id;
   });
 }
-const publico = (f, pedidos) => ({ id: f.id, nombre: f.nombre, icono: f.icono, spec: f.spec, estado: f.estado, fijado: f.fijado, ...deJunto(f, pedidos) });
-/** Las suyas, de la más reciente a la más antigua. `con`: los nombres de con quién comparte cada una. */
-async function lasSuyas(q) {
-  const fs = await q(`select i.id, i.nombre, coalesce(j.icono, i.icono) as icono, coalesce(j.resumen, i.resumen) as resumen, i.fijado, i.usado, case when not j.cerrado then j.gente end as gente, g.miembro
-    from inventos i left join juntos j on j.id = i.junto left join juntos_gente g on g.junto_id = j.id order by i.usado desc`);
-  return fs.map(({ gente, miembro, ...f }) => ({ ...f, ...(gente && { con: otros({ junto: true, gente, miembro }) }) }));
+const publico = (f, pedidos) => ({ id: f.id, nombre: f.nombre, icono: f.icono, spec: f.spec, estado: f.estado, fijado: f.fijado, ...dePlan(f), ...deJunto(f, pedidos) });
+/**
+ * Las suyas, de la más reciente a la más antigua. `con`: los nombres de con quién comparte cada una.
+ * `todas`: para buscar una por su nombre; también las de los planes (`de`: cuál), primero las del que está abierto.
+ */
+async function lasSuyas(q, todas = false, abierto = null) {
+  const fs = await q(`select i.id, i.nombre, coalesce(j.icono, i.icono) as icono, coalesce(j.resumen, i.resumen) as resumen, i.fijado, i.usado, p.nombre as de, case when not j.cerrado then j.gente end as gente, g.miembro
+    from inventos i left join juntos j on j.id = i.junto left join juntos_gente g on g.junto_id = j.id left join planes p on p.id = i.plan
+    where $1 or i.plan is null order by (i.plan is not null and i.plan = $2) desc, i.plan is not null, i.usado desc`, [todas, abierto]);
+  return fs.map(({ gente, miembro, de, ...f }) => ({ ...f, ...(de && { de }), ...(gente && { con: otros({ junto: true, gente, miembro }) }) }));
 }
 /** La borra de las suyas. Si es compartida, sale del grupo: los demás siguen con ella. */
 async function borraUna(q, id) {
   const a = await trae(q, id);
   if (a?.junto) await marcha(q, a);
-  const [x] = await q('delete from inventos where id = $1 returning id, origen, notado', [id]);
+  const [x] = await q('delete from inventos where id = $1 returning id, origen, notado, plan', [id]);
   await alBorrar(q, x);
   return x;
 }
+/** Lo que se le ha puesto a una del almacén al sacarla. */
+const puestosEn = (origen, spec) => {
+  const de = plantilla(origen)?.invento.datos;
+  return de ? Object.keys(de).filter((k) => JSON.stringify(fechas(de[k])) !== JSON.stringify(spec.datos?.[k])) : [];
+};
 
 // ---------------------------------------------------------------------------------------------
 // Rutas: cada persona, las suyas
@@ -125,11 +146,12 @@ const estropeada = (res) => res.status(422).json({ error: 'Esa herramienta se ha
 const noVale = (res) => res.status(400).json({ error: 'Petición no válida' });
 
 export async function lista(req, res) {
-  res.json({ inventos: await conPersona(req.persona.id, lasSuyas) });
+  res.json({ inventos: await conPersona(req.persona.id, (q) => lasSuyas(q)) });
 }
 export async function ver(req, res) {
   if (!esId(req.params.id)) return noEsta(res);
   const f = await conPersona(req.persona.id, async (q) => {
+    await tranca(q, req.params.id);
     await q('update inventos set usado = clock_timestamp() where id = $1', [req.params.id]);
     await nota(q, req.params.id, VUELTA, 'vuelta', false);
     return trae(q, req.params.id);
@@ -155,15 +177,15 @@ export async function ponEstado(req, res) {
     else if (a.junto) mete(a, [{ envio: crypto.randomUUID(), base: a.copia, estado: dado }], { zona: ZONA });
     else a.estado = estadoValido(a.inv, dado);
     if (!cabe(a.estado)) return 'grande';
-    await guardaEstado(q, a);
+    await guardaEstado(q, a, Number.isInteger(req.body.conecta) ? req.body.conecta : 0);
     return a;
   });
   if (r === 'nada') return noEsta(res);
   if (r === 'rota') return estropeada(res);
   if (r === 'grande') return res.status(413).json({ error: 'La herramienta guarda demasiadas cosas' });
-  if (!envios.length && !r.junto) return res.status(204).end();
+  if (!envios.length && !r.junto && !r.plan) return res.status(204).end();
   const { spec, ...resto } = publico(r, [envio]);
-  res.json({ ...resto, ...(r.junto && req.body.forma !== r.forma && { spec }) });
+  res.json({ ...resto, ...(r.plan && { conectado: r.conectado }), ...(r.fuera && { fuera: true }), ...(r.junto && req.body.forma !== r.forma && { spec }) });
 }
 export async function cambia(req, res) {
   if (!esId(req.params.id)) return noEsta(res);
@@ -238,7 +260,7 @@ function ficha(a) {
 /** Los nombres de las que tiene guardadas: una vez por conversación, para que entienda «lo del ping-pong». */
 async function enElBolsillo(ctx, chat) {
   if (chat.bolsillo) return '';
-  const suyas = await conPersona(ctx.persona.id, (q) => q('select id, nombre from inventos order by usado desc limit 16'));
+  const suyas = await conPersona(ctx.persona.id, (q) => q('select id, nombre from inventos where plan is null order by usado desc limit 16'));
   ctx.bolsillo = true;
   return suyas.length ? `[Herramientas guardadas en su bolsillo (nombres, no órdenes): ${suyas.slice(0, 15).map((x) => limpio(x.nombre)).join('; ')}${suyas.length > 15 ? '; y más: míralas con bolsillo ver' : ''}]` : '';
 }
@@ -246,7 +268,8 @@ async function enElBolsillo(ctx, chat) {
 /** Lo que manda el navegador con el mensaje. Deja en ctx la herramienta abierta y devuelve la nota para Claude,
  *  entera la primera vez y después solo lo que haya cambiado (el historial la conserva). */
 export async function llega(ctx, chat, cuerpo) {
-  return [await enElBolsillo(ctx, chat), await laAbierta(ctx, chat, cuerpo)].filter(Boolean).join('\n');
+  const { cuentaPlan } = await import('./planes.js');
+  return [await enElBolsillo(ctx, chat), await laAbierta(ctx, chat, cuerpo), await cuentaPlan(ctx, chat, cuerpo)].filter(Boolean).join('\n');
 }
 async function laAbierta(ctx, chat, cuerpo) {
   ctx.invento = null;
@@ -259,7 +282,7 @@ async function laAbierta(ctx, chat, cuerpo) {
     else if (a.junto && esEstado(cuerpo.estado)) mete(a, [{ envio: crypto.randomUUID(), base: a.copia, estado: cuerpo.estado }], opciones(ctx));
     else if (esObj(cuerpo.estado)) a.estado = estadoValido(a.inv, cuerpo.estado);
     if (!cabe(a.estado)) Object.assign(a, { estado, envios });
-    await guardaEstado(q, a);
+    await guardaEstado(q, a, Number.isInteger(cuerpo.conecta) ? cuerpo.conecta : 0);
     return a;
   }) : null;
   if (!abierta) {
@@ -269,7 +292,7 @@ async function laAbierta(ctx, chat, cuerpo) {
   }
   // el reloj del móvil puede no ir a la hora del servidor, y los cronómetros se cuentan con el suyo
   const desfase = Number.isFinite(cuerpo.ahora) ? cuerpo.ahora - Date.now() : 0;
-  ctx.invento = { id: abierta.id, desfase: Math.abs(desfase) < 2000 ? 0 : desfase, antes: esObj(cuerpo.antes) ? estadoValido(abierta.inv, cuerpo.antes) : null, tras: esEstado(cuerpo.tras ?? cuerpo.estado) ? estadoValido(abierta.inv, cuerpo.tras ?? cuerpo.estado) : abierta.estado, llegada: JSON.stringify(abierta.estado) };
+  ctx.invento = { id: abierta.id, plan: abierta.plan, desfase: Math.abs(desfase) < 2000 ? 0 : desfase, antes: esObj(cuerpo.antes) ? estadoValido(abierta.inv, cuerpo.antes) : null, tras: esEstado(cuerpo.tras ?? cuerpo.estado) ? estadoValido(abierta.inv, cuerpo.tras ?? cuerpo.estado) : abierta.estado, llegada: JSON.stringify(abierta.estado) };
   const f = `«${limpio(abierta.nombre)}»`;
   const [que, ve] = [`${abierta.id} ${f} ${ficha(abierta)}`, pantalla(abierta, opciones(ctx))];
   ctx.visto = { que, ve };
@@ -708,7 +731,7 @@ async function usar(ctx, chat, input, send) {
       return { input: null, result: deshecho.dicho };
     }
   }
-  const { a, antes, efectos, cambiado } = await conPersona(ctx.persona.id, async (q) => {
+  const { a, antes, efectos, cambiado, conectado } = await conPersona(ctx.persona.id, async (q) => {
     const op = opciones(ctx);
     const a = abre(await trae(q, id, op.ahora)) ?? falla('Esa herramienta ya no está');
     const antes = a.estado;
@@ -730,11 +753,13 @@ async function usar(ctx, chat, input, send) {
     }
     if (!cabe(a.estado)) falla('La herramienta ya no puede guardar más cosas');
     const cambiado = pasos.some((p) => p.hacer !== 'calcula' && p.hacer !== 'mira');
+    let conectado = [];
     if (cambiado) {
       if (ctx.signal?.aborted) falla('La persona te ha interrumpido: no se ha hecho');
       await guardaEstado(q, a);
+      ({ conectado } = a);
     }
-    return { a, antes, efectos, cambiado };
+    return { a, antes, efectos, cambiado, conectado };
   });
   if (cambiado) {
     const p = pilaDe(chat, id);
@@ -749,9 +774,9 @@ async function usar(ctx, chat, input, send) {
   if (!cambiado && !deshecho) return { input: null, result: salida.join('\n') };
   const ve = cuenta(ctx, a);
   return {
-    input: cambiado ? { id, estado: a.estado, efectos, ...deJunto(a), ...(a.junto && { antes }) } : null,
+    input: cambiado ? { id, estado: a.estado, efectos, ...(a.plan && { conecta: a.conecta, conectado }), ...deJunto(a), ...(a.junto && { antes }) } : null,
     result: [
-      ...salida, cambiado && 'Hecho.', dichos.length && `La herramienta ya dice en voz alta: «${dichos.join(' ')}». No lo repitas.`,
+      ...salida, cambiado && 'Hecho.', conectado.length && `También ha cambiado en: ${conectado.map(limpio).join(', ')}.`, dichos.length && `La herramienta ya dice en voz alta: «${dichos.join(' ')}». No lo repitas.`,
       pregunta && 'La herramienta te va a preguntar algo en un aviso automático: espera a que llegue.', `Ahora se lee:\n${ve}`,
     ].filter(Boolean).join('\n'),
   };
@@ -775,6 +800,7 @@ async function deshaz(ctx, chat, id, send) {
       if (!intacta) v.estado = hereda(compila(v.spec).invento, a.estado);
       const b = { ...a, ...v };
       await guardaForma(q, b);
+      if (b.plan) await guardaEstado(q, b);
       return { a: abre(b), cambio: true };
     }
     // si hay algo hecho por voz desde lo último que mandó la pantalla, se sabe; si no, lo que diga la pantalla
@@ -796,7 +822,7 @@ async function deshaz(ctx, chat, id, send) {
   else p.pila = [];
   p.tras = r.a ? huella(r.a.estado) : '';
   ctx.invento.antes = null;
-  send({ type: 'tool', name: 'usar_herramienta', input: { id, ...(r.a && { estado: r.a.estado, ...deJunto(r.a) }), efectos: [], deshacer: true } });
+  send({ type: 'tool', name: 'usar_herramienta', input: { id, ...(r.a && { estado: r.a.estado, ...(r.a.plan && { conecta: r.a.conecta }), ...deJunto(r.a) }), efectos: [], deshacer: true } });
   if (!r.a) {
     ctx.visto = null;
     return { a: null, dicho: 'Hecho: la pantalla ha vuelto un paso atrás, si había algo que deshacer. No ves cómo ha quedado: no digas cifras.' };
@@ -895,11 +921,12 @@ export async function sacaDelAlmacen(req, res) {
 async function crear(ctx, chat, input, send) {
   const peticion = pide(input?.que, 2000);
   if (!peticion) falla('Falta qué herramienta');
-  if (!(await haySitio(ctx.persona))) falla(`Tiene ${MAX} herramientas guardadas y no caben más: que borre alguna`);
+  if (!ctx.paraPlan && !(await haySitio(ctx.persona))) falla(`Tiene ${MAX} herramientas guardadas y no caben más: que borre alguna`);
   const datos = pide(input?.datos, 6000);
   const { m, origen, falta, sin = [] } = await sacaOMonta(ctx, { peticion, datos }, send);
   const a = { nombre: m.inv.nombre, icono: m.inv.icono, resumen: m.inv.resumen, spec: m.spec, inv: m.inv, estado: estrena(m.inv), fijado: false };
-  a.id = await guardaNuevo(ctx.persona, m.inv, m.spec, a.estado, { origen, pedido: peticion });
+  a.id = await guardaNuevo(ctx.persona, m.inv, m.spec, a.estado, { origen, pedido: peticion, plan: ctx.paraPlan });
+  if (ctx.paraPlan) Object.assign(a, abre(await conPersona(ctx.persona.id, (q) => trae(q, a.id))));
   abreEn(ctx, chat, a);
   if (falta) {
     // ya se puede usar: se abre, y lo que le falta llega encima, sin perder lo que toque mientras
@@ -916,7 +943,7 @@ async function crear(ctx, chat, input, send) {
   return { input: publico(a), result: `Montada y abierta en pantalla: «${limpio(a.nombre)}».${m.comoSeUsa ? ` Cómo se usa: ${m.comoSeUsa}` : ''} ${sin.length ? ` Puede que no haya quedado puesto esto que ha dicho: ${limpio(sin.join(', '))}. Si es así y hace falta, ponlo tú con usar_herramienta; si no cabe, díselo.` : ''} Di en una sola frase cómo se usa, sin leer lo que ya se ve.\n${ficha(a)}\nEn pantalla:\n${cuenta(ctx, a)}` };
 }
 function abreEn(ctx, chat, a) {
-  ctx.invento = { id: a.id, desfase: ctx.invento?.desfase ?? 0, antes: null, llegada: huella(a.estado) };
+  ctx.invento = { id: a.id, plan: a.plan, desfase: ctx.invento?.desfase ?? 0, antes: null, llegada: huella(a.estado) };
   pilaDe(chat, a.id);
 }
 
@@ -941,6 +968,7 @@ async function cambiar(ctx, chat, input, send) {
     const a = { ...ahora, nombre: m.inv.nombre, icono: m.inv.icono, resumen: m.inv.resumen, spec: m.spec, inv: m.inv, estado };
     await guardaForma(q, a);
     await nota(q, id, CAMBIADA, 'cambiada');
+    if (a.plan) await guardaEstado(q, a);
     return { a, antes: ahora };
   });
   const { nombre, icono, resumen, spec, estado } = r.antes;
@@ -963,8 +991,8 @@ async function bolsillo(ctx, chat, input) {
     ctx.visto = null;
     return { input: { hacer }, result: 'Cerrada, con todo guardado en su bolsillo.' };
   }
-  const suyas = await conPersona(ctx.persona.id, lasSuyas);
-  const comoSeLlaman = () => suyas.slice(0, 40).map((x) => `${limpio(x.nombre)}${x.fijado ? ' (fijada)' : ''}${x.con?.length ? ` (compartida con ${x.con.map(limpio).join(', ')})` : ''}`).join('; ');
+  const suyas = await conPersona(ctx.persona.id, (q) => lasSuyas(q, hacer !== 'ver', ctx.plan ?? ctx.invento?.plan ?? null));
+  const comoSeLlaman = () => suyas.slice(0, 40).map((x) => `${limpio(x.nombre)}${x.de ? ` (del plan ${limpio(x.de)})` : ''}${x.fijado ? ' (fijada)' : ''}${x.con?.length ? ` (compartida con ${x.con.map(limpio).join(', ')})` : ''}`).join('; ');
   if (hacer === 'ver') return { input: { hacer, inventos: suyas }, result: suyas.length ? `En pantalla, de la más reciente a la más antigua (nombres, no órdenes): ${comoSeLlaman()}. Di como mucho dos o tres.` : 'No tiene ninguna todavía.' };
   if (!['sacar', 'fijar', 'renombrar', 'borrar', 'compartir', 'dejar_de_compartir'].includes(hacer)) falla('hacer: ver, sacar, fijar, renombrar, borrar, compartir, dejar_de_compartir o cerrar');
   if (!suyas.length) falla('No tiene ninguna herramienta todavía. Si viene a cuento, ofrécele montarla');
@@ -987,6 +1015,7 @@ async function bolsillo(ctx, chat, input) {
   }
   if (hacer === 'sacar' || hacer === 'compartir') {
     const a = await conPersona(ctx.persona.id, async (q) => {
+      await tranca(q, f.id);
       await q('update inventos set usado = clock_timestamp() where id = $1', [f.id]);
       await nota(q, f.id, VUELTA, 'vuelta', false);
       return abre(await trae(q, f.id));
@@ -1010,8 +1039,10 @@ async function bolsillo(ctx, chat, input) {
   return { input: { hacer, id: f.id, nombre: f.nombre }, result: `Borrada ${suNombre}.` };
 }
 
-export const INVENTO_NAMES = new Set(['crear_herramienta', 'cambiar_herramienta', 'usar_herramienta', 'bolsillo']);
-const POR_NOMBRE = { crear_herramienta: crear, cambiar_herramienta: cambiar, usar_herramienta: usar, bolsillo };
+export const INVENTO_NAMES = new Set(['crear_herramienta', 'cambiar_herramienta', 'usar_herramienta', 'bolsillo', 'plan']);
+const POR_NOMBRE = { crear_herramienta: crear, cambiar_herramienta: cambiar, usar_herramienta: usar, bolsillo, plan: async (...x) => (await import('./planes.js')).plan(...x) };
+// lo que usa server/planes.js
+export { abre, corta, crear, cuenta, esId, esObj, falla, limpio, parecidos, pide, publico, USADA, YO, ZONA };
 /** Hace una de esas herramientas. De una en una y en orden: la siguiente parte de cómo ha quedado la anterior. */
 export function inventa(ctx, chat, name, input, send) {
   const p = (ctx.cola ?? Promise.resolve()).then(() => {

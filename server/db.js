@@ -207,6 +207,30 @@ const PASOS = [
    create policy cambiar on juntos for update using (${DENTRO} or ${LLAVE('juntos')});
    create policy quitar on juntos for delete using (${DENTRO});
    create policy crear on juntos for insert with check (nullif(current_setting('app.persona', true), '') is not null and ${LLAVE('juntos')});`,
+
+  // 6: los planes. Cada uno junta varias herramientas de `inventos`
+  // y guarda lo que tienen en común (`comun`) y lo último que se vio en cada una (`visto`; ver server/planes/conecta.js).
+  // `conecta` cuenta las veces que se ha escrito en una herramienta desde otra: así se sabe si el móvil trae algo viejo.
+  `create table planes (
+     persona_id uuid not null references personas on delete cascade,
+     id uuid not null default gen_random_uuid(),
+     tipo text not null default '',
+     nombre text not null,
+     icono text not null default '',
+     comun json not null default '{}',
+     visto json not null default '{}',
+     creado timestamptz not null default now(),
+     usado timestamptz not null default clock_timestamp(),
+     primary key (persona_id, id)
+   );
+   alter table planes enable row level security;
+   alter table planes force row level security;
+   create policy solo_lo_suyo on planes using (persona_id = nullif(current_setting('app.persona', true), '')::uuid);
+   alter table inventos add column plan uuid;
+   alter table inventos add column en_plan int not null default 0;
+   alter table inventos add column conecta int not null default 0;
+   alter table inventos add foreign key (persona_id, plan) references planes on delete set null (plan);
+   create index inventos_plan on inventos (persona_id, plan) where plan is not null;`,
 ];
 
 // El rol es de todo el servidor de PostgreSQL y no va en las copias: se asegura en cada arranque.

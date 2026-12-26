@@ -17,6 +17,7 @@ import * as memoria from './memoria.js';
 import * as inventos from './inventos.js';
 import * as juntos from './juntos.js';
 import { otraTanda } from './bancos/index.js';
+import * as planes from './planes.js';
 import { cierraOido, ponOido } from './oido.js';
 import { clave, olvidaMovil, olvidaMovilesDe, suscribir, sincronizar, probar, tickHandler, cargaAvisos, startAvisos } from './avisos.js';
 
@@ -169,6 +170,14 @@ app.post('/api/juntos/:id/compartir', juntos.compartir);
 app.post('/api/juntos/:id/anular', juntos.anular);
 app.post('/api/juntos/:id/quitar', juntos.quitar);
 app.post('/api/juntos/:id/dejar', juntos.dejar);
+// los planes: varias herramientas que comparten datos
+app.use('/api/planes', ritmo('inventos'));
+app.get('/api/planes', planes.lista);
+app.get('/api/planes/:id', planes.ver);
+app.post('/api/planes/:id', planes.pon);
+app.delete('/api/planes/:id', planes.borra);
+app.post('/api/planes/:id/herramientas', planes.ponHerramienta);
+app.delete('/api/planes/:id/herramientas/:inv', planes.quitaHerramienta);
 app.get('/api/cuenta/datos', ritmo('cuaderno'), memoria.misDatos);
 app.post('/api/cuenta/borrar', auth.borraCuenta);
 // quien administra: quién entra y cuánto gasta (nunca lo que recuerda de cada uno)

@@ -25,6 +25,8 @@ interface Deps {
   /** se ha renombrado, fijado o borrado (borrado: null) */
   cambia: (id: string, c: { nombre?: string; fijado?: boolean } | null) => void;
   pide: (texto: string) => void;
+  /** pone los planes encima de las sueltas */
+  planes?: (sitio: HTMLElement, cierra: () => void) => void;
   /** deja escribir lo que se quiera pedir */
   escribe: () => void;
 }
@@ -109,6 +111,7 @@ export class Bolsillo {
     });
     partes.push(this.aExplorar(), otra);
     this.cuerpo.replaceChildren(...partes);
+    this.d.planes?.(this.cuerpo, () => this.cierra());
   }
 
   private vacio() {
@@ -124,6 +127,7 @@ export class Bolsillo {
       this.cierra();
       this.d.escribe();
     }));
+    this.d.planes?.(this.cuerpo, () => this.cierra());
   }
 
   private aExplorar() {

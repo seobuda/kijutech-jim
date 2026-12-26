@@ -11,7 +11,7 @@ import { compila, estadoValido, tic } from '../shared/inventos/motor.js';
 import { suerte } from '../shared/inventos/mezcla.js';
 import { getSession } from './auth.js';
 import { conPersona as conBase } from './db.js';
-import { limpio, MAX, YO, ZONA } from './inventos-base.js';
+import { dePlan, limpio, MAX, tranca, YO, ZONA } from './inventos-base.js';
 
 const DIAS = 7; // lo que vale un enlace
 const MAX_ENLACES = 10; // que valgan a la vez
@@ -46,7 +46,8 @@ const mia = (f) => f.gente.find((x) => x.id === f.miembro);
  * común. Si ya no está en el grupo (o se ha dejado de compartir), se queda con su copia y lleva `suelta`.
  */
 export async function trae(q, id, ahora = 0) {
-  const [f] = await q('select id, nombre, icono, resumen, spec, estado, fijado, junto, junto_version, envios from inventos where id = $1 for update', [id]);
+  await tranca(q, id);
+  const [f] = await q('select id, nombre, icono, resumen, spec, estado, fijado, origen, notado, plan, conecta, junto, junto_version, envios from inventos where id = $1 for update', [id]);
   if (!f?.junto) return f;
   const [j] = await q('select j.*, g.miembro from juntos j join juntos_gente g on g.junto_id = j.id where j.id = $1 for update of j', [f.junto]);
   if (!j?.gente.some((x) => x.id === j.miembro)) {
@@ -147,7 +148,7 @@ export const deJunto = (a, pedidos) => (a.junto ? { junto: comun(a, pedidos) } :
 // ---------------------------------------------------------------------------------------------
 const noEsta = (res) => res.status(404).json({ error: 'Esa herramienta ya no está' });
 const noVale = (res) => res.status(404).json({ error: 'Este enlace ya no vale. Pide otro.' });
-const paraMovil = (a) => ({ id: a.id, nombre: a.nombre, icono: a.icono, spec: a.spec, estado: a.estado, fijado: a.fijado, ...deJunto(a) });
+const paraMovil = (a) => ({ id: a.id, nombre: a.nombre, icono: a.icono, spec: a.spec, estado: a.estado, fijado: a.fijado, ...dePlan(a), ...deJunto(a) });
 /** Hace `fn(q, a)` con una herramienta suya. Si no la tiene, contesta que no está. */
 async function conLaSuya(req, res, fn) {
   const r = esId(req.params.id) ? await conPersona(req.persona.id, async (q) => {
@@ -231,7 +232,7 @@ export async function unirse(req, res) {
     const ya = await laTengo(q, j);
     if (ya) return { a: await trae(q, ya) };
     if (activos(j.gente).length >= MAX_GENTE) return { error: 'Ya hay demasiada gente en esta herramienta' };
-    if ((await q('select count(*)::int as n from inventos where fijado or junto is not null'))[0].n >= MAX) return { error: `Tienes ${MAX} herramientas guardadas y no caben más: borra alguna` };
+    if ((await q('select count(*)::int as n from inventos where (fijado or junto is not null) and plan is null'))[0].n >= MAX) return { error: `Tienes ${MAX} herramientas guardadas y no caben más: borra alguna` };
     // si estuvo antes y la quitaron, aquella se queda como su copia
     await q('update inventos set junto = null where junto = $1', [j.id]);
     await q('delete from juntos_gente where junto_id = $1', [j.id]);
@@ -296,7 +297,7 @@ export async function vivo(req, res) {
           if (!sigue()) return c.fin();
           if (res.writableLength > 1_000_000) return c.fin(); // no está leyendo: ya volverá
           if (!x) escribeYa({ borrada: true });
-          else escribeYa({ estado: x.estado, icono: x.icono, ...(x.forma !== forma && { spec: x.spec }), ...deJunto(x) });
+          else escribeYa({ estado: x.estado, icono: x.icono, ...(x.forma !== forma && { spec: x.spec }), ...dePlan(x), ...deJunto(x) });
           if (!x?.junto) return c.fin();
           forma = x.forma;
         } while (otra);

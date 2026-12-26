@@ -1,0 +1,61 @@
+/* ---------- planes: la portada y la tira para pasar de una herramienta a otra ---------- */
+#ente-plan { position: absolute; inset: 0; z-index: 2; pointer-events: none; font-size: 17px; line-height: 1.35; animation: ente-aparece 0.35s both; }
+#ente-plan[hidden] { display: none; }
+#ente-plan :is(button, input) { font-family: inherit; }
+#ente-plan .inv-ico { font-size: 18px; }
+#ente-plan .plan-atras { margin: 0 6px 0 -14px; font-size: 28px; line-height: 1; padding-bottom: 5px; }
+.plan-pantalla { position: absolute; left: 0; right: 0; bottom: 0; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; padding: 0 20px; mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%); }
+.plan-dentro { display: flex; flex-direction: column; padding: 8px 0 18px; }
+.ocupado .plan-dentro { opacity: 0.6; pointer-events: none; }
+.plan-frase { display: flex; flex-direction: column; align-items: center; margin-bottom: 10px; text-align: center; }
+.plan-frase strong { font-size: 26px; font-weight: 600; line-height: 1.2; }
+.plan-frase span { font-size: 16px; color: var(--suave); }
+
+.plan-una { width: 100%; min-height: 62px; display: flex; align-items: center; gap: 14px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--linea); background: none; color: var(--ink); text-align: left; }
+.plan-una:disabled { opacity: 0.5; }
+.plan-herramientas .plan-una:last-child { border-bottom: 0; }
+.plan-icono { flex: none; width: 36px; font-size: 26px; text-align: center; }
+.plan-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.plan-nombre { font-size: 17px; line-height: 1.3; font-weight: 500; overflow-wrap: anywhere; }
+.plan-texto { font-size: 15px; line-height: 1.35; color: var(--suave); overflow-wrap: anywhere; }
+.plan-parte { height: 3px; margin-top: 5px; border-radius: 3px; background: linear-gradient(to right, var(--ente) calc(var(--parte) * 100%), var(--linea) 0); }
+.plan-ir { flex: none; width: 20px; font-size: 22px; color: var(--suave); text-align: center; }
+.plan-pie { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.plan-accion { flex: 1; min-height: 48px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--boton); color: var(--ink); font-size: 16px; }
+
+.plan-pregunta { margin-bottom: 8px; padding: 0 0 14px; border-bottom: 1px solid var(--linea); }
+.plan-pregunta p { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--luz); }
+.plan-campos { display: flex; align-items: flex-end; gap: 8px; }
+.plan-campos label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 15px; color: var(--suave); }
+#ente-plan input { width: 100%; min-width: 0; min-height: 48px; padding: 0 12px; border: 1px solid var(--linea); border-radius: 14px; background: var(--boton); color: var(--ink); font-size: 16px; color-scheme: dark; -webkit-appearance: none; appearance: none; }
+.plan-campos button { flex: none; min-height: 48px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--ink); color: #000; font-size: 16px; font-weight: 600; }
+
+.plan-dentro h3 { margin: 4px 0 2px; font-size: 20px; font-weight: 600; }
+.plan-dentro h3:not(:first-child) { margin-top: 26px; }
+.plan-ayuda { margin: 0 0 10px; font-size: 16px; color: var(--suave); }
+.plan-dato { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 16px; }
+.plan-dato > span { flex: 0 0 42%; color: var(--suave); }
+.plan-nombres { flex-direction: column; align-items: stretch; gap: 6px; }
+.plan-nombres > span { flex: none; }
+.plan-chapas { display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-chapas button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--boton); color: var(--ink); font-size: 16px; }
+.plan-chapas button span { margin-left: 8px; color: var(--suave); }
+.plan-suya { min-height: 52px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--linea); }
+.plan-suya .plan-nombre { flex: 1; }
+.plan-suya button { flex: none; min-width: 64px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ente); font-size: 16px; text-align: right; }
+#ente-plan button.seguro { color: var(--coral); font-weight: 600; }
+.plan-borrar { min-height: 52px; margin-top: 18px; border: 0; border-radius: 999px; background: var(--boton); color: var(--coral); font-size: 16px; }
+
+/* la tira, bajo el nombre de la herramienta */
+.inv-cabeza:has(.plan-tira) { flex-wrap: wrap; }
+.plan-tira { flex: 0 0 calc(100% + 26px); min-width: 0; margin: 0 -6px 0 -20px; padding: 0 14px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.plan-tira::-webkit-scrollbar { display: none; }
+.plan-tira button { flex: none; min-width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 21px; opacity: 0.6; }
+.plan-tira button[aria-current] { opacity: 1; background: var(--boton); }
+.plan-tira .plan-portada { padding: 0 12px 0 6px; opacity: 1; }
+.plan-tira-nombre { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.montando .plan-tira { visibility: hidden; }
+
+/* en la hoja de Herramientas */
+.planes-lista { margin-bottom: 14px; }
+.planes-lista h3 { margin: 4px 0 0; font-size: 15px; font-weight: 400; color: var(--suave); }
