@@ -1,6 +1,6 @@
 // Ajedrez entero: enroque, al paso, coronación, jaque, mate, ahogado y tablas (tres repeticiones, 50 jugadas, falta de material).
 // Arriba, el motor (tablero de 128 casillas, hacer y deshacer), que sirve para las reglas y para que el ente piense; abajo, el juego.
-import { azarDe, casillas, deDos, enDos, lista, llano, no, nombre } from './comun.js';
+import { azarDe, casillas, deDos, enDos, entre, lista, llano, no, nombre } from './comun.js';
 
 const [P, N, B, R, Q, K] = [1, 2, 3, 4, 5, 6];
 const LETRAS = ' PNBRQK';
@@ -399,6 +399,7 @@ const nombreDe = (pos, m) => {
 export default {
   bandos: ['blancas', 'negras'],
   nueva: () => ({ t: 0, b: new Posicion().fen(), h: '', u: [] }),
+  cuadra: ([de, a, dicho, come]) => [de, a].every((c) => entre(c, 0, 63)) && entre(come, -1, 63) && typeof dicho === 'string' && dicho.length <= 80,
   valida(e) {
     if (typeof e.b !== 'string' || typeof e.h !== 'string' || e.h.length > 220) return false;
     const { pos } = abre(e);

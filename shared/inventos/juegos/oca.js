@@ -1,7 +1,7 @@
 // La oca, de 2 a 4: 63 casillas y un dado. De oca a oca, de puente a puente y de dado a dado se vuelve a tirar; posada (un turno),
 // pozo (hasta que pase otro o tres turnos), laberinto (a la 30), cárcel (dos turnos), calavera (a la 1) y meta justa, con rebote.
 import { OCAS } from './casillas.js';
-import { no, siguiente } from './comun.js';
+import { entre, no, siguiente } from './comun.js';
 
 const COLORES = ['amarillo', 'azul', 'rojo', 'verde'];
 const donde = (c) => (c === 0 ? 'en la salida' : c === 63 ? 'en la meta' : `en la ${c}`);
@@ -12,6 +12,7 @@ export default {
   // p: casilla de cada uno · w: turnos que le quedan sin tirar
   nueva: (n) => ({ t: 0, p: Array(n).fill(0), w: Array(n).fill(0), d: 0, u: [] }),
   valida: (e) => [e.p, e.w].every((x) => Array.isArray(x) && x.length === e.n && x.every((v) => Number.isInteger(v) && v >= 0 && v <= 63)) && e.t < e.n && Array.isArray(e.u),
+  cuadra: ([j, d, de, cae, fin, que, libra], e) => entre(j, 0, e.n - 1) && entre(d, 1, 6) && [de, cae, fin].every((c) => entre(c, 0, 63)) && ['', 'oca', 'puente', 'dados', 'laberinto', 'calavera', 'posada', 'carcel', 'pozo'].includes(que) && entre(libra, -1, e.n - 1),
   tocaTirar: (e) => e.f === null,
   tira(e0) {
     const e = { ...e0, p: e0.p.slice(), w: e0.w.slice() };

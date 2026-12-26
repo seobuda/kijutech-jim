@@ -11,7 +11,7 @@ import { compila, estadoValido, tic } from '../shared/inventos/motor.js';
 import { suerte } from '../shared/inventos/mezcla.js';
 import { getSession } from './auth.js';
 import { conPersona as conBase } from './db.js';
-import { dePlan, limpio, MAX, tranca, YO, ZONA } from './inventos-base.js';
+import { dePlan, haceSitio, limpio, MAX, tranca, YO, ZONA } from './inventos-base.js';
 
 const DIAS = 7; // lo que vale un enlace
 const MAX_ENLACES = 10; // que valgan a la vez
@@ -56,7 +56,7 @@ export async function trae(q, id, ahora = 0) {
     return { ...f, junto: null, suelta: 'fuera' };
   }
   const nombrada = (s) => (s && typeof s === 'object' ? { ...s, nombre: f.nombre } : s); // cada una la llama como quiere
-  const a = { ...f, copia: f.estado, icono: j.icono, resumen: j.resumen, spec: nombrada(j.spec), estado: j.estado, version: j.version, forma: j.forma, gente: j.gente, miembro: j.miembro, llaves: j.llaves };
+  const a = { ...f, copia: f.estado, icono: j.icono, resumen: j.resumen, spec: nombrada(j.spec), estado: j.estado, version: j.version, forma: j.forma, comun: j.nombre, gente: j.gente, miembro: j.miembro, llaves: j.llaves };
   if (j.cerrado) {
     await marcha(q, a);
     return { ...a, junto: null, suelta: 'cerrada' };
@@ -85,7 +85,8 @@ async function alDia(q, a, ahora) {
 export async function escribe(q, a, forma = false) {
   const [j] = await q(
     `update juntos set estado = $2, icono = $3, resumen = $4, spec = $5, version = version + 1, forma = forma + $6, cambiado = now() where id = $1 returning version, forma`,
-    [a.junto, JSON.stringify(a.estado), a.icono, a.resumen, JSON.stringify(a.spec), forma ? 1 : 0],
+    // cómo la llama cada persona es suyo: a lo común va el nombre con el que se compartió
+    [a.junto, JSON.stringify(a.estado), a.icono, a.resumen, JSON.stringify({ ...a.spec, nombre: a.comun }), forma ? 1 : 0],
   );
   Object.assign(a, j);
   q.tocados.add(a.junto);
@@ -97,7 +98,11 @@ export async function marcha(q, a) {
   await copia(q, a);
   await q('update inventos set junto = null where id = $1', [a.id]);
   if (!quedan.length) return void (await q('delete from juntos where id = $1', [a.junto]));
-  if (!quedan.some((x) => x.creo)) quedan[0].creo = true;
+  if (!quedan.some((x) => x.creo)) {
+    // se va quien la compartió: sus enlaces, con él; quien hereda manda los suyos
+    quedan[0].creo = true;
+    await q("update juntos set llaves = '{}' where id = $1", [a.junto]);
+  }
   // el número se queda, sin nombre, hasta el próximo cambio: con él se tiene permiso para escribir esto mismo
   await q('update juntos set gente = $2, version = version + 1 where id = $1', [a.junto, JSON.stringify([...quedan, { id: a.miembro, sale: true }])]);
   await q('delete from juntos_gente where junto_id = $1', [a.junto]);
@@ -170,7 +175,7 @@ export const compartir = (req, res) => conLaSuya(req, res, async (q, a) => {
     a.llaves = Object.fromEntries([...vigentes(a.llaves).sort((x, y) => x[1] - y[1]).slice(1 - MAX_ENLACES), [huella(llave), caduca]]);
     await q('update juntos set llaves = $2 where id = $1', [a.junto, JSON.stringify(a.llaves)]);
   } else {
-    Object.assign(a, { junto: crypto.randomUUID(), miembro: crypto.randomUUID(), version: 1, forma: 1, llaves: { [huella(llave)]: caduca }, suelta: undefined });
+    Object.assign(a, { comun: a.nombre, junto: crypto.randomUUID(), miembro: crypto.randomUUID(), version: 1, forma: 1, llaves: { [huella(llave)]: caduca }, suelta: undefined });
     a.gente = [{ id: a.miembro, nombre: suNombre(req.persona), creo: true }];
     await q("select set_config('app.llave', $1, true)", [huella(llave)]);
     await q('insert into juntos (id, nombre, icono, resumen, spec, estado, gente, llaves) values ($1, $2, $3, $4, $5, $6, $7, $8)', [a.junto, a.nombre, a.icono, a.resumen, JSON.stringify(a.spec), JSON.stringify(a.estado), JSON.stringify(a.gente), JSON.stringify(a.llaves)]);
@@ -240,6 +245,7 @@ export async function unirse(req, res) {
     await q(`insert into juntos_gente (persona_id, junto_id, miembro) values (${YO}, $1, $2)`, [j.id, miembro]);
     await q('update juntos set gente = $2, version = version + 1 where id = $1', [j.id, JSON.stringify([...activos(j.gente), { id: miembro, nombre: suNombre(req.persona) }])]);
     const [{ id }] = await q(`insert into inventos (persona_id, nombre, icono, resumen, spec, estado, junto) values (${YO}, $1, $2, $3, $4, $5, $6) returning id`, [j.nombre, j.icono, j.resumen, JSON.stringify(j.spec), JSON.stringify(j.estado), j.id]);
+    await haceSitio(q, id);
     q.tocados.add(j.id);
     return { a: await trae(q, id) };
   });

@@ -1,6 +1,6 @@
 // Damas españolas: el peón anda y come solo hacia delante, la dama vuela, comer es obligatorio y hay que comer lo más
 // posible (ley de la cantidad) y, a igual número, más damas (ley de la calidad). Quien no puede mover, pierde.
-import { azarDe, casillas, deDos, enDos, lista, llano, no, nombre } from './comun.js';
+import { azarDe, casillas, deDos, enDos, entre, lista, llano, no, nombre } from './comun.js';
 
 // se juega en las casillas claras: la calle (la diagonal grande) acaba a la derecha de cada uno
 const JUEGA = Array.from({ length: 64 }, (_, c) => c).filter((c) => ((c >> 3) + (c & 7)) % 2 === 1);
@@ -175,7 +175,8 @@ function tresContraUna(b) {
 export default {
   bandos: ['blancas', 'negras'],
   nueva: () => ({ t: 0, b: 'b'.repeat(12) + '.'.repeat(8) + 'n'.repeat(12), h: '', r3: 0, u: [] }),
-  valida: (e) => typeof e.b === 'string' && /^[.bBnN]{32}$/.test(e.b) && typeof e.h === 'string' && e.h.length <= 90,
+  valida: (e) => typeof e.b === 'string' && /^[.bBnN]{32}$/.test(e.b) && typeof e.h === 'string' && e.h.length <= 90 && Number.isInteger(e.r3),
+  cuadra: ([por, come, dicho]) => [por, come].every((x) => Array.isArray(x) && x.length <= 14 && x.every((c) => entre(c, 0, 63))) && por.length > 1 && typeof dicho === 'string' && dicho.length <= 80,
   fichas(e) {
     const { b } = abre(e);
     return JUEGA.filter((c) => b[c]).map((c) => ({ c, que: Math.abs(b[c]) === 2 ? 'dama' : 'peon', de: b[c] > 0 ? 0 : 1, nombre: Math.abs(b[c]) === 2 ? `dama ${b[c] > 0 ? 'blanca' : 'negra'}` : `peón ${b[c] > 0 ? 'blanco' : 'negro'}` }));

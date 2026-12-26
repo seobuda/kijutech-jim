@@ -36,6 +36,7 @@ const gente = (nombres) => {
 // ---------- el texto de la partida ----------
 // j: juego · n: cuántos · t: a quién le toca · f: null, quién ha ganado o -1 (tablas) · r: por qué · v: ganadas · x: tablas · a: azar
 const empieza = (juego, n, a, antes) => ({ j: juego, n, f: null, r: '', v: antes?.v ?? Array(n).fill(0), x: antes?.x ?? 0, a, ...reglas.get(juego).nueva(n) });
+const entero = (v) => Number.isInteger(v) && v >= 0;
 const leidas = new Map();
 /** La partida que hay en un texto. Si está vacío, estropeado o es de otro juego o de otra gente: una nueva. */
 function lee(juego, texto, n) {
@@ -46,7 +47,11 @@ function lee(juego, texto, n) {
   try {
     const x = JSON.parse(texto);
     const sana = x?.j === juego && x.n === n && Number.isInteger(x.t) && x.t >= 0 && x.t < n && (x.f === null || (Number.isInteger(x.f) && x.f >= -1 && x.f < n)) && Array.isArray(x.v) && x.v.length === n && Number.isInteger(x.a) && Array.isArray(x.u);
-    if (sana && reglas.get(juego).valida(x)) e = x;
+    if (sana && x.v.every(entero) && (x.d === undefined || (entero(x.d) && x.d <= 6)) && typeof x.r === 'string' && entero(x.x) && reglas.get(juego).valida(x)) {
+      // lo último que se ha jugado solo es para contarlo: si no cuadra, se quita y la partida sigue
+      if (x.u.length && !reglas.get(juego).cuadra(x.u, x)) x.u = [];
+      e = x;
+    }
   } catch {
     /* no es una partida */
   }

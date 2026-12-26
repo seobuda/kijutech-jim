@@ -12,13 +12,26 @@ const DIA = 86_400_000;
 export const MAX_SIN_NOMBRE = 12; // con más gente no se apunta a «Persona 9»: basta con el número
 const esObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-export const llano = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const llanos = new Map(); // se comparan todos con todos: con listas largas, sin esto se nota
+export const llano = (t) => {
+  let r = llanos.get(t);
+  if (r === undefined) {
+    r = String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (llanos.size > 4000) llanos.clear();
+    llanos.set(t, r);
+  }
+  return r;
+};
 const esFecha = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 const suma = (fecha, dias) => new Date(Date.parse(fecha) + dias * DIA).toISOString().slice(0, 10);
 const entre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DIA);
 export const sinNombre = (t) => /^(persona|jugador|opcion|companero|conductor|concursante)( \d+)?$/.test(llano(t));
 const esta = (nombres, n) => nombres.some((x) => llano(x) === llano(n));
-const unicos = (nombres) => nombres.filter((x, i) => llano(x) && nombres.findIndex((y) => llano(y) === llano(x)) === i);
+const unicos = (nombres) => {
+  const ya = new Set(['']);
+  return nombres.filter((x) => !ya.has(llano(x)) && ya.add(llano(x)));
+};
+const DIAS_MAX = 3660;
 
 // ---------- leer y escribir un dato de una herramienta ----------
 
@@ -77,7 +90,8 @@ export function cuadra(comun, tocadas, claves, antes = {}) {
     comun[k] = v;
     tocadas.add(k);
   };
-  const [t, { salida, vuelta, dias }] = [(k) => tocadas.has(k), comun];
+  const [t, { salida, vuelta }] = [(k) => tocadas.has(k), comun];
+  const dias = comun.dias <= DIAS_MAX ? comun.dias : 0; // con más no se echan cuentas de fechas
   if (t('salida') || t('vuelta') || t('dias')) {
     const enOrden = salida && vuelta && vuelta >= salida;
     // tocar las dos fechas, una detrás de otra, puede dejar la vuelta antes que la ida un momento: no se inventan días

@@ -44,6 +44,8 @@ export function casillas(dicho) {
 }
 export const lista = (xs, y = 'o') => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${y} ${xs.at(-1)}`);
 /** Falta entender algo: se le dice a la persona tal cual. */
+/** Un entero de `min` a `max`. */
+export const entre = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 export const no = (m) => {
   throw Object.assign(new Error(m), { noVale: true });
 };

@@ -862,6 +862,16 @@ export function tic(inv, estado, opciones = {}) {
         actual = s.estado;
       }
     }
+    // tan atrasada que no se pone al día (o de una duración que no es nada): sigue desde ahora, o se queda acabada
+    const c = actual.cronos[id];
+    if (c?.desde && c.total !== null && def.segundos !== null) {
+      const falta = Math.max(0, c.total - c.lleva) * 1000;
+      if (c.desde + falta <= ent.ahora) {
+        actual = copia(actual);
+        const dura = c.total * 1000;
+        Object.assign(actual.cronos[id], dura >= 200 ? { desde: ent.ahora - ((ent.ahora - c.desde - falta) % dura), lleva: 0 } : { desde: 0, lleva: Math.max(0, c.total) });
+      }
+    }
   }
   return { estado: actual, efectos, cambiado: actual !== estado };
 }

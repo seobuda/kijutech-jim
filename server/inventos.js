@@ -15,7 +15,7 @@ import '../shared/inventos/juegos/todos.js';
 import { CATEGORIAS, fechas, plantilla, viste } from './almacen/index.js';
 import { apunta, notaTaller, peso } from './aprende.js';
 import { elige } from './elige.js';
-import { dePlan, limpio, MAX, tranca, YO, ZONA } from './inventos-base.js';
+import { dePlan, haceSitio, limpio, MAX, tranca, YO, ZONA } from './inventos-base.js';
 import { conPersona, deja, deJunto, escribe as escribeJunto, marcha, otros, trae } from './juntos.js';
 import { mete as meteEnPlan, reparte } from './planes/sincro.js';
 import { ToolInputError } from './tool-error.js';
@@ -108,8 +108,7 @@ async function guardaNuevo(persona, inv, spec, estado, { origen = '', pedido = '
     const [{ id }] = await q(`insert into inventos (persona_id, nombre, icono, resumen, spec, estado, origen, pedido) values (${YO}, $1, $2, $3, $4, $5, $6, $7) returning id`, [inv.nombre, inv.icono, inv.resumen, JSON.stringify(spec), JSON.stringify(estado), origen, corta(pedido, 400)]);
     if (plan) return (await meteEnPlan(q, plan, id, puestosEn(origen, spec)), id);
     await apunta(q, 'sacada', origen);
-    // las de los planes van aparte: ni cuentan aquí ni echan a nadie
-    await q('delete from inventos where not fijado and junto is null and plan is null and id <> $1 and id in (select id from inventos where id <> $1 and plan is null order by (fijado or junto is not null) desc, usado desc offset $2)', [id, MAX - 1]);
+    await haceSitio(q, id);
     return id;
   });
 }
