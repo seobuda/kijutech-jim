@@ -13,6 +13,7 @@ try {
   process.exit(1);
 }
 const sucesos = (await consulta('select t, tipo, coalesce(persona_id::text, persona) as persona, datos from sucesos where t >= $1 order by id', [new Date(Date.now() - dias * 86_400_000)])).map(({ datos, ...s }) => ({ ...datos, ...s }));
+const contadores = new Map((await consulta('select clave, n from contadores')).map((f) => [f.clave, Number(f.n)]));
 await cierraBD();
 if (!sucesos.length) {
   console.log(`Todavía no hay nada apuntado en los últimos ${dias} días.`);
@@ -25,6 +26,20 @@ const seg = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
 const lista = (pares) => pares.map(([k, n]) => `- ${k}: ${n}`).join('\n') || '- (nada)';
 const hora = (t) => new Date(t).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' });
 const alias = (p) => (p ? p.slice(0, 4) : 'sin permiso');
+
+/** Cada herramienta con lo que se ha hecho con ella: las más usadas primero, y aparte las que se dejan. */
+function gustan() {
+  const de = new Map();
+  for (const [k, n] of contadores) {
+    const [, que, id] = k.match(/^(sacada|usada|vuelta|cambiada|dejada):(.*)$/) ?? [];
+    if (que) de.set(id, { ...de.get(id), [que]: n });
+  }
+  const orden = [...de].map(([id, c]) => ({ id, ...c, p: (c.usada ?? 0) + 2 * (c.vuelta ?? 0) - 2 * (c.dejada ?? 0) })).sort((a, b) => b.p - a.p);
+  const cuentalo = (x) => `- ${x.id}: ${['sacada', 'usada', 'vuelta', 'cambiada', 'dejada'].filter((k) => x[k]).map((k) => `${k} ${x[k]}`).join(', ')}`;
+  if (!orden.length) return '- (todavía nada)';
+  const mal = orden.filter((x) => x.p < 0).reverse();
+  return [...orden.filter((x) => x.p >= 0).slice(0, 20).map(cuentalo), ...(mal.length ? ['Las que se dejan:', ...mal.slice(0, 10).map(cuentalo)] : [])].join('\n');
+}
 
 const turnos = sucesos.filter((s) => s.tipo === 'turno');
 const movil = sucesos.filter((s) => s.tipo === 'movil');
@@ -57,6 +72,12 @@ ${lista(cuenta(movil.filter((m) => /error|promesa|bloquead|perdido/.test(m.suces
 
 ## Fluidez
 ${fluidez.length ? `- ${mediana(fluidez.map((f) => f.datos.fps))} imágenes por segundo de mediana; el peor minuto, ${Math.min(...fluidez.map((f) => f.datos.fps))}` : '- (sin medidas)'}
+
+## Herramientas del almacén, desde siempre
+${gustan()}
+
+## El taller, desde siempre
+${lista([...contadores].filter(([k]) => /^(taller|tropiezo):/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, n]) => [k.replace('taller:', '').replace('tropiezo:', 'tropieza en '), n]))}
 
 ## Conversaciones`);
 

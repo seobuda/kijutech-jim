@@ -22,8 +22,9 @@ export const VOICE_CONFIG = {
 
 // el ente: un compañero adulto, sereno y cercano (nada infantil)
 const TTS_INSTRUCTIONS =
-  'Eres un compañero digital sereno y cercano. Habla en español de España, con voz adulta, cálida y tranquila, ' +
-  'ritmo natural y ágil, sin exagerar la entonación ni sonar infantil. Pronuncia con claridad.';
+  'un compañero sereno y cercano que charla con un amigo, relajado, sin tono de locutor ni de lectura. ' +
+  'Español de España, con acento castellano peninsular: la z y la c de «zapato» y «cinco» no suenan como s. Mantén ese acento siempre. ' +
+  'Voz adulta y cálida, ritmo ágil, entonación viva pero sin exagerar ni sonar infantil.';
 // voces que admite la Realtime API (los personajes de una representación hablan cada uno con la suya)
 const VOCES = new Set(['alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse', 'marin', 'cedar']);
 const VOZ_POR_DEFECTO = 'cedar';
@@ -68,12 +69,22 @@ export async function ttsHandler(req, res) {
   });
   const voice = vozPara(req.body?.voz);
   const { signal } = abort;
+  // `directo`: el audio sale según se genera (PCM), sin esperar a tener la frase entera
+  const suena = (b) => {
+    if (!res.headersSent) {
+      res.setHeader('Content-Type', 'audio/pcm;rate=24000');
+      res.setHeader('Cache-Control', 'no-store, no-transform');
+    }
+    res.write(b);
+  };
+  const alSonar = req.body?.directo === true ? suena : undefined;
   let fallo;
   // dos intentos: si no ha leído el texto tal cual, se repite antes de dar por buena una frase inventada
   for (let i = 0; i < 2 && !signal.aborted; i++) {
     try {
-      const r = await leer(getClient(), { model: VOICE_CONFIG.ttsModel, voice, estilo: TTS_INSTRUCTIONS, texto, signal });
+      const r = await leer(getClient(), { model: VOICE_CONFIG.ttsModel, voice, estilo: TTS_INSTRUCTIONS, texto, signal, alSonar });
       recordTts(req.persona, texto.length, r.usage);
+      if (res.headersSent) return res.end(); // ya ha sonado
       if (!esLiteral(texto, r.dicho)) {
         fallo = new Error('la voz no ha leído el texto literal');
         console.warn('[tts] lectura no literal; repito');
@@ -84,7 +95,12 @@ export async function ttsHandler(req, res) {
       return res.end(r.audio);
     } catch (err) {
       fallo = err;
+      if (res.headersSent) break; // ya se ha oído una parte: no se repite desde el principio
     }
+  }
+  if (res.headersSent) {
+    if (!signal.aborted) console.warn('[tts] frase cortada:', fallo?.message);
+    return res.end();
   }
   if (signal.aborted) return res.end();
   if (Date.now() >= APAGADO) return openaiError(res, fallo, 'tts');

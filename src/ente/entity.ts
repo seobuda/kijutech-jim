@@ -5,8 +5,10 @@
 import { Cuerpo } from './cuerpo';
 import { forma3d, type EstadoForma } from './formas3d';
 import { PUNTOS } from './cuerpo';
+import { claveCuerpo, describeCuerpo, dinCero, medidas, type Caja, type CuerpoInvento, type Rotulo } from './inventos/cuerpos';
+import { situa, F, TIPO } from './nube';
 import { Satelites } from './satelites';
-import { buildShape, type Shape, type ShapeSpec } from './shapes';
+import { buildShape, type Shape, type ShapePoint, type ShapeSpec } from './shapes';
 
 export type EnteMode = 'reposo' | 'escuchando' | 'pensando' | 'hablando' | 'trabajando';
 export type EnteExpression = 'neutral' | 'alegre' | 'sorprendido' | 'pensativo' | 'triste' | 'guiño';
@@ -72,6 +74,8 @@ export function describeShape(spec: ShapeSpec): string {
       return spec.escena.tipo === 'sistema_solar' ? 'El ente es el Sol, con los planetas girando a su alrededor' : spec.escena.tipo === 'galaxia' ? 'El ente es el centro de una galaxia que gira' : `El ente en el centro, con ${spec.escena.cuerpos.map((c) => c.nombre).join(', ')} girando a su alrededor`;
     case 'dibujo':
       return 'El ente hace un dibujo';
+    case 'invento':
+      return describeCuerpo(spec.cuerpo);
     default:
       return 'El ente, un ser hecho de código';
   }
@@ -203,6 +207,19 @@ export class Entity {
   private yaw = 0;
   private pitch = 0;
   private transformTimer = 0;
+  /** forma que espera a que acabe la anticipación, y quien espera a que se transforme */
+  private proxima: Shape | null = null;
+  private suelta: (() => void) | null = null;
+  // el cuerpo de una herramienta: lo que se mueve (ahora y a dónde va) sin rehacer la forma
+  private din = dinCero();
+  private dinMeta = dinCero();
+  private angV = 0;
+  private dinMueve = false;
+  private vuelo = 1;
+  private suave = false;
+  private poco = 0.2;
+  private dadoT0 = -9;
+  private plano2d = 0;
 
   constructor(private host: HTMLElement) {
     this.canvas = document.createElement('canvas');
@@ -264,6 +281,7 @@ export class Entity {
         Math.abs(this.bounce) + Math.abs(this.bounceV) < 0.5 &&
         this.spinStart < 0 &&
         !this.satelites.lista.length &&
+        !this.dinMueve &&
         this.yawnStart < 0 &&
         this.flashLevel < 0.02 &&
         Math.abs(this.userScale - this.userScaleTarget) < 0.005 &&
@@ -432,7 +450,7 @@ export class Entity {
     this.formaId++;
     this.target = full;
     this.stats.transforms++;
-    clearTimeout(this.transformTimer);
+    this.corta();
     const total = full.points.length;
     const steps = Math.max(4, Math.round(seconds));
     let i = 0;
@@ -460,7 +478,8 @@ export class Entity {
     this.canvas.setAttribute('aria-label', describeShape(spec));
     this.target = next;
     this.stats.transforms++;
-    clearTimeout(this.transformTimer);
+    this.corta();
+    if (spec.kind === 'invento') this.apunta(spec.cuerpo, spec.caja, spec.w);
     // los ojos se adelantan (anticipación)
     this.eyeTarget = { ...next.eyes };
     this.cyTarget = next.fy * this.h;
@@ -470,11 +489,15 @@ export class Entity {
       return Promise.resolve();
     }
     this.squeezeTarget = 0.82;
+    this.proxima = next;
     return new Promise((resolve) => {
+      this.suelta = resolve;
       this.transformTimer = window.setTimeout(() => {
         this.squeezeTarget = 1;
         this.formaId++;
-        this.applyShape(next, 0.45);
+        const lista = this.proxima ?? next;
+        this.proxima = null;
+        this.applyShape(lista, 0.45);
         // estallido hacia fuera
         const cx = this.w / 2;
         const cy = this.cy;
@@ -490,6 +513,128 @@ export class Entity {
         setTimeout(resolve, 700);
       }, 190);
     });
+  }
+
+  /** Deja a medias el cambio de forma que esperaba (y no deja colgado a quien lo esperaba). */
+  private corta() {
+    clearTimeout(this.transformTimer);
+    this.proxima = null;
+    this.suave = false;
+    this.suelta?.();
+    this.suelta = null;
+  }
+
+  /** A dónde tienen que ir los platos, los montones, el nivel… */
+  private apunta(c: CuerpoInvento, caja: Caja, w: number) {
+    Object.assign(this.dinMeta, medidas(c, w, caja).din);
+    // las medidas del recipiente no se animan: van con la forma
+    const { largo, eje, plato, suelo, vaso } = this.dinMeta;
+    Object.assign(this.din, { largo, eje, plato, suelo, vaso });
+    if (this.reduced) Object.assign(this.din, { ...this.dinMeta, montones: [...this.dinMeta.montones], rueda: [0, 0] });
+  }
+
+  /** La herramienta ha cambiado: si la forma es la misma solo se mueve; si es otra, se reforma sin
+   *  estallido. `tirada`: el dado se ha vuelto a tirar, aunque salga lo mismo. */
+  ponCuerpo(cuerpo: CuerpoInvento, caja: Caja, tirada = false) {
+    const antes = this.target.spec;
+    if (antes.kind !== 'invento') return;
+    const w = this.w;
+    const spec: ShapeSpec = { kind: 'invento', cuerpo, caja, w };
+    this.canvas.setAttribute('aria-label', describeCuerpo(cuerpo));
+    this.apunta(cuerpo, caja, w);
+    const [c0, c1] = [claveCuerpo(antes.cuerpo, antes.w, antes.caja), claveCuerpo(cuerpo, w, caja)];
+    if (cuerpo.forma === 'dado' && antes.cuerpo.forma === 'dado' && cuerpo.valor && (tirada || cuerpo.valor !== antes.cuerpo.valor) && !this.reduced) {
+      this.dadoT0 = this.t;
+      this.wideUntil = this.t + 0.9;
+    }
+    if (c0 === c1) {
+      const m = medidas(cuerpo, w, caja);
+      const quietos = cuerpo.forma === 'texto' || cuerpo.forma === 'emoji';
+      for (const s of new Set([this.target, this.shape, this.proxima])) {
+        if (s?.spec.kind !== 'invento') continue;
+        s.spec = spec;
+        s.fy = m.cy / this.h;
+        if (!quietos) s.eyes = { x: m.ojos.x, y: m.ojos.y, scale: m.ojos.scale };
+      }
+      this.cyTarget = m.cy;
+      if (!quietos) this.eyeTarget = { ...this.target.eyes };
+      if (!this.cuerpo && !this.proxima && this.t - this.plano2d > 0.4) this.applyShape(this.shape, 0.15);
+      return;
+    }
+    const next = this.construir(spec);
+    this.target = next;
+    this.eyeTarget = { ...next.eyes };
+    this.cyTarget = next.fy * this.h;
+    if (this.proxima) {
+      this.proxima = next; // aún no había estallado: estallará ya en la nueva
+      return;
+    }
+    this.formaId++;
+    this.suave = true;
+    // si solo ha cambiado de tamaño, casi no se deshace
+    this.poco = cuerpo.forma === antes.cuerpo.forma && antes.caja.h !== caja.h ? 0.04 : 0.2;
+    this.applyShape(next, 0.15);
+  }
+
+  /** Dónde van los nombres y los números de debajo del cuerpo (px del escenario). */
+  rotulos(cuerpo: CuerpoInvento, caja: Caja): Rotulo[] {
+    return medidas(cuerpo, this.w, caja).rotulos;
+  }
+
+  /** Un paso de lo que se mueve: la balanza oscila hasta pararse; el resto llega suave. */
+  private pasoDin(dt: number) {
+    const [d, m] = [this.din, this.dinMeta];
+    const k = 1 - Math.exp(-dt * (this.reduced ? 40 : 5.5));
+    let falta = 0;
+    const ve = (v: number, meta: number) => {
+      const n = v + (meta - v) * k;
+      falta = Math.max(falta, Math.abs(meta - n));
+      return n;
+    };
+    if (this.reduced) d.ang = m.ang;
+    else {
+      this.angV += ((m.ang - d.ang) * 42 - this.angV * 5.2) * dt;
+      d.ang += this.angV * dt;
+      falta = Math.max(falta, Math.abs(m.ang - d.ang), Math.abs(this.angV) * 0.3);
+    }
+    d.cargaI = ve(d.cargaI, m.cargaI);
+    d.cargaD = ve(d.cargaD, m.cargaD);
+    d.montones = d.montones.map((v, i) => ve(v, m.montones[i]));
+    d.nivel = ve(d.nivel, m.nivel);
+    d.frac = ve(d.frac, m.frac);
+    d.cae = ve(d.cae, m.cae);
+    const u = (this.t - this.dadoT0) / 0.95;
+    if (u < 1) {
+      const e = (1 - u) ** 3;
+      d.rueda = [-e * Math.PI * 5, e * Math.PI * 3];
+      falta = 1;
+    } else d.rueda = [0, 0];
+    this.dinMueve = falta > 0.004;
+  }
+  /** Lo que sube el dado al caer y botar (px). */
+  private get bote() {
+    const u = (this.t - this.dadoT0) / 0.95;
+    if (u < 0 || u >= 1) return 0;
+    return -Math.min(1, u / 0.12) * Math.abs(Math.cos(u * Math.PI * 2.5)) * (1 - u) ** 1.4 * Math.min(70, this.shape.radius * 0.8);
+  }
+
+  /** Sin WebGL, los mismos puntos de la forma 3D vistos de frente. */
+  private aplana(shape: Shape): ShapePoint[] {
+    this.plano2d = this.t;
+    const n = Math.min(this.max, 1400);
+    const { datos, ojos } = forma3d(shape, 'calma', n);
+    shape.eyes = { x: ojos.x, y: ojos.y, scale: ojos.scale };
+    const out: ShapePoint[] = [];
+    for (let i = 0; i < n; i++) {
+      const o = i * F;
+      const p = situa(datos, o, 0, this.dinMeta) ?? [...datos.subarray(o, o + 6), 1];
+      const [tipo, tinte] = [datos[o + 8], datos[o + 7]];
+      const { frac } = this.dinMeta;
+      const vis = tipo === TIPO.arriba ? tinte < frac : tipo === TIPO.abajo ? tinte < 1 - frac : p[6] > 0.5;
+      if (!vis || p[5] < -0.2) continue;
+      out.push({ x: p[0] * 100, y: -p[1] * 100, b: Math.min(1, datos[o + 6] * (0.35 + 0.55 * Math.max(0, p[5] * 0.6 + p[4] * 0.6))), a: 0, r: 0 });
+    }
+    return out;
   }
 
   /** Cambia la forma del reloj sin rehacer nada: solo baja el brillo de lo consumido. */
@@ -571,6 +716,11 @@ export class Entity {
     this.buildAtlas();
     this.ctx.fillStyle = '#000';
     if (!this.cuerpo) this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    if (!first && this.target?.spec.kind === 'invento') {
+      // la herramienta va en píxeles desde arriba: si solo cambia el alto, no hay nada que rehacer
+      for (const s of new Set([this.target, this.shape, this.proxima])) if (s?.spec.kind === 'invento') s.fy = medidas(s.spec.cuerpo, s.spec.w, s.spec.caja).cy / this.h;
+      return;
+    }
     this.formaId++;
     if (!first && this.target) this.applyShape(this.construir(this.target.spec), 0);
   }
@@ -655,6 +805,7 @@ export class Entity {
     this.target = shape;
     this.cyTarget = shape.fy * this.h;
     this.eyeTarget = { ...shape.eyes };
+    if (!this.cuerpo && shape.spec.kind === 'invento') shape.points = this.aplana(shape);
     const pts = shape.points;
     this.stats.particles = this.parts.length;
     this.stats.active = Math.min(pts.length, this.parts.length);
@@ -687,7 +838,7 @@ export class Entity {
     };
     const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
     el.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('button, a, #ente-panel li, #ente-camara, #ente-galeria, #ente-hoja')) return;
+      if ((e.target as HTMLElement).closest('button, a, #ente-panel li, #ente-camara, #ente-galeria, #ente-hoja, .inv-cabeza, .inv-pantalla, .inv-aviso, .inv-obra')) return;
       const p = pos(e);
       this.pointers.set(e.pointerId, p);
       if (this.pointers.size === 2) {
@@ -941,6 +1092,7 @@ export class Entity {
     this.mood.sleepy += (this.moodTarget.sleepy - this.mood.sleepy) * km;
     this.at += dt * this.mood.speed;
     const at = this.at;
+    this.pasoDin(dt);
     this.updateListening();
     this.updateGaze(dt);
     this.updateTilt(dt);
@@ -975,7 +1127,7 @@ export class Entity {
     this.userScale += (this.userScaleTarget - this.userScale) * (1 - Math.exp(-dt * 9));
     this.powerDim += ((this.power === 'mesa' ? 0.6 : 1) - this.powerDim) * (1 - Math.exp(-dt * 1.5));
     const drift = this.power === 'mesa' ? Math.sin(this.at * 0.02) * 12 : 0;
-    const cy = this.cy + nodY + this.bounce + drift;
+    const cy = this.cy + nodY + this.bounce + this.bote + drift;
     // giro sobre sí mismo (jugando)
     let spinAng = 0;
     if (this.spinStart >= 0) {
@@ -1157,7 +1309,9 @@ export class Entity {
     if (clave !== this.formaClave) {
       const deEstado = this.formaClave.split(':')[0] === String(this.formaId);
       this.formaClave = clave;
-      const nueva = cuerpo.poner(clave, () => forma3d(this.shape, estado, PUNTOS), this.reduced ? 0 : deEstado ? 0.75 : 1.1);
+      const nueva = cuerpo.poner(clave, () => forma3d(this.shape, estado, PUNTOS), this.reduced ? 0 : this.suave ? 0.6 : deEstado ? 0.75 : 1.1);
+      this.vuelo = this.suave ? this.poco : 1;
+      this.suave = false;
       if (nueva) {
         this.eyeTarget = { x: nueva.ojos.x, y: nueva.ojos.y, scale: nueva.ojos.scale };
         this.eyeZTarget = nueva.ojos.z;
@@ -1187,7 +1341,9 @@ export class Entity {
       luz: this.mood.bright * this.powerDim * (1 + this.flashLevel * 0.5 + this.level * 0.2),
       caos: this.caos,
       visto: this.visto,
-      frac: this.timerFraction,
+      frac: this.shape.spec.kind === 'invento' ? this.din.frac : this.timerFraction,
+      din: this.shape.spec.kind === 'reloj' ? { ...this.din, cae: 1 } : this.din,
+      vuelo: this.vuelo,
       puntero: { x: pointer.x, y: pointer.y, fuerza: pointer.active || t - pointer.at < 0.25 ? 1 : 0 },
       ondas: this.ripples.map((r) => ({ x: r.x, y: r.y, edad: t - r.t0 })),
       key: claro,

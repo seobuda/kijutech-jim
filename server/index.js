@@ -14,10 +14,13 @@ import { guard, allowRate, sessionUsage, globalUsage, cargaUso, LIMITS } from '.
 import { imgHandler, preciosHandler } from './fichas.js';
 import { apuntaDiag, apuntaPeticion, borrarHandler, permisoHandler, startCuaderno, terminaCuaderno } from './cuaderno.js';
 import * as memoria from './memoria.js';
+import * as inventos from './inventos.js';
+import { cierraOido, ponOido } from './oido.js';
 import { clave, olvidaMovil, olvidaMovilesDe, suscribir, sincronizar, probar, tickHandler, cargaAvisos, startAvisos } from './avisos.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DIST = path.resolve(__dirname, '..', 'dist');
+// DIST_DIR: varias tandas de pruebas a la vez, cada una con lo suyo compilado
+const DIST = path.resolve(__dirname, '..', process.env.DIST_DIR || 'dist');
 const PORT = Number(process.env.PORT) || 3000;
 const STARTED = Date.now();
 
@@ -66,7 +69,7 @@ app.use((req, res, next) => {
 // cuerpos pequeños por defecto; solo /api/chat (ya dentro) admite una foto
 const jsonSmall = express.json({ limit: '16kb' });
 const jsonPhoto = express.json({ limit: '4mb' });
-app.use((req, res, next) => (req.path === '/api/chat' || req.path.startsWith('/api/cosas/') ? next() : jsonSmall(req, res, next)));
+app.use((req, res, next) => (req.path === '/api/chat' || /^\/api\/(cosas|inventos)\//.test(req.path) ? next() : jsonSmall(req, res, next)));
 
 const auth = createAuth(process.env.APP_PIN || '', olvidaMovilesDe);
 
@@ -141,6 +144,16 @@ app.post('/api/memoria/_aprende', memoria.aprendeYa); // solo responde en las pr
 // sus listas, recordatorios, favoritos…
 app.get('/api/cosas', memoria.verCosas);
 app.put('/api/cosas/:tipo', ritmo('cosas'), express.json({ limit: '300kb' }), memoria.guardaCosa);
+// las herramientas que le ha montado el ente
+app.use('/api/inventos', ritmo('inventos'), express.json({ limit: '600kb' }));
+app.post('/api/inventos/_taller', inventos.tallerYa); // solo responde en las pruebas
+app.get('/api/inventos', inventos.lista);
+app.get('/api/almacen', ritmo('inventos'), inventos.almacen);
+app.post('/api/almacen/:id', ritmo('inventos'), inventos.sacaDelAlmacen);
+app.get('/api/inventos/:id', inventos.ver);
+app.put('/api/inventos/:id/estado', inventos.ponEstado);
+app.post('/api/inventos/:id', inventos.cambia);
+app.delete('/api/inventos/:id', inventos.borra);
 app.get('/api/cuenta/datos', ritmo('cuaderno'), memoria.misDatos);
 app.post('/api/cuenta/borrar', auth.borraCuenta);
 // quien administra: quién entra y cuánto gasta (nunca lo que recuerda de cada uno)
@@ -223,6 +236,8 @@ const server = app.listen(PORT, () => {
   console.log(`[ente] Límites: ${LIMITS.sessionDaily} $/persona/día, ${LIMITS.globalDaily} $/día en total`);
 });
 
+ponOido(server); // transcribir mientras se habla (WebSocket)
+
 // apagado limpio: deja terminar las respuestas en curso (máx. 8 s) y guarda lo que quede
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
@@ -235,6 +250,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
     };
     server.close(() => void adios());
     server.closeIdleConnections();
+    cierraOido();
     setTimeout(() => void adios(), 8000).unref();
   });
 }

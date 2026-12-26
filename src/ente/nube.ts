@@ -1,10 +1,14 @@
 // La nube de puntos de la que está hecha cualquier forma 3D: posición, normal, peso, tinte, tipo y color.
 // Unidades: 1 = 100 px de pantalla; la y crece hacia arriba.
 
+import type { Din } from './inventos/cuerpos';
+
 export const F = 10; // px py pz nx ny nz peso tinte tipo color
 /** Comportamiento de cada punto en el shader. En `orbita` y `aro` la normal lleva radio, fase y
  *  velocidad de la órbita (un tinte negativo es luz propia), y la posición es la del punto respecto a su planeta. */
-export const TIPO = { normal: 0, cae: 2, polvo: 3, onda: 4, nudo: 5, arriba: 6, abajo: 7, anillo: 8, anillo2: 9, orbita: 10, aro: 11, espiral: 12 } as const;
+export const TIPO = { normal: 0, cae: 2, polvo: 3, onda: 4, nudo: 5, arriba: 6, abajo: 7, anillo: 8, anillo2: 9, orbita: 10, aro: 11, espiral: 12, brazo: 13, plato: 14, carga: 15, monton: 16, lleno: 17, nivel: 18, dado: 19 } as const;
+/** inclinación con la que se ve el dado, para enseñar también la cara de arriba (rad) */
+export const PICADO = 0.5;
 /** inclinación del plano de las órbitas (rad): abierto, para que ningún planeta tape al del centro */
 export const PLANO = 0.92;
 
@@ -75,10 +79,55 @@ export class Nube {
   }
 }
 
-/** Dónde está ahora un punto que orbita: lo mismo que hace el shader (`situa`), para cortar un cambio a medias. */
-export function situa(d: Float32Array, o: number, ot: number): [number, number, number, number, number, number] | null {
+const gira2 = (x: number, y: number, a: number) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+/** Puntos de las herramientas (balanza, montones, medidor, dado): igual que `situa` en el shader. El séptimo es su peso (0..1). */
+function situaInvento(d: Float32Array, o: number, q: Din): [number, number, number, number, number, number, number] {
+  const k = d[o + 8];
+  let [x, y, z, nx, ny, nz] = d.subarray(o, o + 6);
+  let vis = 1;
+  if (k === TIPO.brazo) {
+    [x, y] = gira2(x, y - q.eje, q.ang);
+    y += q.eje;
+    [nx, ny] = gira2(nx, ny, q.ang);
+  } else if (k === TIPO.plato || k === TIPO.carga) {
+    const l = x < 0 ? -1 : 1;
+    if (k === TIPO.carga) {
+      const c = l < 0 ? q.cargaI : q.cargaD;
+      x = l * q.largo + (x - l * q.largo) * c;
+      y = q.plato + (y - q.plato) * c;
+      z *= c;
+      vis = Math.min(1, c * 10);
+    }
+    x += l * q.largo * (Math.cos(q.ang) - 1);
+    y += l * q.largo * Math.sin(q.ang);
+  } else if (k === TIPO.monton) {
+    const h = q.montones[Math.round(d[o + 7])] ?? 0;
+    y = q.suelo + (y <= 1 ? y * h : h + y - 1);
+    if (d[o + 1] <= 1) vis = Math.min(1, h * 6);
+  } else if (k === TIPO.lleno) vis = d[o + 7] < q.nivel * 1.08 - 0.04 ? 1 : 0;
+  else if (k === TIPO.nivel) {
+    const h = q.nivel * 1.86 - 0.93;
+    const r = Math.sqrt(Math.max(0, 1 - h * h));
+    [x, y, z] = [x * q.vaso[0] * r * 0.93, h * q.vaso[1] - z * r * q.vaso[1] * 0.17, z * q.vaso[0] * r * 0.93];
+    vis = q.nivel > 0.01 ? 1 : 0;
+  } else if (k === TIPO.dado) {
+    for (const [a, b, g] of [[1, 2, q.rueda[0]], [0, 1, q.rueda[1]], [1, 2, PICADO]]) {
+      const p = [x, y, z];
+      const m = [nx, ny, nz];
+      [p[a], p[b]] = gira2(p[a], p[b], g);
+      [m[a], m[b]] = gira2(m[a], m[b], g);
+      [x, y, z] = p;
+      [nx, ny, nz] = m;
+    }
+  }
+  return [x, y, z, nx, ny, nz, vis];
+}
+
+/** Dónde está ahora un punto que se mueve por su cuenta: lo mismo que hace el shader (`situa`), para cortar un cambio a medias. */
+export function situa(d: Float32Array, o: number, ot: number, din: Din): number[] | null {
   const k = d[o + 8];
   if (k < TIPO.orbita) return null;
+  if (k >= TIPO.brazo) return situaInvento(d, o, din);
   const gira = (x: number, z: number, a: number) => [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
   const incl = (x: number, y: number, z: number) => [x, y * Math.cos(PLANO) - z * Math.sin(PLANO), y * Math.sin(PLANO) + z * Math.cos(PLANO)] as const;
   let [x, y, z] = [d[o], d[o + 1], d[o + 2]];

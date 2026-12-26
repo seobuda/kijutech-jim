@@ -5,7 +5,8 @@
   "scripts": {
     "build": "vite build",
     "start": "node server/index.js",
-    "test": "vite build && playwright test",
+    "test": "node --test \"tests/motor/*.test.mjs\" && vite build && playwright test",
+    "motor": "node --test \"tests/motor/*.test.mjs\"",
     "typecheck": "tsc --noEmit",
     "movil": "node scripts/movil.mjs",
     "bd": "node scripts/bd.mjs",

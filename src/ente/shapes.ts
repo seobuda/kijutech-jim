@@ -3,6 +3,7 @@
 // se obtienen pintándolas en un lienzo oculto y muestreando sus píxeles.
 
 import { reparte, type EscenaOrbital } from './escenas';
+import { enLineas, medidas, type Caja, type CuerpoInvento } from './inventos/cuerpos';
 
 export interface ShapePoint {
   x: number;
@@ -30,6 +31,8 @@ export type ShapeSpec =
   | { kind: 'corro' }
   /** pequeño y arriba, con los temas de «vamos a pensar» debajo */
   | { kind: 'mapa' }
+  /** el cuerpo de la herramienta abierta, en su hueco (px del escenario; `w`, su ancho) */
+  | { kind: 'invento'; cuerpo: CuerpoInvento; caja: Caja; w: number }
   /** el marco de lo que enseña: rectángulo en px del escenario */
   | { kind: 'marco'; x: number; y: number; w: number; h: number };
 
@@ -241,6 +244,39 @@ export function rejillaEmoji(emoji: string): Rejilla | null {
   return rasterize(drawEmoji(emoji), 200, 6, 2000)?.rejilla ?? null;
 }
 
+/** Lo mismo, con todos los símbolos que traiga (caben a lo ancho). */
+function rejillaFigura(emoji: string): Rejilla | null {
+  return (
+    rasterize((ctx) => {
+      ctx.font = `100px ${EMOJI_FONT}`;
+      const px = Math.min(RES * 0.78, (RES * 0.9 * 100) / Math.max(1, ctx.measureText(emoji).width));
+      ctx.font = `${px}px ${EMOJI_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(emoji, RES / 2, RES / 2 + px * 0.05);
+    }, 200, 6, 2000)?.rejilla ?? null
+  );
+}
+/** Silueta de un texto de una a tres líneas. */
+function rejillaTexto(texto: string): Rejilla | null {
+  const lineas = enLineas(texto);
+  return (
+    rasterize((ctx) => {
+      const largo = Math.max(...lineas.map((l) => l.length));
+      const px = Math.min((RES * 0.94) / lineas.length, RES / Math.max(1.6, largo * 0.62));
+      ctx.font = TEXT_FONT.replace('{px}', String(Math.round(px)));
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#fff';
+      lineas.forEach((l, i) => ctx.fillText(l, RES / 2, RES / 2 + (i - (lineas.length - 1) / 2) * px * 1.02, RES - 4));
+    }, 200, 6, 2000)?.rejilla ?? null
+  );
+}
+/** Ajusta una silueta a un hueco (px) y la baja `dy`. */
+function encaja(r: Rejilla | null, w: number, h: number, dy = 0): Rejilla | undefined {
+  return r ? { ...r, f: Math.min(w / (r.x1 - r.x0 + 1), h / (r.y1 - r.y0 + 1)), sitios: [{ x: 0, y: dy }] } : undefined;
+}
+
 /** Construye la forma pedida para un escenario de `w`×`h` px y como mucho `max` partículas. */
 export function buildShape(spec: ShapeSpec, w: number, h: number, max: number): Shape {
   const S = Math.min(w * 0.82, h * 0.6, 380); // tamaño de referencia
@@ -380,6 +416,20 @@ export function buildShape(spec: ShapeSpec, w: number, h: number, max: number): 
       ring(R * 0.68, 8, Math.min(max * 0.3, Math.round((2 * Math.PI * R * 0.68 * 8) / (sp * sp * 0.7))), 0.6);
       for (const p of orbPoints(R * 0.32, sp, max * 0.2)) pts.push({ ...p, r: p.r * 0.3 });
       return { spec, points: shuffle(pts.slice(0, max)), eyes: { x: 0, y: 0, scale: 0.7 }, fy: 0.62, organic: 0, glyph: 0.85, radius: R };
+    }
+    case 'invento': {
+      const c = spec.cuerpo;
+      const m = medidas(c, spec.w, spec.caja);
+      let rejilla: Rejilla | undefined;
+      let ojos = m.ojos;
+      // los textos dejan sitio arriba para los ojos; en las figuras los ojos van dentro
+      if (c.forma === 'texto') {
+        rejilla = encaja(rejillaTexto(c.texto || '·'), m.ancho * 0.96, m.alto - 38, 17);
+        if (rejilla) ojos = { ...ojos, y: 17 - ((rejilla.y1 - rejilla.y0) * rejilla.f) / 2 - 20 };
+      } else if (c.forma === 'emoji') rejilla = encaja(rejillaFigura(c.emoji), m.ancho * 0.9, m.alto * 0.96);
+      else if (c.forma === 'taller' && c.icono) rejilla = encaja(rejillaFigura(c.icono), m.ancho * 0.5, m.alto * 0.6);
+      else if (c.forma === 'dado' && !(Number.isInteger(c.valor) && c.valor >= 1 && c.valor <= 6)) rejilla = rejillaTexto(c.valor ? String(c.valor).replace('.', ',') : '?') ?? undefined;
+      return { spec, points: [], eyes: { x: ojos.x, y: ojos.y, scale: ojos.scale }, fy: m.cy / h, organic: 0, glyph: 0.8, radius: m.radio, rejilla };
     }
     case 'orbe':
     default: {

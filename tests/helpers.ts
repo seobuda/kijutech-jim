@@ -97,3 +97,28 @@ export async function entraEnte(page: Page, path = '/', nombre = 'Ana') {
   await expect(page.locator('#pin-screen')).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.__ente?.authenticated)).toBe(true);
 }
+
+/** Nada cortado, tapado ni pequeño en lo que se ve. */
+export const revisa = (page: Page) =>
+  page.evaluate(() => {
+    const mal: string[] = [];
+    const W = innerWidth;
+    const pantalla = document.querySelector('.inv-pantalla')!.getBoundingClientRect();
+    const cuerpo = window.__ente.invento.zona;
+    if (cuerpo.h < 60) mal.push(`cuerpo de ${cuerpo.h}`);
+    if (Math.abs(cuerpo.y + cuerpo.h - pantalla.top) > 2) mal.push('la pantalla no sigue al cuerpo');
+    for (const e of document.querySelectorAll<HTMLElement>('#ente-invento *, #bottom *')) {
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height || e.closest('svg')) continue;
+      const suyo = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
+      const cs = getComputedStyle(e);
+      const n = `${e.tagName}.${e.className} «${(e.textContent ?? '').slice(0, 24)}»`;
+      if (suyo && parseFloat(cs.fontSize) < 15) mal.push(`letra de ${cs.fontSize}: ${n}`);
+      if (!e.closest('.inv-tabla-caja, .inv-pestanas-lista') && (r.left < -1 || r.right > W + 1)) mal.push(`se sale: ${n}`);
+      if (e.matches('button, input, select, textarea') && (r.height < 43.5 || r.width < (e.closest('.inv-rejilla') ? 28 : 43.5)) && !e.closest('.inv-rejilla')) mal.push(`diana de ${Math.round(r.width)}x${Math.round(r.height)}: ${n}`);
+      if (suyo && e.scrollWidth > e.clientWidth + 1 && cs.overflow === 'hidden' && cs.textOverflow !== 'ellipsis') mal.push(`cortado: ${n}`);
+    }
+    const p = document.querySelector('.inv-pantalla')!;
+    if (p.scrollWidth > p.clientWidth + 1) mal.push('scroll de lado');
+    return mal;
+  });

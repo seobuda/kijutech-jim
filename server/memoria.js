@@ -323,9 +323,14 @@ async function olvida(persona, ids) {
     const todos = await q(
       `with recursive cadena as (select id, mensaje_id from recuerdos where id = any($1) union select r.id, r.mensaje_id from recuerdos r join cadena c on r.sustituido_por = c.id) select id, mensaje_id from cadena`, [ids]);
     const suyos = todos.map((r) => r.id);
+    // el ente ha podido repetirlo otro día («¿qué recuerdas de mí?»): lo que ha dicho con dos palabras del recuerdo también se va
+    const repetido = await q(
+      `select distinct m.id from mensajes m join recuerdos r on r.id = any($1) where m.de = 'ente'
+         and (select count(*) from unnest(r.busca) p join unnest(m.busca) d on d.lexeme = p.lexeme) >= least(2, length(r.busca))
+         and length(r.busca) > 0`, [suyos]);
     await caducan(q, suyos, true);
     await q('delete from recuerdos where id = any($1)', [suyos]);
-    const mensajes = todos.map((r) => r.mensaje_id).filter(Boolean);
+    const mensajes = [...todos.map((r) => r.mensaje_id).filter(Boolean), ...repetido.map((r) => r.id)];
     if (mensajes.length) {
       // también lo que se apuntó de ese turno en el cuaderno de uso
       await q(`delete from sucesos s using mensajes m where s.persona_id = m.persona_id and m.id = any($1) and s.tipo = 'turno' and s.t between m.t - interval '20 seconds' and m.t + interval '20 seconds'`, [mensajes]);
@@ -673,6 +678,7 @@ export async function misDatos(req, res) {
     recuerdos: await q('select texto, desde, hasta from recuerdos order by desde'),
     conversaciones: await q('select m.t, m.de, m.texto from mensajes m order by m.id'),
     cosas: await q('select tipo, datos from cosas'),
+    herramientas: await q('select nombre, resumen, fijado, creado, usado, estado, spec from inventos order by creado'),
     usoGuardado: await q('select t, tipo, datos from sucesos where persona_id = $1 order by id', [p.id]),
   }));
   res.setHeader('Content-Disposition', 'attachment; filename="mis-datos-del-ente.json"');

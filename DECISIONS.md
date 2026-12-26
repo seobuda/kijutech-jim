@@ -509,3 +509,65 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 ## Hito 26: aviso de administrador
 - El aviso sale solo al crear la primera cuenta; las invitadas y la pantalla de entrar no lo muestran.
 - **Privacidad**: sin datos de responsable por decisión del usuario (uso privado). Si algún día entran clientes, hay que ponerlos.
+
+## Hito 27: voz rápida
+- **Gemini Live, no por ahora**: sus condiciones exigen 18 años y no admiten apps a las que probablemente entren menores (es de uso
+  familiar), sustituiría a Claude al conversar y no documenta acento de España.
+- **Suena según llega**: `/api/tts` con `directo` manda el audio (PCM) según se genera. Antes de soltarlo se comprueba que las primeras
+  palabras son las del texto; si no, se repite sin que se oiga nada.
+- **Transcribe mientras hablas** (`server/oido.js`, `src/chat/oido.ts`, `gpt-live-transcribe`): 0,017 $/min en vez de 0,0045, y solo
+  mientras hay voz. Se sigue grabando a la vez: si la vía rápida falla, se usa `/api/stt`.
+- **Silencio que cierra la frase**: 0,6 s si está acabada, 1 s si no se sabe y 1,7 s si queda a medias («quiero que…»).
+- **Medido** (conversación, misma frase, 3 vueltas): lo que no es Claude baja de unos 3,1 s a 2,1 s. Claude tarda de 1,5 a 2,5 s.
+- **Claude sigue pensando antes de contestar**: sin ello empieza ~0,5 s antes, pero repite lo dicho tras usar una herramienta, y la guía
+  avisa de que puede escribir la herramienta en vez de usarla.
+- **Estilo de la voz**: se le pide conversar, no leer, con acento peninsular. La voz sigue siendo `ash` hasta que el usuario elija.
+
+## Hito 28: inventos en el servidor
+- **`json` y no `jsonb`** para guardar la herramienta y sus datos: `jsonb` reordena los campos y el motor depende de su orden.
+- **Caben 60 por persona**: se van las más viejas sin fijar. Si están todas fijadas, se avisa en vez de borrar.
+- **Manda la base**: lo que trae la pantalla se guarda al llegar el mensaje; por voz se hacen todos los pasos o ninguno.
+- **Lo que hay abierto va en el mensaje**, no en las instrucciones, y solo si ha cambiado: así no se pierde la caché.
+- **Los nombres del bolsillo van una vez por conversación** (15 como mucho), para que se entienda «lo del ping-pong».
+- **Deshacer** vuelve un paso atrás, también si el último cambio fue de la propia herramienta.
+
+## Hito 28: inventos en la pantalla
+- **El cuerpo es la herramienta**: balanza, montones, medidor, dado y reloj son partículas del propio ente. Si solo cambia un dato, se
+  mueve (el plato baja, el montón crece); solo se reforma si cambia de figura o de tamaño.
+- **El sitio lo decide lo que se toca**: la pantalla ocupa lo que necesita y el ente se queda el resto, con un mínimo del 29 %.
+- **Con una herramienta abierta, el pie se recoge** (frase en dos líneas fijas y controles en una) para dejarle sitio.
+- **Tocar el cuerpo sirve**: el dado se tira y el reloj de arena arranca o para.
+- **Pedir otra forma recoge la herramienta, no la cierra**: sus cronómetros siguen y se vuelve con «Volver a…». Los documentos salen encima.
+- **Si un cronómetro acabó con la app dormida** (más de 20 s), se dice «Terminó hace…» una vez, sin sonidos de fiesta ni voz.
+- **Lo que dice la herramienta nunca pisa**: espera a que el ente acabe y solo queda lo último; si habla la persona, se queda escrito.
+- **Tocar mientras el ente responde no se pierde**: lo tocado se suma al estado que mande.
+- **Sin red**, los cambios se quedan en cola en el móvil. Si se cambia de cuenta, se borran.
+- **Ideas en reposo**: «Herramientas» sustituye a «25 minutos», que se sigue pudiendo pedir.
+
+## Hito 28: el taller, al juntarlo todo
+- **La herramienta se describe con datos, no con código**: el motor solo hace lo que sabe hacer, así que nada inventado puede romper la app.
+- **Haiku con esfuerzo bajo**, y si no acierta a la primera lo arregla Sonnet (`INVENTO_REFUERZO`): arregló 4 de 5 a la primera.
+- **Descartado pedirle que escriba un plan antes de montarla**: la API lo rechaza (`reasoning_extraction`) y la documentación pide quitarlo.
+- **Sencillas**: nada que no se haya pedido, nada repetido, y primero lo que se toca. Se amplían hablando.
+- **Cambiar una lista por voz echa las cuentas** igual que el formulario (`despues` en `server/inventos.js`).
+- **Compartir herramientas entre cuentas**: fuera por ahora; toca el aislamiento entre personas.
+
+## Hito 29: el almacén, lo que aprende y la velocidad
+- **Herramientas ya hechas, escritas aquí y no por la API** (`server/almacen/`): sacar una cuesta como mucho una llamada corta, y nada si
+  se elige con el dedo.
+- **Dos velocidades al elegir** (`server/elige.js`): contesta sin pensar (0,6 s) y solo se lo piensa (unos 3 s más) si se ha dejado un
+  dato, si dice que falta algo o si descarta una muy parecida. Pensar siempre acierta más, pero son 3,5 s para todas.
+- **Lo que se deja lo vigila el código**, no Claude: números y nombres dichos que no estén en la herramienta.
+- **Mandan las palabras de la persona**: el ente adorna el encargo aunque se le pida que no, y con tantos requisitos no servía ninguna hecha.
+- **La que casi sirve se abre ya** y lo que falta llega encima. Si no sale, se queda la hecha y se dice.
+- **Mientras duda, el taller va empezando** sin que se vea; si había una hecha, se para.
+- **Descartado dar al taller una parecida de ejemplo**: 14 peticiones con y sin; igual de bien (14/14) y más lento (7,1 s frente a 5,8).
+- **Descartado retocar sin pensar**: 3,4 s frente a 8,1, pero borraba datos o decía «hecho» sin cambiar nada.
+- **Los avisos de cada día** llevan el número de día en el id: el móvil y el servidor ponen el mismo y no salen repetidos.
+- **Los contadores no guardan nada de nadie**: solo qué herramienta y cuántas veces. Las retocadas se ofrecen solo a quien las retocó.
+- **Los números dichos con palabras también se vigilan** («trescientos veinte»), pero no los de cinco para abajo ni las horas: salen en
+  cualquier frase y hacían pensar de más. Si algo se queda fuera, se le cuenta al ente para que lo ponga o lo diga.
+- **Se vigila lo que dice la persona, no lo que añade el ente** al contarlo, salvo que ella haya dicho algo muy corto («sí, hazla»).
+- **El azar del motor es el criptográfico**: hay una herramienta que inventa contraseñas.
+- **Olvidar borra también lo que el ente repitió** otro día (dos palabras del recuerdo en una respuesta suya). Fallaba desde el hito 24: quedaba
+  en la conversación si antes se le había preguntado «¿qué recuerdas de mí?». Puede llevarse alguna respuesta de más; nunca lo que dijo la persona.

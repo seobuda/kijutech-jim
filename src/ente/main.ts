@@ -14,15 +14,18 @@ import { Product } from './product';
 import { VoiceSpeaker } from '../chat/voice';
 import { PushToTalk } from '../chat/mic';
 import { HandsFree } from '../chat/handsfree';
+import { oido } from '../chat/oido';
 import { Entity, type EnteExpression } from './entity';
 import { Panel } from './panel';
 import { Gallery } from './gallery';
-import { Favorites, PriceWatch, Sheet } from './becario';
+import { Favorites, offerNotifications, PriceWatch, Sheet } from './becario';
 import { Avisos } from './avisos';
 import { Cuaderno, mideFluidez } from './cuaderno';
 import { FocusTimer } from './timer';
 import { EnteTalk } from './talk';
 import { Corro } from './corro';
+import { Bolsillo } from './inventos/bolsillo';
+import { Inventos } from './inventos/inventos';
 import { setupMotion } from './motion';
 import { setupMood } from './mood';
 import { FaceTracker, type HandGesture } from './face';
@@ -48,6 +51,7 @@ onSessionExpired(async () => {
   const c = await showPinScreen();
   if (!cuenta || c.id === cuenta.id) return;
   // ha entrado otra persona: nada de lo que había aquí es suyo
+  inventos.olvida();
   cosas.vacia();
   location.reload();
   await new Promise(() => undefined);
@@ -124,6 +128,46 @@ async function ensureCamera(): Promise<string | null> {
 // ayudantes, representaciones y mapa de ideas
 const corro = new Corro({ stage, entity, speaker, sfx, sheet, shape: (s) => talk.shape(s), onChange: () => renderFichas() });
 talk.corro = corro;
+// las herramientas: el ente se convierte en lo que se le pide
+let notaTimer = 0;
+const inventos = new Inventos({
+  stage,
+  entity,
+  sfx,
+  shape: (s) => talk.shape(s),
+  di: (t) => void talk.dice(t),
+  escribe: (t) => {
+    clearTimeout(notaTimer);
+    subtitle.textContent = t;
+    notaTimer = window.setTimeout(() => inventos.visible && subtitle.textContent === t && (subtitle.textContent = ''), 4500);
+  },
+  ocupado: () => talk.busy || talk.diciendo || entity.mode === 'escuchando',
+  respondiendo: () => talk.busy,
+  pregunta: (m) => talk.notify(m, 'herramienta'),
+  noAvises: (de, texto) => avisos.quitaDe(de, texto),
+  avisa: (texto, minutos, cadaDia, de) => {
+    const r = avisos.add(texto, '', minutos, { de, ...(cadaDia && { repite: 'dia' }) });
+    offerNotifications(stage, avisos);
+    return `Te aviso ${cadaDia ? 'cada día ' : ''}a las ${new Date(r.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+  },
+  documento: (titulo, texto) => sheet.showDocument(titulo, texto),
+  interrumpe: () => talk.interrupt(),
+  onChange: () => renderFichas(),
+});
+talk.inventos = inventos;
+const bolsillo = new Bolsillo({
+  abre: (id) => inventos.saca(id),
+  cambia: (id, c) => {
+    if (!c) avisos.quitaDe(id);
+    inventos.apunta(id, c);
+  },
+  pide: (t) => void talk.send(t),
+  escribe: () => {
+    bandejaAbierta(true, true);
+    input.value = 'Hazme ';
+  },
+});
+inventos.bolsillo = bolsillo;
 const recuerdos = new Recuerdos({
   corro,
   say: (t) => (subtitle.textContent = t),
@@ -164,7 +208,7 @@ function contextLine(): string {
     parts.push(`temporizador${timer.info.etiqueta ? ` "${timer.info.etiqueta}"` : ''}: quedan ${left} de ${timer.info.minutos} min`);
   }
   const co = corro.describe();
-  parts.push(co || `tu forma: ${entity.shapeKind}`);
+  parts.push(co || inventos.describe() || `tu forma: ${entity.shapeKind}`);
   if (panel.kind === 'lista' && panel.items.length) parts.push(`lista en pantalla con ${panel.done.size}/${panel.items.length} tachados`);
   const gal = gallery.describe();
   if (gal) parts.push(gal);
@@ -223,7 +267,7 @@ talk.extras = {
 const life = new Life({
   entity,
   sfx,
-  canAct: () => authenticated && !talk.busy && (entity.mode === 'reposo' || handsFree.enabled) && !corro.visible && entity.userLevel === 0 && !ambient.on && !games.playing && !photo.open,
+  canAct: () => authenticated && !talk.busy && (entity.mode === 'reposo' || handsFree.enabled) && !corro.visible && !inventos.ocupa && !talk.diciendo && entity.userLevel === 0 && !ambient.on && !games.playing && !photo.open,
   canTransform: () => entity.shapeKind === 'orbe' && !panel.kind && !timer.running,
   transform: (e) => talk.shape(e ? { kind: 'emoji', emoji: e } : { kind: 'orbe' }),
   onGreet: () => {
@@ -234,6 +278,7 @@ const life = new Life({
 // --- Tocarlo ---
 entity.onTouch = (ev) => {
   life.touch();
+  if (ev.type === 'tap' && inventos.tocaCuerpo(ev.y)) return;
   const y01 = ev.y / Math.max(1, stage.clientHeight);
   switch (ev.type) {
     case 'tap': {
@@ -485,6 +530,24 @@ const api = {
     return { list: avisos.list.map((r) => ({ ...r })), pushActive: avisos.pushActive, ...avisos.stats };
   },
   corroCtl: corro,
+  inventosCtl: inventos,
+  bolsilloCtl: bolsillo,
+  /** la herramienta abierta */
+  get invento() {
+    return {
+      visible: inventos.visible,
+      id: inventos.id,
+      nombre: inventos.nombre,
+      vista: inventos.visible ? inventos.v : null,
+      estado: inventos.estado,
+      puedeDeshacer: inventos.puedeDeshacer,
+      obra: inventos.obra,
+      zona: inventos.zona,
+      pendientes: inventos.guardado.pendientes,
+      ...inventos.stats,
+      ...inventos.guardado.stats,
+    };
+  },
   recuerdosCtl: recuerdos,
   get cuenta() {
     return cuenta;
@@ -524,6 +587,7 @@ const api = {
   speaker,
   focusTimer: timer,
   audio: getAudioContext,
+  oido,
 };
 declare global {
   interface Window {
@@ -568,7 +632,7 @@ showPinScreen().then(async (c) => {
   entity.setExpression('alegre');
   setTimeout(() => entity.setExpression('neutral'), 1600);
   if (isDebug) mountDebug();
-  restoreState();
+  restoreState(inventos.restaura(c.id));
 });
 // la primera vez: qué es y por dónde empezar (las pruebas automáticas no la ven salvo que la pidan con ?bienvenida)
 const pide = (q: string) => !isDebug && (!navigator.webdriver || new URLSearchParams(location.search).has(q));
@@ -592,13 +656,16 @@ document.addEventListener('visibilitychange', async () => {
 const cuaderno = new Cuaderno();
 /** Sale de la cuenta y no deja nada suyo en este móvil. */
 async function salir() {
+  await inventos.guardado.sube();
   await cosas.sube();
   await avisos.olvidaMovil();
   await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
+  inventos.olvida();
   cosas.vacia();
   location.reload();
 }
 const hojaCuenta = new HojaCuenta(async () => {
+  inventos.olvida();
   cosas.vacia();
   location.reload();
 });
@@ -654,6 +721,7 @@ const product = new Product(stage, {
     timer.cancel();
     panel.clear();
     corro.recoger();
+    inventos.recoge();
     document.getElementById('tu')!.textContent = '';
     void entity.transform({ kind: 'orbe' });
   },
@@ -663,11 +731,12 @@ const product = new Product(stage, {
 });
 
 /** Lo que había antes de que el sistema recargara la app: el foco en marcha o la lista. */
-function restoreState() {
+function restoreState(conHerramienta = false) {
   const r = timer.restore();
   if (r === 'running') {
     entity.setTimerFraction(timer.remainingMs / Math.max(1, (timer.info?.minutos ?? 1) * 60_000));
-    void entity.transform({ kind: 'reloj' }).then(() => talk.placeTimer());
+    if (conHerramienta) talk.placeTimer();
+    else void entity.transform({ kind: 'reloj' }).then(() => talk.placeTimer());
     return;
   }
   if (r) {
@@ -677,6 +746,7 @@ function restoreState() {
       'temporizador',
     );
   }
+  if (conHerramienta) return;
   if (panel.restore()) void entity.transform({ kind: 'lista' });
   else corro.restaurar();
 }
@@ -724,12 +794,19 @@ escribirBtn.addEventListener('click', () => {
   bandejaAbierta(bandeja.hidden === true, true);
 });
 for (const id of ['foto', 'ajustes']) document.getElementById(id)!.addEventListener('click', () => bandejaAbierta(false));
+document.getElementById('herramientas')!.addEventListener('click', () => {
+  if (!authenticated) return;
+  bandejaAbierta(false);
+  void bolsillo.ver();
+});
 
 // --- Ideas según lo que hay en pantalla ---
 const fichas = document.getElementById('fichas')!;
 let fichasClave = '';
 function renderFichas() {
   const di = (texto: string) => () => void sendMaybeWithPhoto(texto);
+  // si se recogió una herramienta para hacer otra cosa, se vuelve a ella con un toque
+  const volverA: [string, () => void][] = inventos.recogida ? [[`Volver a ${inventos.recogida.length > 22 ? `${inventos.recogida.slice(0, 21).trim()}…` : inventos.recogida}`, () => inventos.vuelve()]] : [];
   let lista: [string, () => void][] = [];
   if (!authenticated || talk.busy) lista = [];
   else if (corro.modo === 'mapa')
@@ -753,15 +830,18 @@ function renderFichas() {
         void talk.shape({ kind: 'orbe' });
         talk.notify(`[Aviso automático] El usuario ha terminado la tarea antes de tiempo, a los ${min} min.`, 'temporizador');
       }],
+      ...volverA,
     ];
-  else if (entity.shapeKind === 'orbe' && !panel.kind)
+  else if (entity.shapeKind === 'orbe' && !panel.kind && !inventos.ocupa)
     lista = [
-      ['Vamos a pensar', di('Vamos a pensar')],
-      ['25 minutos', di('Pon un foco de 25 minutos, empieza ya')],
-      ['Ayudantes', () => {
-        bandejaAbierta(true, true);
-        input.value = 'Reparte entre tus ayudantes: ';
-      }],
+      ...(volverA.length ? volverA : [['Vamos a pensar', di('Vamos a pensar')] as [string, () => void]]),
+      ['Herramientas', () => void bolsillo.ver()],
+      ...(volverA.length
+        ? []
+        : [['Ayudantes', () => {
+            bandejaAbierta(true, true);
+            input.value = 'Reparte entre tus ayudantes: ';
+          }] as [string, () => void]]),
     ];
   const clave = lista.map(([t]) => t).join('|');
   if (clave === fichasClave) return;
@@ -849,7 +929,7 @@ const mic = new PushToTalk({
 const talkBtn = document.getElementById('conversar') as HTMLButtonElement;
 let prevLevel = 0;
 const handsFree = new HandsFree({
-  canListen: () => !talk.busy && performance.now() - talk.lastIdleAt > 500,
+  canListen: () => !talk.busy && !talk.diciendo && performance.now() - talk.lastIdleAt > 500,
   isMusic: () => ambient.on,
   onState: (s) => {
     talkBtn.classList.toggle('activo', s !== 'apagado');

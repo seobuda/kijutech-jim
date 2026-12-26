@@ -4,6 +4,7 @@
 // iOS Safari graba en audio/mp4; Chrome/Android en audio/webm.
 
 import { setAudioSession } from '../audio';
+import { oido } from './oido';
 import { apiFetch } from './session';
 
 const TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
@@ -23,6 +24,11 @@ export async function transcribe(blob: Blob): Promise<string> {
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || `Error ${r.status}`);
   return String(data.texto ?? '').trim();
+}
+
+/** El texto de lo que se acaba de decir: el que se ha ido sacando sobre la marcha o, si no, el de la grabación. */
+export async function escrito(alVuelo: Promise<string | null>, blob: Blob): Promise<string> {
+  return (await alVuelo) || transcribe(blob);
 }
 
 export function pickMimeType(): string | undefined {
@@ -133,6 +139,7 @@ export class PushToTalk {
   }
 
   private releaseStream() {
+    oido.suelta();
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = null;
     setAudioSession('playback');
@@ -144,7 +151,9 @@ export class PushToTalk {
     let stream: MediaStream;
     try {
       this.setState('recording'); // feedback inmediato mientras se concede el permiso
+      oido.prepara();
       stream = await this.getStream();
+      await oido.engancha(stream);
     } catch (err) {
       this.setState('idle');
       const name = (err as DOMException)?.name;
@@ -163,6 +172,7 @@ export class PushToTalk {
     };
     this.recorder.onstop = () => void this.finish();
     this.recorder.start(250);
+    oido.empieza();
     this.maxTimer = window.setTimeout(() => this.stop(), MAX_MS);
   }
 
@@ -181,10 +191,12 @@ export class PushToTalk {
     const type = (this.recorder?.mimeType || this.chunks[0]?.type || 'audio/webm').split(';')[0];
     const blob = new Blob(this.chunks, { type });
     this.recorder = null;
+    const vale = !this.cancelled && blob.size >= MIN_BYTES;
+    const alVuelo = vale ? oido.termina() : null;
     // se suelta el micrófono al terminar: con él abierto iOS baja el volumen de la voz del ente
     this.releaseStream();
     if (this.cancelled) return this.setState('idle');
-    if (blob.size < MIN_BYTES) {
+    if (!alVuelo) {
       this.setState('idle');
       return this.o.onError('Mantén pulsado el botón mientras hablas');
     }
@@ -193,7 +205,7 @@ export class PushToTalk {
     this.stats.lastMime = type;
     this.stats.lastBytes = blob.size;
     try {
-      const text = await transcribe(blob);
+      const text = await escrito(alVuelo, blob);
       this.stats.lastText = text;
       this.setState('idle');
       if (text) this.o.onText(text);

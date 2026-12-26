@@ -64,7 +64,13 @@ test.describe('Hito 25: formas en color y escenas con órbitas', () => {
     await page.screenshot({ path: `${SHOTS}/h25-solar-a-medias.png` });
     await page.waitForTimeout(2000);
     const a = await page.screenshot({ path: `${SHOTS}/h25-solar-1.png` });
+    // los planetas giran y se tapan: cuenta el mejor de varios momentos
     const n = await tonos(page);
+    for (let i = 0; i < 4; i++) {
+      await page.waitForTimeout(500);
+      const m = await tonos(page);
+      for (const c of ['rojo', 'amarillo', 'azul'] as const) n[c] = Math.max(n[c], m[c]);
+    }
     for (const c of ['rojo', 'amarillo', 'azul'] as const) expect(n[c], c).toBeGreaterThan(200);
     await page.waitForTimeout(4000);
     const b = await page.screenshot({ path: `${SHOTS}/h25-solar-2.png` });

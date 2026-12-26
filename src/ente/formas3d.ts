@@ -3,6 +3,8 @@
 // como en shapes.ts, porque los dibuja la capa 2D.
 import { escena } from './escenas';
 import { deHex, empaca, luzDe, Nube, rnd, siembra, TAU, TIPO, type Rgb } from './nube';
+import { formaInvento } from './inventos/formas';
+import { medidas } from './inventos/cuerpos';
 import type { Rejilla, Shape } from './shapes';
 
 export type EstadoForma = 'calma' | 'escucha' | 'piensa' | 'busca';
@@ -29,7 +31,7 @@ interface Elipsoide {
 }
 
 /** Superficie de una unión de elipsoides (sin los puntos que quedan dentro de otro). */
-function elipsoides(L: Elipsoide[], n: number, k: number): Nube {
+export function elipsoides(L: Elipsoide[], n: number, k: number): Nube {
   const nube = new Nube(n);
   const area = L.map((e) => ((((e.r[0] * e.r[1]) ** 1.6 + (e.r[0] * e.r[2]) ** 1.6 + (e.r[1] * e.r[2]) ** 1.6) / 3) ** (1 / 1.6)) * (e.d ?? 1));
   const color = L.map((e) => (e.color ? empaca(luzDe(deHex(e.color))) : 0));
@@ -106,7 +108,7 @@ function nudo(n: number, k: number) {
 }
 
 /** Un núcleo con ojos y dos anillos que giran a su alrededor: está trabajando. */
-function busca(n: number, k: number) {
+export function busca(n: number, k: number) {
   const nube = new Nube(n);
   const nucleo = elipsoides([{ c: [0, 0, 0], r: [0.62, 0.62, 0.62] }], Math.round(n * 0.6), k);
   nube.datos.set(nucleo.datos);
@@ -123,7 +125,7 @@ function busca(n: number, k: number) {
 }
 
 /** Reloj de arena: la de arriba baja y la de abajo sube con el tiempo que queda (uniforme `frac`). */
-function arena(n: number, k: number) {
+export function arena(n: number, k: number) {
   const nube = new Nube(n);
   const R = (y: number) => 0.07 + 0.66 * Math.sin(Math.min(1, Math.abs(y) / 1.02) * 2.05) ** 1.25;
   while (!nube.llena) {
@@ -199,7 +201,7 @@ function distancias(m: Rejilla) {
 /** Una silueta plana (emoji, texto, dibujo) convertida en volumen: se abomba según la distancia al
  *  borde y cada punto se queda con el color del original, hecho luz. `tono` lo tiñe todo de un color.
  *  En los dibujos lo blanco no tiene color propio: es del color del ente, como los textos. */
-function relieve(m: Rejilla, n: number, k: number, tipo: 'figura' | 'dibujo' | 'texto', tono?: string): { nube: Nube; fondo: number } {
+export function relieve(m: Rejilla, n: number, k: number, tipo: 'figura' | 'dibujo' | 'texto', tono?: string): { nube: Nube; fondo: number } {
   const { res, f } = m;
   const hinchado = tipo === 'figura';
   const fijo = tono ? deHex(tono) : null;
@@ -297,6 +299,11 @@ export function forma3d(shape: Shape, estado: EstadoForma, n: number): Forma3D {
       return sale(arena(n, k), { x: 0, y: -R * 0.42, z: R * 0.62, scale: 0.85 }, 0.35, pt);
     case 'marco':
       return sale(marco(n, shape.spec.w / 200, shape.spec.h / 200), { x: 0, y: -shape.spec.h / 2 - 10, z: 26, scale: 0.72 }, 0, 6.6);
+    case 'invento': {
+      const m = medidas(shape.spec.cuerpo, shape.spec.w, shape.spec.caja);
+      Object.assign(m.ojos, shape.eyes);
+      return formaInvento(shape.spec.cuerpo, m, n, shape.rejilla);
+    }
     case 'escena': {
       const { nube, centro } = escena(shape.spec.escena, n, k);
       return sale(nube, { ...shape.eyes, z: centro * 94 }, 0.45, 5.4);

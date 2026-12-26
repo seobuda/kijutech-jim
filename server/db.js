@@ -132,6 +132,33 @@ const PASOS = [
      .map((t) => `alter table ${t} enable row level security; alter table ${t} force row level security;
    create policy solo_lo_suyo on ${t} using (persona_id = nullif(current_setting('app.persona', true), '')::uuid);`)
      .join('\n   ')}`,
+
+  // 3: los inventos, las herramientas que el ente monta a cada persona (docs/inventos/contrato.md).
+  // `json` y no `jsonb`: el orden de los campos importa (al enseñar una fila se coge el primero) y jsonb lo cambia
+  `create table inventos (
+     persona_id uuid not null references personas on delete cascade,
+     id uuid not null default gen_random_uuid(),
+     nombre text not null,
+     icono text not null default '',
+     resumen text not null default '',
+     spec json not null,
+     estado json not null,
+     fijado boolean not null default false,
+     version int not null default 1,
+     creado timestamptz not null default now(),
+     usado timestamptz not null default clock_timestamp(),
+     primary key (persona_id, id)
+   );
+   create index inventos_usado on inventos (persona_id, usado);
+   alter table inventos enable row level security;
+   alter table inventos force row level security;
+   create policy solo_lo_suyo on inventos using (persona_id = nullif(current_setting('app.persona', true), '')::uuid);`,
+  // 4: de dónde sale cada invento, y qué se aprende de ellos. `contadores` es de todos y no lleva nada de nadie: solo
+  // cuántas veces se ha sacado, usado o dejado cada herramienta del almacén, y en qué tropieza el taller.
+  `alter table inventos add column origen text not null default '';
+   alter table inventos add column pedido text not null default '';
+   alter table inventos add column notado int not null default 0;
+   create table contadores (clave text primary key, n int not null default 0);`,
 ];
 
 // El rol es de todo el servidor de PostgreSQL y no va en las copias: se asegura en cada arranque.

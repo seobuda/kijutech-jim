@@ -117,7 +117,7 @@ export function sincronizar(req, res) {
     const enviados = new Set(d.recordatorios.filter((r) => r.enviado).map((r) => r.id));
     d.recordatorios = b.recordatorios
       .slice(0, MAX_REMINDERS)
-      .map((r) => ({ id: short(r?.id, 40), texto: short(r?.texto, 160), at: Number(r?.at), enviado: enviados.has(short(r?.id, 40)) || !!r?.hecho }))
+      .map((r) => ({ id: short(r?.id, 40), texto: short(r?.texto, 160), at: Number(r?.at), enviado: enviados.has(short(r?.id, 40)) || !!r?.hecho, ...(r?.repite === 'dia' && { repite: 'dia' }) }))
       .filter((r) => r.id && r.texto && Number.isFinite(r.at) && r.at > now - 86_400_000);
   }
   if (Array.isArray(b.vigilados)) {
@@ -186,16 +186,41 @@ async function push(id, d, payload, guardar = true) {
 }
 
 const fmt = (n, moneda) => formatPrecio(n, moneda);
-const horaDe = (at) => new Date(at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: process.env.SEARCH_TIMEZONE || 'Europe/Madrid' });
+const ZONA = process.env.SEARCH_TIMEZONE || 'Europe/Madrid';
+const horaDe = (at) => new Date(at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: ZONA });
+
+/** El de cada día, con el móvil cerrado: al enviarlo queda puesto el siguiente, con el mismo id que le pondría el móvil. */
+function siguiente(d, r, now) {
+  if (r.repite !== 'dia') return;
+  const serie = r.id.slice(0, r.id.lastIndexOf('.') + 1);
+  let n = Number(r.id.slice(serie.length));
+  let at = r.at;
+  do {
+    at = otroDia(at);
+    n++;
+  } while (at <= now);
+  const id = serie + n;
+  if (!d.recordatorios.some((x) => x.id === id)) d.recordatorios.push({ id, texto: r.texto, at, enviado: false, repite: 'dia' });
+  // si lleva días sin abrirla, al volver solo se cuenta el último
+  d.pendientes = d.pendientes.filter((p) => !p.id.startsWith(serie));
+}
+/** El mismo reloj, un día después (también si esa noche cambia la hora). */
+function otroDia(at) {
+  const reloj = (t) => new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: ZONA });
+  const min = (t) => Number(reloj(t).slice(0, 2)) * 60 + Number(reloj(t).slice(3));
+  const t = at + 86_400_000;
+  return t - ((min(t) - min(at) + 2160) % 1440 - 720) * 60_000;
+}
 
 async function tick() {
   const now = Date.now();
   for (const [id, d] of Object.entries(db.dispositivos)) {
     if (!personas.get(d.persona)?.activa) continue;
-    for (const r of d.recordatorios) {
+    for (const r of [...d.recordatorios]) {
       if (r.enviado || r.at > now) continue;
       r.enviado = true;
       stats.recordatorios++;
+      siguiente(d, r, now);
       await push(id, d, {
         tipo: 'recordatorio',
         id: r.id,

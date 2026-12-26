@@ -23,11 +23,33 @@ export const PRICES = {
   vozTextOut: num(process.env.PRICE_VOZ_TEXT_OUT, 2.4),
   vozAudioOut: num(process.env.PRICE_VOZ_AUDIO_OUT, 20),
   sttPerMin: num(process.env.PRICE_STT_MIN, 0.006),
+  // transcribir mientras se habla (gpt-live-transcribe)
+  sttVivoPerMin: num(process.env.PRICE_STT_VIVO_MIN, 0.017),
   // búsqueda web: dólares por búsqueda
   search: num(process.env.PRICE_SEARCH, 0.01),
   // text-embedding-3-small
   vector: num(process.env.PRICE_VECTOR, 0.02),
 };
+
+// Otros modelos (el taller de los inventos puede usar uno más capaz): entrada, salida y caché leída.
+// El de la conversación va con PRICE_CLAUDE_IN y PRICE_CLAUDE_OUT.
+const MODELOS = {
+  'claude-haiku-5-5': [0.1, 0.5, 0.01],
+  'claude-haiku-4-5': [1, 5, 0.1],
+  'claude-sonnet-5-6': [2, 10, 0.1],
+  'claude-sonnet-5-5': [2, 10, 0.1],
+  'claude-sonnet-5': [2, 10, 0.2],
+  'claude-opus-5-6': [4, 20, 0.2],
+  'claude-opus-5-5': [4, 20, 0.2],
+  'claude-opus-5': [5, 25, 0.5],
+  'claude-fable-5-2': [8, 40, 0.2],
+};
+const PROPIO = process.env.CLAUDE_MODEL || 'claude-haiku-5-5';
+function precio(modelo) {
+  if (!modelo || modelo === PROPIO) return [PRICES.claudeIn, PRICES.claudeOut, PRICES.claudeIn * 0.1];
+  // uno que no está en la lista se cuenta como caro: mejor quedarse corto de gasto que pasarse
+  return MODELOS[modelo] ?? MODELOS['claude-opus-5'];
+}
 
 export const LIMITS = {
   // presupuesto por persona y día (dólares estimados); 0 = sin límite
@@ -47,6 +69,10 @@ export const LIMITS = {
     cuaderno: 20,
     memoria: 90,
     cosas: 60,
+    // el estado de una herramienta se guarda según se toca
+    inventos: num(process.env.RATE_INVENTOS_MIN, 120),
+    // montar o cambiar una
+    taller: num(process.env.RATE_TALLER_MIN, 6),
   },
 };
 
@@ -93,13 +119,14 @@ export async function cargaUso() {
   if (dia.day === today()) Object.assign(global, dia, { sessions: new Set(sessions) });
 }
 
-export function recordClaude(persona, usage = {}) {
+export function recordClaude(persona, usage = {}, modelo = '') {
+  const [entrada, salida, leida] = precio(modelo);
   const inp = usage.input_tokens ?? 0;
   const out = usage.output_tokens ?? 0;
   const cr = usage.cache_read_input_tokens ?? 0;
   const cw = usage.cache_creation_input_tokens ?? 0;
   const searches = usage.server_tool_use?.web_search_requests ?? 0;
-  const usd = (inp * PRICES.claudeIn + cw * PRICES.claudeIn * 1.25 + cr * PRICES.claudeIn * 0.1 + out * PRICES.claudeOut) / 1e6 + searches * PRICES.search;
+  const usd = (inp * entrada + cw * entrada * 1.25 + cr * leida + out * salida) / 1e6 + searches * PRICES.search;
   add(persona, { claudeIn: inp, claudeOut: out, cacheRead: cr, cacheWrite: cw, searches, usd });
 }
 
@@ -119,6 +146,10 @@ export function recordVector(persona, tokens) {
 
 export function recordStt(persona, seconds) {
   add(persona, { sttSec: seconds, stt: 1, usd: (seconds / 60) * PRICES.sttPerMin });
+}
+
+export function recordSttVivo(persona, seconds) {
+  add(persona, { sttSec: seconds, stt: 1, usd: (seconds / 60) * PRICES.sttVivoPerMin });
 }
 
 export function recordChat(persona) {

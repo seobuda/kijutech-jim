@@ -3,7 +3,8 @@
 // Si un punto trae color propio, esa luz se vuelve de su color y el contorno sigue siendo del ente.
 // Aquí solo se dibuja; quién es, qué mira y qué hace lo decide entity.ts.
 import { esfera, type Forma3D } from './formas3d';
-import { F, mezclaColor, PLANO, situa, TIPO } from './nube';
+import { dinCero, type Din } from './inventos/cuerpos';
+import { F, mezclaColor, PICADO, PLANO, situa, TIPO } from './nube';
 
 export const PUNTOS = 12000;
 const POLVO = 240;
@@ -46,11 +47,15 @@ export interface Escena {
   fill: number[];
   movimiento: number;
   sats: SateliteGL[];
+  /** lo que se mueve en el cuerpo de una herramienta */
+  din: Din;
+  /** cuánto vuelan los puntos al cambiar de forma (1 = estallido) */
+  vuelo: number;
 }
 
 const VS = `precision highp float;
 attribute vec3 a0,n0,a1,n1;attribute vec4 e0,e1;attribute vec2 s;
-uniform vec2 res,cen;uniform float esc,pt,dpr,t,mx,wave,yaw,pitch,luz,caos,visto,frac,tg,mov,ot;
+uniform vec2 res,cen;uniform float esc,pt,dpr,t,mx,wave,yaw,pitch,luz,caos,visto,frac,tg,mov,ot,niv,cae,vuelo;uniform vec4 bal;uniform vec2 eje,vaso,rueda;uniform float mon[8];uniform float suelo;
 uniform vec3 key,fill,alerta,ptr;uniform vec3 onda[3];
 varying vec3 vc;varying float vg;
 bool es(float k,float v){return abs(k-v)<.5;}
@@ -60,17 +65,32 @@ vec3 giray(vec3 p,float a){float c=cos(a),q=sin(a);return vec3(p.x*c+p.z*q,p.y,-
 vec3 giraz(vec3 p,float a){float c=cos(a),q=sin(a);return vec3(p.x*c-p.y*q,p.x*q+p.y*c,p.z);}
 vec4 suelta(float v){return vec4(floor(v/262144.),mod(floor(v/4096.),64.),mod(floor(v/64.),64.),mod(v,64.))/63.;}
 // puntos que orbitan (igual que situa() en nube.ts): de sus datos de órbita a posición y normal
-void situa(inout vec3 a,inout vec3 n,float k){
- if(k<9.5)return;
+void situa(inout vec3 a,inout vec3 n,inout vec4 e){
+ float k=e.z;if(k<9.5)return;
+ // herramientas: balanza, montones, medidor y dado (igual que situaInvento() en nube.ts)
+ if(k>12.5){
+  float i=e.y;e.y=0.;
+  if(es(k,13.)){a.y-=eje.x;a=giraz(a,bal.x);a.y+=eje.x;n=giraz(n,bal.x);}
+  else if(k<15.5){
+   float l=a.x<0.?-1.:1.;
+   if(es(k,15.)){float c=l<0.?bal.y:bal.z;vec3 o=vec3(l*bal.w,eje.y,0.);a=o+(a-o)*c;e.x*=clamp(c*10.,0.,1.);}
+   a.x+=l*bal.w*(cos(bal.x)-1.);a.y+=l*bal.w*sin(bal.x);
+  }
+  else if(es(k,16.)){float h=mon[int(i+.5)];if(a.y<=1.)e.x*=min(1.,h*6.);a.y=suelo+(a.y<=1.?a.y*h:h+a.y-1.);}
+  else if(es(k,17.)){float h=niv*1.08-.04;e.x*=1.-smoothstep(h-.02,h+.02,i+.016*mov*sin(a.x*5.+t*2.2));}
+  else if(es(k,18.)){float h=niv*1.86-.93;float r=sqrt(max(0.,1.-h*h))*.93;a=vec3(a.x*vaso.x*r,h*vaso.y-a.z*r*vaso.y*.17+.022*mov*sin(a.x*6.+t*2.2),a.z*vaso.x*r);e.x*=step(.01,niv);}
+  else{a=girax(giraz(girax(a,rueda.x),rueda.y),${PICADO});n=girax(giraz(girax(n,rueda.x),rueda.y),${PICADO});}
+  return;
+ }
  if(es(k,12.)){a=girax(giray(a,ot*.12),${PLANO});n=vec3(0.,0.,1.);return;}
  if(es(k,10.))a=giray(a,ot*.6);
  float h=n.y+ot*n.z,r=n.x;n=es(k,11.)?vec3(0.,.5,.87):girax(normalize(a+1e-5),${PLANO});
  a=girax(a+vec3(cos(h),0.,sin(h))*r,${PLANO});
 }
 void main(){
- vec3 A0=a0,N0=n0,A1=a1,N1=n1;situa(A0,N0,e0.z);situa(A1,N1,e1.z);
+ vec3 A0=a0,N0=n0,A1=a1,N1=n1;vec4 E0=e0,E1=e1;situa(A0,N0,E0);situa(A1,N1,E1);
  float m=smoothstep(s.x*.45,s.x*.45+.55,mx);
- vec3 p=mix(A0,A1,m),n=normalize(mix(N0,N1,m)+1e-4);vec4 e=mix(e0,e1,m);
+ vec3 p=mix(A0,A1,m),n=normalize(mix(N0,N1,m)+1e-4);vec4 e=mix(E0,E1,m);
  vec4 c0=suelta(e0.w),c1=suelta(e1.w);float ca=mix(c0.a,c1.a,m);vec3 cc=(c0.rgb*c0.a*(1.-m)+c1.rgb*c1.a*m)/max(ca,.001);
  float k=m<.5?e0.z:e1.z;float b=sin(m*3.1416);
  vec2 px;float f=1.;float vis=1.;float peso=e.x;float tin=max(e.y,0.);
@@ -78,11 +98,11 @@ void main(){
  if(polvo){
   px=vec2(fract(p.x+sin(t*.05+s.x*20.)*.02-yaw*.05*s.y),fract(p.y-t*.006*(.5+s.x)-pitch*.05*s.y))*res;
  }else{
-  p+=normalize(p+vec3(s.x-.5,s.y-.5,.1))*b*(.25+.7*s.y*s.y);
+  p+=normalize(p+vec3(s.x-.5,s.y-.5,.1))*b*(.25+.7*s.y*s.y)*vuelo;
   p+=vec3(sin(s.x*91.+t*9.),cos(s.y*77.-t*8.),sin((s.x+s.y)*50.))*caos*(.35+1.3*s.x);
   p*=1.+.018*mov*sin(t*1.3);p+=n*.02*mov*sin(t*1.1+p.x*4.+p.y*3.);
   p.xz*=1.+wave*(.07*sin(p.y*8.-t*7.)+.035*sin(p.y*15.+t*9.));
-  if(es(k,2.)){p.y=.05-fract(s.x+t*.55)*1.0*.9;peso*=step(.002,frac);}
+  if(es(k,2.)){p.y=.05-fract(s.x+t*.55)*1.0*.9;peso*=step(.002,frac)*cae;}
   if(es(k,6.)){peso*=smoothstep(frac+.015,frac-.015,tin);tin=.0;}
   if(es(k,7.)){float g=(1.-frac);peso*=smoothstep(g+.015,g-.015,tin);tin=.5;}
   if(es(k,4.)){float r=length(p.xy);p.z+=.10*sin(r*13.+t*5.)*mov;peso*=.45+.75*smoothstep(-.2,1.,sin(r*13.+t*5.));p.xy*=1.+wave*.10*sin(r*9.+t*12.);}
@@ -132,6 +152,8 @@ export class Cuerpo {
   private t = 0;
   /** tiempo de las órbitas: se acumula, para que cambiar de ritmo no las haga saltar */
   private ot = 0;
+  private din: Din = dinCero();
+  private vuelo = 1;
   private vivo = false;
 
   /** null si el navegador no tiene WebGL (entonces el ente se dibuja en 2D). */
@@ -187,7 +209,7 @@ export class Cuerpo {
     if (!g.getProgramParameter(p, g.LINK_STATUS) && !g.isContextLost()) throw new Error(g.getProgramInfoLog(p) ?? 'programa');
     this.p = p;
     g.useProgram(p);
-    for (const n of ['res', 'cen', 'esc', 'pt', 'dpr', 't', 'mx', 'wave', 'yaw', 'pitch', 'luz', 'caos', 'visto', 'frac', 'tg', 'mov', 'ot', 'key', 'fill', 'alerta', 'ptr', 'onda']) this.u[n] = g.getUniformLocation(p, n);
+    for (const n of ['res', 'cen', 'esc', 'pt', 'dpr', 't', 'mx', 'wave', 'yaw', 'pitch', 'luz', 'caos', 'visto', 'frac', 'tg', 'mov', 'ot', 'niv', 'cae', 'vuelo', 'bal', 'eje', 'vaso', 'rueda', 'mon', 'suelo', 'key', 'fill', 'alerta', 'ptr', 'onda']) this.u[n] = g.getUniformLocation(p, n);
     for (const n of ['a0', 'n0', 'e0', 'a1', 'n1', 'e1', 's']) {
       this.a[n] = g.getAttribLocation(p, n);
       g.enableVertexAttribArray(this.a[n]);
@@ -267,14 +289,18 @@ export class Cuerpo {
       const m = x * x * (3 - 2 * x);
       const o = i * F;
       for (let j = 0; j < 8; j++) out[o + j] = a.datos[o + j] + (z.datos[o + j] - a.datos[o + j]) * m;
-      const [pa, pz] = [situa(a.datos, o, this.ot), situa(z.datos, o, this.ot)];
+      const [pa, pz] = [situa(a.datos, o, this.ot, this.din), situa(z.datos, o, this.ot, this.din)];
       if (pa || pz) for (let j = 0; j < 6; j++) out[o + j] = (pa?.[j] ?? a.datos[o + j]) * (1 - m) + (pz?.[j] ?? z.datos[o + j]) * m;
+      if (pa || pz) {
+        out[o + 6] = a.datos[o + 6] * (pa?.[6] ?? 1) * (1 - m) + z.datos[o + 6] * (pz?.[6] ?? 1) * m;
+        out[o + 7] = (pa ? 0 : a.datos[o + 7]) * (1 - m) + (pz ? 0 : z.datos[o + 7]) * m;
+      }
       const tipo = m < 0.5 ? a.datos[o + 8] : z.datos[o + 8];
       out[o + 8] = tipo >= TIPO.orbita ? TIPO.normal : tipo;
       out[o + 9] = mezclaColor(a.datos[o + 9], z.datos[o + 9], m);
       const q = [out[o] + sx - 0.5, out[o + 1] + sy - 0.5, out[o + 2] + 0.1];
       const l = Math.hypot(q[0], q[1], q[2]) || 1;
-      const b = Math.sin(m * Math.PI) * (0.25 + 0.7 * sy * sy);
+      const b = Math.sin(m * Math.PI) * (0.25 + 0.7 * sy * sy) * this.vuelo;
       for (let j = 0; j < 3; j++) out[o + j] += (q[j] / l) * b;
     }
     return { ...z, datos: out, pt: a.pt + (z.pt - a.pt) * mx, giro: a.giro + (z.giro - a.giro) * mx };
@@ -296,6 +322,8 @@ export class Cuerpo {
   pinta(o: Escena) {
     this.ot += Math.min(0.1, Math.max(0, o.t - this.t)) * o.movimiento;
     this.t = o.t;
+    this.din = o.din;
+    this.vuelo = o.vuelo;
     if (!this.vivo || !this.A || !this.Z) return;
     const { g, u } = this;
     const W = Math.round(o.w * o.dpr);
@@ -315,6 +343,16 @@ export class Cuerpo {
     g.uniform1f(u.t, o.t % 3600);
     g.uniform1f(u.mov, o.movimiento);
     g.uniform1f(u.ot, this.ot);
+    const q = o.din;
+    g.uniform1f(u.niv, q.nivel);
+    g.uniform1f(u.cae, q.cae);
+    g.uniform1f(u.vuelo, o.vuelo);
+    g.uniform4f(u.bal, q.ang, q.cargaI, q.cargaD, q.largo);
+    g.uniform2f(u.eje, q.eje, q.plato);
+    g.uniform2f(u.vaso, q.vaso[0], q.vaso[1]);
+    g.uniform2f(u.rueda, q.rueda[0], q.rueda[1]);
+    g.uniform1fv(u.mon, q.montones);
+    g.uniform1f(u.suelo, q.suelo);
     g.uniform3fv(u.key, o.key);
     g.uniform3fv(u.fill, o.fill);
     g.uniform3f(u.alerta, 1, 0.36, 0.2);

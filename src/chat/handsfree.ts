@@ -1,11 +1,13 @@
 // Modo conversación (manos libres): el micrófono queda abierto y se detecta la voz.
 // - Mientras escucha, graba de forma continua (así no se pierde el principio de la frase).
-// - Cuando hay voz y después ~1 s de silencio, envía lo grabado a /api/stt y luego al ente.
+// - Mientras hablas se va transcribiendo (oido.ts); al callar, el texto va al ente. Se espera menos si la frase
+//   está acabada y más si se ha quedado a medias. Si eso falla, se envía lo grabado a /api/stt.
 // - Mientras el ente piensa y habla, suelta el micrófono: no se oye a sí mismo y en iOS el sonido
 //   sigue saliendo por el altavoz (con el micrófono abierto, iOS lo baja o lo manda al auricular).
 import { setAudioSession } from '../audio';
 import { diag } from '../diag';
-import { pickMimeType, transcribe } from './mic';
+import { escrito, pickMimeType } from './mic';
+import { micContext, oido } from './oido';
 
 export type HandsFreeState = 'apagado' | 'escuchando' | 'oyendo' | 'enviando' | 'en-pausa';
 
@@ -27,7 +29,9 @@ const HALLUCINATIONS = /subt[ií]tulos|amara\.org|gracias por ver|suscr[ií]bete
 
 const FRAME_MS = 50;
 const ONSET_FRAMES = 3; // 150 ms de voz para empezar
-const SILENCE_END_MS = 1000; // silencio que cierra la frase
+const SILENCE_END_MS = 1000; // silencio que cierra la frase…
+const SILENCE_DONE_MS = 600; // …si ya se ve que está acabada
+const SILENCE_HALF_MS = 1700; // …si se ha quedado en «quiero que»
 const MIN_SPEECH_MS = 450; // un aplauso (~150 ms) no es una frase
 const NO_PAUSE_MS = 6000; // el habla tiene pausas; 6 s sin ninguna es música o ruido
 const MAX_UTTERANCE_MS = 30_000;
@@ -79,6 +83,7 @@ export class HandsFree {
   async enable(): Promise<boolean> {
     if (this.enabled) return true;
     this.setState('en-pausa');
+    oido.prepara();
     const ok = await this.openMic();
     if (!ok) {
       this.setState('apagado');
@@ -133,11 +138,7 @@ export class HandsFree {
       setAudioSession('playback');
       return false;
     }
-    if (!this.micCtx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      this.micCtx = new AC();
-    }
-    const ctx = this.micCtx;
+    const ctx = (this.micCtx = micContext());
     if (ctx.state !== 'running') await ctx.resume().catch(() => undefined);
     // si el sistema corta el micrófono (llamada, Siri, otra app), se intenta recuperar
     for (const track of this.stream.getAudioTracks()) track.addEventListener('ended', () => void this.recover());
@@ -145,6 +146,7 @@ export class HandsFree {
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 1024;
     this.source.connect(this.analyser);
+    await oido.engancha(this.stream);
     return true;
   }
 
@@ -165,6 +167,7 @@ export class HandsFree {
   }
 
   private closeMic() {
+    oido.suelta();
     this.source?.disconnect();
     this.source = null;
     this.analyser = null;
@@ -253,6 +256,7 @@ export class HandsFree {
       if (this.voiced >= ONSET_FRAMES) {
         this.speechStart = now - ONSET_FRAMES * FRAME_MS;
         this.lastVoice = now;
+        oido.empieza();
         this.setState('oyendo');
       } else if (now - this.windowStart > MAX_WINDOW_SILENT_MS) {
         // nadie habla: empieza una grabación nueva para no acumular silencio
@@ -265,6 +269,7 @@ export class HandsFree {
     if (this.state === 'oyendo') {
       // música (baile) o sonido sin pausas: no es alguien hablando, se descarta
       if (music || now - this.lastQuiet > NO_PAUSE_MS) {
+        oido.cancela();
         this.stats.music = (this.stats.music ?? 0) + 1;
         this.stats.discarded++;
         await this.stopRecorder(true);
@@ -273,7 +278,8 @@ export class HandsFree {
         return;
       }
       if (isVoice) this.lastVoice = now;
-      const ended = now - this.lastVoice > SILENCE_END_MS;
+      const silencio = oido.acabada() ? SILENCE_DONE_MS : oido.aMedias() ? SILENCE_HALF_MS : SILENCE_END_MS;
+      const ended = now - this.lastVoice > silencio;
       const tooLong = now - this.speechStart > MAX_UTTERANCE_MS;
       if (ended || tooLong) await this.finishUtterance(this.lastVoice - this.speechStart);
     }
@@ -283,6 +289,7 @@ export class HandsFree {
     this.finishing = true;
     const blob = await this.stopRecorder(false);
     if (!blob || speechMs < MIN_SPEECH_MS || blob.size < 1200) {
+      oido.cancela();
       this.stats.discarded++;
       this.discardsInRow++;
       this.finishing = false;
@@ -290,9 +297,10 @@ export class HandsFree {
       this.startRecorder();
       return;
     }
+    const alVuelo = oido.termina(true);
     this.setState('enviando');
     try {
-      const text = await transcribe(blob);
+      const text = await escrito(alVuelo, blob);
       this.stats.lastText = text;
       this.finishing = false;
       if (text && /[a-záéíóúñü0-9]/i.test(text) && !HALLUCINATIONS.test(text)) {

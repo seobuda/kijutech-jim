@@ -40,7 +40,12 @@ export interface Recordatorio {
   cuando: string;
   at: number;
   hecho?: boolean;
+  /** cada día a la misma hora. El id acaba en el número de día: el móvil y el servidor llaman igual a cada uno */
+  repite?: 'dia';
+  /** la herramienta que lo ha puesto */
+  de?: string;
 }
+
 
 const FIRED_KEY = 'ente-avisados';
 
@@ -87,11 +92,14 @@ export class Avisos {
     for (const r of this.pending()) this.arm(r);
     this.scheduleSync();
   }
-  add(texto: string, cuando: string, minutos = 0) {
+  add(texto: string, cuando: string, minutos = 0, extra: Pick<Recordatorio, 'repite' | 'de'> = {}) {
+    // la misma herramienta con el mismo aviso: vale el último
+    if (extra.de) this.quitaDe(extra.de, texto);
     // "AAAA-MM-DDTHH:MM" sin zona = hora local del móvil; o "dentro de N minutos" desde ahora
     const at = minutos > 0 ? Date.now() + minutos * 60_000 : new Date(cuando).getTime();
     if (minutos > 0) cuando = new Date(at).toISOString();
-    const r: Recordatorio = { id: `rec-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, texto, cuando, at };
+    const serie = `rec-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const r: Recordatorio = { id: extra.repite ? `${serie}.0` : serie, texto, cuando, at, ...extra };
     this.list.push(r);
     this.list.sort((a, b) => a.at - b.at);
     this.list = this.list.slice(-30);
@@ -107,13 +115,38 @@ export class Avisos {
     this.list = this.list.filter((x) => x.id !== r.id);
     this.persist();
   }
+  /** Los que puso una herramienta: todos, o solo los de ese texto. */
+  quitaDe(de: string, texto = '') {
+    const fuera = this.list.filter((r) => r.de === de && !r.hecho && (!texto || r.texto === texto));
+    if (!fuera.length) return;
+    for (const r of fuera) window.clearTimeout(this.timers.get(r.id));
+    this.list = this.list.filter((r) => !fuera.includes(r));
+    this.persist();
+  }
+  /** El que se repite, al cumplirse deja puesto el siguiente. */
+  private siguiente(r: Recordatorio) {
+    if (!r.repite) return;
+    const d = new Date(r.at);
+    const serie = r.id.slice(0, r.id.lastIndexOf('.'));
+    let n = Number(r.id.slice(serie.length + 1));
+    do {
+      d.setDate(d.getDate() + 1);
+      n++;
+    } while (d.getTime() <= Date.now());
+    const id = `${serie}.${n}`;
+    if (this.list.some((x) => x.id === id)) return;
+    const otro: Recordatorio = { ...r, id, at: d.getTime(), cuando: d.toISOString(), hecho: false };
+    this.list.push(otro);
+    this.list.sort((a, b) => a.at - b.at);
+    this.arm(otro);
+  }
   pending() {
     return this.list.filter((r) => !r.hecho);
   }
   describe() {
     const p = this.pending();
     if (!p.length) return '';
-    return `recordatorios: ${p.map((r, i) => `${i + 1}. ${r.texto.slice(0, 40)} (${whenText(r.at)})`).join(', ')}`;
+    return `recordatorios: ${p.map((r, i) => `${i + 1}. ${r.texto.slice(0, 40)} (${r.repite ? 'cada día, ' : ''}${whenText(r.at)})`).join(', ')}`;
   }
 
   /** Programa los temporizadores de lo pendiente (los vencidos con la app cerrada suenan ya). */
@@ -136,6 +169,7 @@ export class Avisos {
   private fire(r: Recordatorio) {
     if (r.hecho) return;
     r.hecho = true;
+    this.siguiente(r);
     this.persist();
     this.deliver(r.id, `[Aviso automático] Recordatorio: ${r.texto} (era para las ${hhmm(r.at)}).`);
   }
@@ -148,6 +182,7 @@ export class Avisos {
     const r = this.list.find((x) => x.id === id);
     if (r && !r.hecho) {
       r.hecho = true;
+      this.siguiente(r);
       this.persist();
     }
     this.stats.disparados++;
@@ -174,7 +209,7 @@ export class Avisos {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           deviceId: deviceId(),
-          recordatorios: this.list.map((r) => ({ id: r.id, texto: r.texto, at: r.at, hecho: !!r.hecho })),
+          recordatorios: this.list.map((r) => ({ id: r.id, texto: r.texto, at: r.at, hecho: !!r.hecho, ...(r.repite && { repite: r.repite }) })),
           vigilados: this.watch.list,
         }),
       });
