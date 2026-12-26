@@ -604,3 +604,8 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Oca**: la cárcel está en la 52; el pozo dura hasta que pase otro o tres turnos.
 - **La semilla del dado va en la partida**: deshacer y volver a tirar da lo mismo.
 - **Con dos móviles, el turno del ente lo juega el que acaba de mover**; si no lo hace en 3–4,5 s, el otro. Nadie tiene bloqueadas las fichas del otro.
+
+## Hito 30, repaso en pantalla
+- **En la tira de un plan solo llevan nombre las que comparten icono**, además de la abierta: con todos los nombres no cabe.
+- **En un móvil pequeño manda el botón, no el tablero**: en parchís y oca el tablero encoge hasta que «Tirar» se ve sin bajar.
+- **El «atrás» del navegador sale de la app**, como hasta ahora: llevar un historial sería una función nueva.

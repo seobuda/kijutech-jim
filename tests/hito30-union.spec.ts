@@ -169,8 +169,7 @@ test.describe('Hito 30: compartida y en un plan', () => {
     await a.page.waitForTimeout(1200);
     for (const [m, q] of [[a, 'ana'], [l, 'luis']] as const) {
       await m.page.screenshot({ path: `${SHOTS}/h30-union-${q}.png` });
-      // la tira del plan se desliza de lado: ahí es normal que algo asome
-      expect(await revisa(m.page).then((xs) => xs.filter((x) => !/plan-portada|«\P{L}+»/u.test(x)))).toEqual([]);
+      expect(await revisa(m.page)).toEqual([]);
     }
     // Ana sale a la portada: su plan ya sabe que son tres
     await a.page.getByRole('button', { name: /^(Cerrar|Volver)/ }).first().click();

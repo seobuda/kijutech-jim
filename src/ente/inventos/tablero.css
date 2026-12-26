@@ -13,8 +13,8 @@
 /* con dado, y al acabar, el botón de debajo tiene que verse sin bajar */
 .tab:is([data-juego='parchis'], [data-juego='oca']) { --minimo: 272px; --resto: 156px; }
 /* la oca lleva además quién va por dónde: una línea, o dos si son tres o cuatro */
-.tab[data-juego='oca'] { --minimo: 250px; --resto: 184px; }
-.tab[data-juego='oca']:has(.tab-gente > :nth-child(3)) { --minimo: 232px; --resto: 206px; }
+.tab[data-juego='oca'] { --minimo: 240px; --resto: 194px; }
+.tab[data-juego='oca']:has(.tab-gente > :nth-child(3)) { --minimo: 222px; --resto: 216px; }
 .tab.fin:not([data-juego='oca']) { --minimo: 240px; --resto: 156px; }
 .tab-mesa { position: relative; width: min(100%, max(var(--minimo, 300px), calc(var(--inv-alto, 600px) - var(--resto, 92px)))); transition: width 0.35s ease; aspect-ratio: 1; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .tab-suelo, .tab-fichas, .tab-cuadros { position: absolute; inset: 0; }
