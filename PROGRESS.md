@@ -32,16 +32,16 @@
 - Hito 25 cerrado (`v0.25`, 24-dic-2026): formas en color y escenas con órbitas (`src/ente/nube.ts`,
   `src/ente/escenas.ts`, `tests/hito25-color.spec.ts`). Publicado el 25-dic-2026.
 - Hito 26 cerrado (`v0.26`, 25-dic-2026): la pantalla de la primera cuenta avisa «Serás el administrador». Publicado el 25-dic-2026. Vuelta atrás: imagen `ente:v0.24` y copia `antes-v0.26.dump`.
-- Hito 27 (`hito-27-voz-rapida`, 25-dic-2026): voz que suena según llega y transcripción mientras se habla. SIN publicar ni fusionar:
-  falta que el usuario elija voz (`OPENAI_TTS_VOICE`) y dé el visto bueno. Sin probar en un iPhone real.
+- Hito 27 (`hito-27-voz-rapida`, 25-dic-2026): voz que suena según llega y transcripción mientras se habla. Publicado con la v0.29.
+  Falta que el usuario elija voz (`OPENAI_TTS_VOICE`). Sin probar en un iPhone real.
 - Hito 28 (`hito-28-inventos`, 26-dic-2026): **inventos**, el ente se convierte en la herramienta que le pidas. Motor en `shared/inventos/`,
   taller en `server/taller.js`, guardado y voz en `server/inventos.js`, pantalla en `src/ente/inventos/`. Lenguaje y contrato en
-  `docs/inventos/`; mediciones en `docs/inventos/banco/resultados.md`. Lleva dentro el hito 27. SIN publicar ni fusionar: falta el visto
-  bueno del usuario. Al publicar: merge a `main`, tags, copia de la base y `npm run docker`. Sin probar en un iPhone real.
+  `docs/inventos/`; mediciones en `docs/inventos/banco/resultados.md`. Lleva dentro el hito 27. Publicado con la v0.29.
+  Sin probar en un iPhone real.
 - Hito 29 (`hito-29-almacen`, sale de `hito-28-inventos`, 26-dic-2026): **almacén** de 418 herramientas hechas (`server/almacen/`, 17 categorías),
   elegir en menos de un segundo (`server/elige.js`), la que casi sirve se abre y se retoca encima, contadores anónimos de lo que gusta
-  (`npm run uso`) y avisos de cada día. Mediciones en `docs/inventos/almacen.md`. SIN publicar ni fusionar: falta el visto bueno del usuario.
-  Al publicar van juntos los hitos 27, 28 y 29. Vuelta atrás: marcar antes la imagen `ente:v0.26` y copiar la base.
+  (`npm run uso`) y avisos de cada día. Mediciones en `docs/inventos/almacen.md`. Publicado el 26-dic-2026 como `v0.29`, junto con los
+  hitos 27 y 28. Vuelta atrás: imagen `ente:v0.26` y copia `antes-v0.29.dump`.
 - Lo que flojea y por dónde buscarle solución: `docs/pendientes.md`.
 - Por tandas en paralelo, cada una con su servidor: `TEST_PORT=3111 npx playwright test hito18`.
 - Siguiente: más encargos del becario (`docs/becario/encargos.md`): horarios (trenes), sitios para
