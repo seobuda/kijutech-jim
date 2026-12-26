@@ -1,8 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import pg from 'pg';
 import { urlBD } from '../scripts/bd.mjs';
 import { TEST_PORT } from '../playwright.config';
-import { persona, type Persona } from './helpers';
+import { entraEnte, persona, SHOTS, watchErrors, type Persona } from './helpers';
 import { MARCADOR } from './taller-doble.mjs';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -57,7 +57,7 @@ const json = async (r: Promise<Response>) => (await r).json() as Promise<Dato>;
 /** Los datos de todas las herramientas de un plan, por su origen. */
 const datosDe = async (plan: string) => Object.fromEntries((await bd.query('select id, origen, estado, conecta from inventos where plan = $1 order by en_plan', [plan])).rows.map((f) => [f.origen, { id: f.id, conecta: f.conecta, ...f.estado.datos }])) as Dato;
 const nombres = (xs: Dato[]) => xs.map((x) => x.nombre);
-async function roma(p: Persona) {
+async function roma(p: { id: string }) {
   const c = charla(p);
   await c.mensaje(undefined, FRASE);
   const dice = await c.plan({ hacer: 'montar', que: FRASE }, ROMA);
@@ -298,5 +298,273 @@ test.describe('Hito 30: planes en el servidor', () => {
     expect(c.ultimo()).toMatchObject({ nombre: 'El disco', icono: '🎸' });
     expect(c.ultimo().herramientas).toHaveLength(3);
     expect(c.ultimo().datos.find((d: Dato) => d.clave === 'presupuesto').valor).toBe(900);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// En pantalla, con el servidor de verdad y sin Claude: el plan se monta por debajo y se toca con el dedo
+// ---------------------------------------------------------------------------------------------
+test.describe('Hito 30: planes en pantalla', () => {
+  const foto = (page: Page, n: string) => page.screenshot({ path: `${SHOTS}/planes-${n}.png` });
+  const entra = async (page: Page) => {
+    const nombre = `Ana${Date.now()}`;
+    await entraEnte(page, '/', nombre);
+    return (await bd.query('select id from personas where nombre = $1', [nombre])).rows[0] as { id: string };
+  };
+  const quieto = (page: Page) => page.waitForTimeout(900);
+  const E = (page: Page) => page.evaluate(() => ({ visible: window.__ente.planesCtl.visible, forma: window.__ente.entity.shapeKind, abierta: window.__ente.invento.nombre, con: window.__ente.invento.visible }));
+  /** Nada se sale de lado y todo lo que se toca es de 44 px. */
+  const medidas = (page: Page) =>
+    page.evaluate(() => {
+      const mal: string[] = [];
+      for (const b of document.querySelectorAll<HTMLElement>('#ente-plan button, #ente-plan input, .plan-tira button')) {
+        if (!b.checkVisibility()) continue;
+        const r = b.getBoundingClientRect();
+        if (r.height < 43.5 || r.width < 43.5) mal.push(`${b.textContent || b.getAttribute('aria-label')}: ${r.width}x${r.height}`);
+        if (!b.closest('.plan-tira') && (r.left < -1 || r.right > innerWidth + 1)) mal.push(`se sale: ${b.textContent}`);
+      }
+      const p = document.querySelector<HTMLElement>('.plan-pantalla')!;
+      if (p.scrollWidth > p.clientWidth + 1) mal.push('la portada se mueve de lado');
+      return mal;
+    });
+
+  test('montar, mirar, pasar de una a otra y que lo tocado llegue a las demás', async ({ page }) => {
+    const errores = watchErrors(page);
+    const ana = await entra(page);
+    const { plan } = await roma(ana);
+    // tal como llega del servidor al montarlo
+    await page.evaluate((p) => window.__ente.planesCtl.hace(p), plan);
+    await expect(page.locator('#ente-plan .plan-una')).toHaveCount(plan.herramientas.length);
+    await expect(page.locator('#ente-plan')).toContainText('Del 3 al 6 de marzo · 3 personas');
+    await quieto(page);
+    expect(await E(page)).toMatchObject({ visible: true, forma: 'invento' });
+    expect(await medidas(page)).toEqual([]);
+    await foto(page, '1-portada');
+
+    await page.getByRole('button', { name: /Gastos del viaje/ }).click();
+    await expect(page.locator('#ente-invento h2')).toContainText('Gastos del viaje');
+    await expect(page.locator('.plan-tira button')).toHaveCount(plan.herramientas.length + 1);
+    await quieto(page);
+    expect(await medidas(page)).toEqual([]);
+    await foto(page, '2-gastos-con-tira');
+    // lo que se toca aquí llega al presupuesto (el servidor lo conecta) y se dice
+    const gastos = plan.herramientas.find((h: Dato) => h.nombre === 'Gastos del viaje').id;
+    await page.evaluate(() => {
+      const c = window.__ente.inventosCtl as unknown as { a: { estado: { datos: Record<string, Dato[]> } }; cambia: (e: Dato, apila: boolean) => void };
+      const e = structuredClone(c.a.estado);
+      e.datos.gente.push({ ...e.datos.gente[0], nombre: 'Marta' });
+      c.cambia(e, true);
+    });
+    await expect(page.locator('#subtitulo')).toHaveText('También en Presupuesto del viaje');
+    await page.locator('.plan-tira').getByRole('button', { name: 'Presupuesto del viaje' }).click();
+    await expect(page.locator('#ente-invento h2')).toContainText('Presupuesto del viaje');
+    expect(await page.evaluate(() => window.__ente.invento.estado!.datos.personas)).toBe(4);
+    await quieto(page);
+    await foto(page, '3-presupuesto');
+    // y al cambiar aquí el número, vuelve a la de los gastos aunque ya se hubiera abierto antes
+    await page.evaluate(() => {
+      const c = window.__ente.inventosCtl as unknown as { a: { estado: Dato }; cambia: (e: Dato, apila: boolean) => void };
+      const e = structuredClone(c.a.estado);
+      e.datos.personas = 5;
+      c.cambia(e, true);
+    });
+    await page.locator('.plan-tira').getByRole('button', { name: 'Gastos del viaje' }).click();
+    await expect.poll(() => page.evaluate(() => (window.__ente.invento.estado!.datos.gente as Dato[])?.length)).toBe(5);
+    expect(await page.evaluate(() => window.__ente.invento.id)).toBe(gastos);
+    // cerrar una vuelve a la portada, con lo último
+    await page.getByRole('button', { name: 'Cerrar la herramienta' }).click();
+    await expect(page.locator('#ente-plan')).toContainText('5 personas');
+    // al recargar, se sigue donde estaba
+    await page.reload();
+    await page.locator('#pin-btn').click();
+    await expect(page.locator('#ente-plan h2')).toContainText('Roma');
+    await page.getByRole('button', { name: 'Cerrar el plan' }).click();
+    await expect(page.locator('#ente-plan')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Volver a Roma' })).toBeVisible();
+    await expect.poll(async () => (await E(page)).forma).toBe('orbe');
+    expect(errores).toEqual([]);
+  });
+
+  test('lo que falta se pone en la portada; los datos, añadir, quitar y borrar', async ({ page }) => {
+    const errores = watchErrors(page);
+    const ana = await entra(page);
+    const c = charla(ana);
+    await c.mensaje(undefined, 'viaje a Roma');
+    await c.plan({ hacer: 'montar', que: 'viaje a Roma' }, { tipo: 'viaje', nombre: 'Roma', comun: { destino: 'Roma', gente: ['Ana', 'Luis', 'Yo'] } });
+    await page.evaluate((p) => window.__ente.planesCtl.hace(p), c.ultimo());
+    await expect(page.locator('.plan-pregunta')).toContainText('¿Qué día salís?');
+    await quieto(page);
+    await foto(page, '4-falta-la-fecha');
+    await page.getByLabel('Salida', { exact: true }).fill('2027-03-03');
+    await page.getByLabel('Vuelta', { exact: true }).fill('2027-03-06');
+    await page.locator('.plan-pregunta').getByRole('button', { name: 'Listo' }).click();
+    await expect(page.locator('.plan-frase')).toContainText('Del 3 al 6 de marzo');
+
+    await page.getByRole('button', { name: 'Datos del plan' }).click();
+    await quieto(page);
+    expect(await medidas(page)).toEqual([]);
+    await foto(page, '5-datos');
+    await page.locator('.plan-nombres input').first().fill('Marta');
+    await page.locator('.plan-nombres').first().getByRole('button', { name: 'Añadir' }).click();
+    await expect(page.getByRole('button', { name: 'Quitar a Marta' })).toBeVisible();
+    await page.getByRole('button', { name: 'Quitar a Luis' }).click();
+    await expect(page.getByRole('button', { name: 'Quitar a Luis' })).toHaveCount(0);
+    await page.getByLabel(/^Presupuesto/).first().fill('800');
+    await page.getByLabel(/^Presupuesto/).first().blur();
+    await expect(page.locator('#subtitulo')).toContainText('Presupuesto del viaje');
+    const suya = page.locator('.plan-suya').filter({ hasText: 'La maleta' }).getByRole('button');
+    await suya.click();
+    await suya.click();
+    await expect(page.locator('.plan-suya').filter({ hasText: 'La maleta' })).toHaveCount(0);
+    await page.locator('.plan-pantalla').evaluate((e) => e.scrollTo(0, e.scrollHeight));
+    await quieto(page);
+    await foto(page, '6-datos-abajo');
+    await page.getByRole('button', { name: 'Volver a la portada' }).click();
+    await page.getByRole('button', { name: 'Añadir otra' }).click();
+    await quieto(page);
+    await foto(page, '7-anadir');
+    await page.locator('#ente-plan .plan-una').filter({ hasText: 'La maleta' }).click();
+    await expect(page.locator('#ente-invento h2')).toContainText('La maleta');
+    expect(await page.evaluate(() => window.__ente.invento.estado!.datos.dias)).toBe(4);
+
+    // en Herramientas, los planes van aparte, arriba
+    await page.getByRole('button', { name: 'Cerrar la herramienta' }).click();
+    await page.getByRole('button', { name: 'Cerrar el plan' }).click();
+    await page.evaluate(() => window.__ente.bolsilloCtl.ver());
+    await expect(page.locator('.planes-lista .plan-una')).toHaveCount(2);
+    await quieto(page);
+    await foto(page, '8-herramientas');
+    await page.locator('.planes-lista .plan-una').first().click();
+    await expect(page.locator('#ente-plan')).toBeVisible();
+    await page.getByRole('button', { name: 'Datos del plan' }).click();
+    await page.getByRole('button', { name: 'Borrar el plan entero' }).click();
+    await page.getByRole('button', { name: /Seguro/ }).click();
+    await expect(page.locator('#ente-plan')).toBeHidden();
+    expect((await bd.query('select 1 from planes where persona_id = $1', [ana.id])).rowCount).toBe(0);
+    expect(errores).toEqual([]);
+  });
+
+  test('otros planes, también los largos, se ven bien', async ({ page }) => {
+    const errores = watchErrors(page);
+    const ana = await entra(page);
+    const planes: [string, Dato][] = [
+      ['me caso el 12 de junio', { tipo: 'boda', nombre: 'Boda de Ana y Luis en el pueblo de sus abuelos', comun: { fecha: '2027-06-12', invitados: 120, presupuesto: 25000 } }],
+      ['campaña del 1 al 14 de febrero', { tipo: 'campana', nombre: 'San Valentín', comun: { cliente: 'Café Sol', salida: '2027-02-01', vuelta: '2027-02-14', presupuesto: 1500, canales: ['Google', 'Meta'] } }],
+      ['piso', { tipo: 'comprar_piso', nombre: 'Piso', comun: { precio: 220000, entrada: 45000 } }],
+      ['forma', { tipo: 'forma', nombre: 'En forma', comun: {} }],
+    ];
+    for (const [n, r] of planes) {
+      const c = charla(ana);
+      await c.mensaje(undefined, n);
+      await c.plan({ hacer: 'montar', que: n }, r);
+      await page.evaluate((p) => window.__ente.planesCtl.hace(p), c.ultimo());
+      await expect(page.locator('#ente-plan .plan-herramientas')).toBeVisible();
+      await quieto(page);
+      expect(await medidas(page), n).toEqual([]);
+      await foto(page, `9-${r.tipo}`);
+    }
+    expect(errores).toEqual([]);
+  });
+});
+
+// Con Claude de verdad (gasta unos céntimos): PLANES_CLAUDE=1
+test.describe('Hito 30: planes con Claude', () => {
+  test.skip(process.env.PLANES_CLAUDE !== '1', 'solo a mano');
+  /** Un mensaje, y las herramientas que ha usado. */
+  const dile = async (p: Persona, mensaje: string, invento?: Dato) => {
+    const t0 = Date.now();
+    const r = await p.pide('/api/chat', { mensaje, invento, mudo: true });
+    let [todo, sale] = ['', 0];
+    const lector = r.body!.pipeThrough(new TextDecoderStream()).getReader();
+    for (let x = await lector.read(); !x.done; x = await lector.read()) {
+      todo += x.value;
+      if (!sale && todo.includes('"type":"tool","name":"plan"')) sale = Date.now() - t0;
+    }
+    const evs = todo.split('\n\n').filter((x) => x.startsWith('data: ')).map((x) => JSON.parse(x.slice(6)) as Dato);
+    return { usa: evs.filter((e) => e.type === 'tool').map((e) => ({ name: e.name, ...e.input })) as Dato[], dice: evs.filter((e) => e.type === 'text').map((e) => e.text).join(''), ms: Date.now() - t0, sale };
+  };
+  test('elige plan solo cuando toca', async () => {
+    test.setTimeout(600_000);
+    const casos: [string, string][] = [
+      ['nos vamos a Roma del 3 al 6 de marzo con 600 euros, Ana, Luis y yo', 'plan'],
+      ['me caso el 12 de junio y no sé por dónde empezar', 'plan'],
+      ['el mes que viene me mudo', 'plan'],
+      ['organízame el cumple de Leo, que es el sábado', 'plan'],
+      ['tengo el examen de conducir el día 20 de enero, ayúdame a prepararlo', 'plan'],
+      ['tenemos que lanzar la campaña de Café Sol el 1 de febrero con 1500 euros', 'plan'],
+      ['vamos a reformar la cocina con 8000 euros', 'plan'],
+      ['quiero montar un huerto en la terraza, organízamelo', 'plan'],
+      ['hazme una lista de la compra con leche, pan y huevos', ''], // la lista corta de siempre
+      ['necesito algo para repartir los gastos del viaje a Lisboa entre Ana, Luis y yo', 'crear_herramienta'],
+      ['un marcador para jugar al ping-pong Ana y yo', 'crear_herramienta'],
+      ['¿cuántos días faltan para el 3 de marzo?', ''],
+      ['¿cuál es la capital de Italia?', ''],
+      ['ayer estuve en una boda preciosa', ''],
+      ['recuérdame mañana a las diez llamar al hotel de Roma', ''],
+    ];
+    const mal: string[] = [];
+    const ms: number[] = [];
+    for (const [frase, debe] of casos) {
+      const r = await dile(await persona('Eva'), frase);
+      const hizo = r.usa.map((e) => e.name).find((n) => n === 'plan' || n === 'crear_herramienta') ?? '';
+      if (hizo === 'plan') ms.push(r.sale);
+      console.log(`${hizo === debe ? 'bien' : 'MAL '} ${frase}\n      ${hizo || '(nada)'} ${r.usa.find((e) => e.name === 'plan')?.nombre ?? ''} · ${r.ms} ms · ${r.dice}`);
+      if (hizo !== debe) mal.push(`${frase}: ${hizo}`);
+    }
+    console.log(`el plan está en pantalla a los ${ms.join(', ')} ms`);
+    expect(mal.length, mal.join('\n')).toBeLessThanOrEqual(1);
+  });
+
+  test('escrito en la app, el plan aparece montado', async ({ page }) => {
+    const errores = watchErrors(page);
+    await entraEnte(page, '/');
+    const t0 = Date.now();
+    await page.evaluate((t) => void window.__ente.talk.send(t), FRASE);
+    await expect(page.locator('#ente-invento.montando')).toBeVisible({ timeout: 20_000 });
+    await page.screenshot({ path: `${SHOTS}/planes-claude-montando.png` });
+    await expect(page.locator('#ente-plan .plan-una')).toHaveCount(6, { timeout: 20_000 });
+    console.log(`en pantalla a los ${Date.now() - t0} ms`);
+    await page.waitForTimeout(5000);
+    await page.screenshot({ path: `${SHOTS}/planes-claude.png` });
+    await expect(page.locator('#ente-plan')).toContainText('Del 3 al 6 de marzo · 3 personas');
+    expect(errores).toEqual([]);
+  });
+
+  test('una conversación entera sobre el plan', async () => {
+    test.setTimeout(600_000);
+    const ana = await persona('Ana');
+    const r = await dile(ana, 'nos vamos a Roma cuatro días, Ana, Luis y yo, con 600 euros');
+    const plan = r.usa.find((e) => e.name === 'plan')!;
+    console.log(r.dice);
+    expect(r.dice).toContain('?'); // pregunta el día
+    let invento: Dato = { plan: plan.id };
+    const di = async (t: string) => {
+      const x = await dile(ana, t, invento);
+      const abre = x.usa.filter((e) => e.spec).at(-1);
+      const cerrada = x.usa.some((e) => e.name === 'plan' && e.hacer === 'ver');
+      if (abre) invento = { id: abre.id, conecta: abre.conecta };
+      if (cerrada) invento = { plan: plan.id };
+      console.log(`> ${t}\n  ${x.usa.map((e) => `${e.name}${e.hacer ? `:${e.hacer}` : ''}`).join(', ')} · ${x.ms} ms · ${x.dice}`);
+      return x;
+    };
+    await di('salimos el 3 de marzo');
+    let d = await datosDe(plan.id);
+    expect([d.cuenta_atras_vacaciones.salida, d.cuenta_atras_vacaciones.vuelta]).toEqual(['2027-03-03', '2027-03-06']);
+    await di('al final somos cinco, vienen también Marta y Pablo');
+    d = await datosDe(plan.id);
+    expect(nombres(d.gastos_viaje.gente).slice(-2).sort()).toEqual(['Marta', 'Pablo']);
+    await di('cambia la fecha al 10');
+    expect((await datosDe(plan.id)).cuenta_atras_vacaciones.salida).toBe('2027-03-10');
+    await di('quita la maleta del plan');
+    expect((await datosDe(plan.id)).maleta).toBeUndefined();
+    await di('apunta 40 euros de taxi que ha pagado Ana');
+    d = await datosDe(plan.id);
+    expect(d.gastos_viaje.gastos).toMatchObject([{ euros: 40, paga: 'Ana' }]);
+    await di('y añádele una lista de la compra');
+    expect(Object.keys(await datosDe(plan.id))).toContain('lista_compra');
+    invento = undefined;
+    const va = await di('¿cómo va lo de Roma?');
+    expect(va.usa).toMatchObject([{ name: 'plan', hacer: 'ver' }]);
+    expect((await json(ana.pide('/api/planes'))).planes).toHaveLength(1);
   });
 });

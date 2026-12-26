@@ -11,6 +11,7 @@ import type { Bolsillo, EnBolsillo } from './bolsillo';
 import type { Caja, CuerpoInvento } from './cuerpos';
 import { Guardado, type Ficha } from './guardado';
 import { boton, el, Pintor, pon } from './pintor';
+import type { Planes } from '../planes/planes';
 
 export type FaseTaller = 'piensa' | 'monta' | 'prueba' | 'arregla';
 /** Lo que manda el servidor al crear, cambiar o sacar una herramienta. */
@@ -21,6 +22,9 @@ export interface Traida {
   spec: unknown;
   estado?: unknown;
   fijado?: boolean;
+  /** si es de un plan: cuál, y cuántas veces se ha escrito en ella desde fuera */
+  plan?: string;
+  conecta?: number;
 }
 interface Abierta extends Ficha {
   spec: unknown;
@@ -75,6 +79,7 @@ export class Inventos {
   visible = false;
   v: Vista | null = null;
   bolsillo: Bolsillo | null = null;
+  planes: Planes | null = null;
   readonly guardado = new Guardado();
   readonly stats = { abiertas: 0, toques: 0, efectos: [] as string[], fallos: [] as string[] };
   /** montando: fase, y nombre e icono en cuanto se saben */
@@ -122,6 +127,7 @@ export class Inventos {
     this.aviso.setAttribute('role', 'status');
     this.raiz.append(this.cabeza, this.rotulos, this.pantalla, this.taller, this.aviso);
     d.stage.append(this.raiz);
+    this.guardado.alConectar = (id, enviado, r) => this.adopta(id, enviado, r);
     this.pintor = new Pintor(this.dentro, (clave, ev, o) => this.tocada(clave, ev, o));
     const mide = new ResizeObserver(() => this.reparte());
     mide.observe(d.stage);
@@ -158,7 +164,7 @@ export class Inventos {
   }
   /** está en pantalla, montada o montándose */
   get ocupa() {
-    return this.visible || !!this.obra;
+    return this.visible || !!this.obra || !!this.planes?.visible;
   }
   get haciendo() {
     return this.obra ? HACIENDO[this.obra.fase] : '';
@@ -170,10 +176,11 @@ export class Inventos {
   paraMensaje() {
     this.enviada = this.version;
     this.desdeMensaje = [];
-    return this.visible && this.a ? { id: this.a.id, estado: this.a.estado, antes: this.pila.at(-1)?.estado, ahora: Date.now() } : undefined;
+    if (!this.visible && this.planes?.visible) return this.planes.paraMensaje();
+    return this.visible && this.a ? { id: this.a.id, estado: this.a.estado, ...(this.a.plan && { conecta: this.guardado.conecta.get(this.a.id) }), antes: this.pila.at(-1)?.estado, ahora: Date.now() } : undefined;
   }
   describe() {
-    return this.visible && this.a ? `herramienta abierta: «${this.a.nombre}»` : '';
+    return this.visible && this.a ? `herramienta abierta: «${this.a.nombre}»` : (this.planes?.describe() ?? '');
   }
 
   // ---------- abrir y cerrar ----------
@@ -193,7 +200,8 @@ export class Inventos {
     if (this.a && this.a.id !== t.id) void this.guardado.sube();
     // si ha tocado algo mientras el ente la cambiaba, eso no se pierde
     const estado = misma && this.version !== this.enviada ? hereda(inv, this.a!.estado) : estadoValido(inv, t.estado);
-    this.a = { id: t.id, nombre: t.nombre || inv.nombre, icono: t.icono || inv.icono, fijado: t.fijado ?? (this.a?.id === t.id ? this.a.fijado : false), spec: t.spec, inv, estado };
+    this.a = { id: t.id, nombre: t.nombre || inv.nombre, icono: t.icono || inv.icono, fijado: t.fijado ?? (this.a?.id === t.id ? this.a.fijado : false), spec: t.spec, inv, estado, plan: t.plan };
+    if (t.conecta !== undefined && !this.guardado.estadoPendiente(t.id)) this.guardado.conecta.set(t.id, t.conecta);
     this.pila = [];
     this.grupo.clave = '';
     this.stats.abiertas++;
@@ -223,7 +231,10 @@ export class Inventos {
 
   /** La saca del bolsillo. */
   async saca(id: string): Promise<boolean> {
-    if (this.a?.id === id) {
+    // en un plan puede haber cambiado desde otra: se sube lo tocado y se trae la última
+    const dePlan = !!(this.a?.plan || this.planes?.visible);
+    if (dePlan) await this.guardado.sube();
+    if (this.a?.id === id && (!dePlan || this.visible)) {
       if (!this.visible) this.vuelve();
       return true;
     }
@@ -240,11 +251,13 @@ export class Inventos {
     this.recuerda(true);
     this.pinta();
     this.late();
+    if (this.a.plan) void this.confirma(this.a.id);
     this.d.onChange();
   }
 
   /** Se quita de la pantalla sin perder nada: sigue en el bolsillo y sus cronómetros siguen contando. */
   recoge() {
+    this.planes?.oculta();
     if (!this.visible && !this.obra) return;
     this.obra = null;
     this.raiz.classList.remove('cambiando');
@@ -260,7 +273,9 @@ export class Inventos {
   /** Recoge y vuelve a ser él. */
   cierra() {
     if (!this.visible && !this.obra) return;
+    const suya = this.visible && this.a?.plan === this.planes?.p?.id && !!this.a?.plan;
     this.recoge();
+    if (suya) return this.planes!.vuelve();
     void this.d.shape({ kind: 'orbe' });
   }
 
@@ -303,20 +318,22 @@ export class Inventos {
   }
 
   private muestra(on: boolean) {
+    if (on) this.planes?.oculta(!!this.obra);
     this.raiz.hidden = !on;
     this.raiz.classList.remove('montando');
     document.body.classList.toggle('con-invento', on);
   }
   private recuerda(abierta: boolean) {
-    const { id, nombre, icono, fijado, spec, estado } = this.a!;
-    this.guardado.recuerda({ id, nombre, icono, fijado, spec, estado, abierta });
+    const { id, nombre, icono, fijado, spec, estado, plan } = this.a!;
+    this.guardado.recuerda({ id, nombre, icono, fijado, spec, estado, abierta, plan });
   }
 
   // ---------- herramientas que usa el ente ----------
 
   /** El servidor ya ha hecho los pasos: se adopta el estado y se aplican los efectos. */
-  usa(input: { id?: string; estado?: unknown; efectos?: Efecto[]; deshacer?: boolean }) {
+  usa(input: { id?: string; estado?: unknown; efectos?: Efecto[]; deshacer?: boolean; conecta?: number; conectado?: string[] }) {
     if (!this.a || (input.id && input.id !== this.a.id)) return;
+    if (input.conecta !== undefined) this.guardado.conecta.set(this.a.id, input.conecta);
     this.vuelve();
     if (input.deshacer && this.deshace()) return;
     if (input.estado) {
@@ -410,14 +427,15 @@ export class Inventos {
     this.d.onChange();
   }
   /** Ha terminado el turno: si se estaba montando y no ha llegado, vuelve a lo que había. */
-  finObra() {
+  finObra(callado = false) {
     if (!this.obra) return;
     this.obra = null;
     this.raiz.classList.remove('cambiando');
     this.taller.hidden = true;
     if (this.visible) return this.pinta();
     this.muestra(false);
-    if (this.d.entity.shapeKind === 'invento') void this.d.shape({ kind: 'orbe' });
+    if (!callado && this.planes?.tapada) return this.planes.vuelve();
+    if (!callado && this.d.entity.shapeKind === 'invento') void this.d.shape({ kind: 'orbe' });
     this.d.onChange();
   }
   private pintaObra() {
@@ -573,9 +591,47 @@ export class Inventos {
     this.pintor.pinta(this.v.piezas.filter((p) => !(p.tipo === 'texto' && p.estilo === 'titulo' && p.texto.trim().toLowerCase() === nombre)));
     this.reparte();
   }
+  // ---------- si es de un plan ----------
+
+  get plan() {
+    return this.a?.plan ?? '';
+  }
+  get suId() {
+    return this.a?.id ?? '';
+  }
+  repintaCabeza() {
+    if (this.visible) this.cabecera();
+    this.reparte();
+  }
+  /** Ya no es del plan, o ya no existe: que no se vuelva a ella con lo de antes. */
+  olvidaSi(id: string) {
+    if (id) this.borrada(id);
+  }
+  /** Lo que ha subido vuelve cambiado (otra del plan ha puesto algo aquí). Lo tocado mientras tanto no se pierde. */
+  private adopta(id: string, enviado: Estado, r: { estado: Estado; conectado?: string[]; fuera?: boolean }): boolean {
+    if (r.conectado?.length && this.visible && this.a?.id === id && !this.d.ocupado()) this.d.escribe(`También en ${r.conectado.length > 2 ? `otras ${r.conectado.length}` : r.conectado.join(' y ')}`);
+    if (this.a?.id !== id) return !this.guardado.estadoPendiente(id);
+    const [j, suyo] = [JSON.stringify, this.a.estado.datos];
+    const datos = { ...suyo };
+    for (const k of Object.keys(r.estado.datos)) {
+      if (j(r.estado.datos[k]) === j(enviado.datos[k]) || j(r.estado.datos[k]) === j(suyo[k])) continue;
+      // ha cambiado aquí y allí a la vez: lo junta el servidor en la próxima subida
+      if (j(suyo[k]) !== j(enviado.datos[k])) return false;
+      datos[k] = r.estado.datos[k];
+    }
+    if (j(datos) === j(suyo)) return true;
+    this.a.estado = { ...this.a.estado, datos };
+    if (r.fuera) this.pila = [];
+    this.guardado.adopta(id, this.a.estado);
+    if (this.visible) this.pinta();
+    this.programa();
+    return true;
+  }
+
   private cabecera() {
     const a = this.a;
     if (!a) return;
+    this.planes?.tira(this.cabeza, a.plan ?? '', a.id);
     if (this.titulo.dataset.t !== a.icono + a.nombre) {
       this.titulo.dataset.t = a.icono + a.nombre;
       const i = el('span', '', a.icono);

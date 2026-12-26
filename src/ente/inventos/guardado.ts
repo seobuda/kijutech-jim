@@ -9,11 +9,13 @@ export interface Ficha {
   nombre: string;
   icono: string;
   fijado: boolean;
+  plan?: string;
 }
 export interface Copia extends Ficha {
   spec: unknown;
   estado: Estado;
   abierta: boolean;
+  conecta?: number;
 }
 
 const COLA = 'ente-inventos-cola';
@@ -38,6 +40,10 @@ function pon(k: string, v: unknown) {
 
 export class Guardado {
   readonly stats = { subidas: 0, fallos: 0 };
+  /** de las que son de un plan: lo último que se ha visto de lo que ponen las demás */
+  readonly conecta = new Map<string, number>();
+  /** ha subido y vuelve cambiada; false si aún no se ha podido poner */
+  alConectar: ((id: string, enviado: Estado, r: { estado: Estado; conecta: number; conectado?: string[]; fuera?: boolean }) => boolean) | null = null;
   private de = '';
   private cola = new Map<string, Estado>();
   private copia: Copia | null = null;
@@ -54,10 +60,12 @@ export class Guardado {
   /** Al entrar: lo que quedó por subir (si era de otra persona, se tira) y la copia de la abierta. */
   entra(persona: string): Copia | null {
     this.de = persona;
-    const c = lee<{ de: string; estados: Record<string, Estado> }>(COLA);
+    const c = lee<{ de: string; estados: Record<string, Estado>; conecta?: Record<string, number> }>(COLA);
+    if (c?.de === persona) for (const [id, n] of Object.entries(c.conecta ?? {})) this.conecta.set(id, n);
     if (c?.de === persona) for (const [id, e] of Object.entries(c.estados ?? {})) this.cola.set(id, e);
     const a = lee<Copia & { de: string }>(COPIA);
     this.copia = a?.de === persona ? a : null;
+    if (this.copia?.conecta !== undefined && !this.conecta.has(this.copia.id)) this.conecta.set(this.copia.id, this.copia.conecta);
     this.escribe(); // lo que fuera de otra persona se borra del móvil
     if (this.cola.size) void this.sube();
     return this.copia;
@@ -66,6 +74,7 @@ export class Guardado {
     clearTimeout(this.espera);
     clearTimeout(this.reintento);
     this.cola.clear();
+    this.conecta.clear();
     this.copia = null;
     pon(COLA, null);
     pon(COPIA, null);
@@ -98,10 +107,16 @@ export class Guardado {
     }, ESPERA_MS);
   }
 
+  /** Lo que ha puesto otra del plan: ya está en el servidor, no hay que subirlo. */
+  adopta(id: string, estado: Estado) {
+    if (this.cola.has(id)) this.cola.set(id, estado);
+    if (this.copia?.id === id) this.copia.estado = estado;
+  }
+
   private escribe() {
     if (!this.de) return;
-    pon(COLA, this.cola.size ? { de: this.de, estados: Object.fromEntries(this.cola) } : null);
-    pon(COPIA, this.copia && { ...this.copia, de: this.de });
+    pon(COLA, this.cola.size ? { de: this.de, estados: Object.fromEntries(this.cola), conecta: Object.fromEntries([...this.conecta].filter(([id]) => this.cola.has(id))) } : null);
+    pon(COPIA, this.copia && { ...this.copia, conecta: this.conecta.get(this.copia.id), de: this.de });
   }
   private vete() {
     if (!this.de) return;
@@ -132,13 +147,17 @@ export class Guardado {
   }
   private async uno(id: string, estado: Estado): Promise<boolean> {
     try {
-      const body = JSON.stringify({ estado });
+      const body = JSON.stringify({ estado, conecta: this.conecta.get(id) });
       // keepalive: que llegue aunque se cierre la app (el navegador solo lo admite hasta 64 KB)
       const r = await apiFetch(`/api/inventos/${encodeURIComponent(id)}/estado`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 20_000 });
       // si el servidor falla se insiste; si dice que no (ya no existe), no
       if (r.status >= 500 || r.status === 429) return false;
       this.stats.subidas++;
       if (this.cola.get(id) === estado) this.cola.delete(id);
+      if (r.status === 200) {
+        const d = (await r.json()) as { estado: Estado; conecta: number; conectado?: string[]; fuera?: boolean };
+        if (d?.estado && this.alConectar?.(id, estado, d) !== false) this.conecta.set(id, d.conecta);
+      }
       return true;
     } catch {
       return false;
