@@ -10,7 +10,7 @@ import { keepAwake } from '../wake';
 import type { Sfx } from '../sfx';
 import type { Bolsillo, EnBolsillo } from './bolsillo';
 import type { Caja, CuerpoInvento } from './cuerpos';
-import { Guardado, type DeJunto, type Ficha, type Llega } from './guardado';
+import { Guardado, type DeJunto, type Ficha, type Llega, type Miembro } from './guardado';
 import { Directo, HojaJuntos, nombres } from './juntos';
 import { boton, el, Pintor, pon } from './pintor';
 import type { Planes } from '../planes/planes';
@@ -113,8 +113,8 @@ export class Inventos {
   private tirada = false;
   private trayendo = false;
   private altoMax = window.innerHeight;
-  /** quién había la última vez, para decir quién llega */
-  private gente: string[] = [];
+  /** quién había la última vez, para decir quién llega y quién se va */
+  private gente: Miembro[] = [];
 
   private raiz = el('section');
   private cabeza = el('header', 'inv-cabeza');
@@ -248,7 +248,7 @@ export class Inventos {
     if (t.conecta !== undefined && !this.guardado.estadoPendiente(t.id)) this.guardado.conecta.set(t.id, t.conecta);
     this.pila = [];
     this.grupo.clave = '';
-    this.gente = (this.guardado.compartida(t.id)?.gente ?? []).map((x) => x.id);
+    this.gente = this.guardado.compartida(t.id)?.gente ?? [];
     this.stats.abiertas++;
     if (!misma) {
       this.pintor.vacia();
@@ -416,15 +416,18 @@ export class Inventos {
     this.late();
     this.conecta();
     this.hoja.refresca(id);
-    this.gente = (s.junto?.gente ?? []).map((x) => x.id);
+    this.gente = s.junto?.gente ?? [];
     if (!this.visible || this.d.ocupado()) return;
     if (s.error) return this.d.escribe(s.error);
     if (s.suelta === 'fuera') this.d.escribe('Ya no la compartes. Te quedas con esta copia');
     else if (s.suelta === 'cerrada') this.d.escribe('Se ha dejado de compartir. Te quedas con la tuya');
     else if (s.suelta) this.d.escribe('Ya no la compartes');
     else if (quienes.length) {
-      const nuevo = s.junto?.gente.find((x) => !x.yo && !quienes.includes(x.id));
+      const falta = (de: Miembro[], en: Miembro[]) => de.find((x) => !x.yo && !en.some((y) => y.id === x.id));
+      const nuevo = falta(this.gente, quienes);
+      const ido = falta(quienes, this.gente);
       if (nuevo) this.d.escribe(`${nuevo.nombre} se ha unido`);
+      else if (ido) this.d.escribe(`${ido.nombre} ya no está`);
     }
     if (s.conectado?.length) this.d.escribe(`También en ${s.conectado.length > 2 ? `otras ${s.conectado.length}` : s.conectado.join(' y ')}`);
   }
@@ -612,7 +615,8 @@ export class Inventos {
     this.stats.toques++;
     const r = toca(this.a.inv, this.a.estado, clave, ev);
     if (!r.ok) {
-      if (!o.callado) {
+      // un segundo toque sobre algo que ya se ha quitado de la pantalla no es un fallo de nadie
+      if (!o.callado && !/ ya no está$/.test(r.error ?? '')) {
         this.d.sfx.low();
         this.nota(r.error || 'Eso ahora no se puede');
       }
@@ -806,7 +810,8 @@ export class Inventos {
     }
     const c = this.guardado.compartida(a.id);
     const quienes = c ? nombres(c.gente) : '';
-    pon(this.con, c ? (quienes ? `Con ${quienes}` : 'Esperando a que entren') : '');
+    const otros = c ? c.gente.filter((x) => !x.yo).length : 0; // con más de dos no caben: están en la hoja
+    pon(this.con, c ? (otros > 2 ? `Con ${otros} personas` : quienes ? `Con ${quienes}` : 'Esperando a que entren') : '');
     this.con.hidden = !c;
     this.bCompartir.classList.toggle('puesto', !!quienes);
     const comparte = quienes ? `Compartida con ${quienes}` : 'Compartir';
@@ -837,7 +842,7 @@ export class Inventos {
     let min = Math.min(96, libre * 0.2);
     if (c.forma !== 'pequeno') min = document.body.classList.contains('tecleando') ? 72 : Math.max(118, libre * 0.29);
     // un tablero pide todo el ancho: el ente se queda en lo justo
-    if (this.dentro.querySelector('.inv-tablero')) min = Math.min(min, 104);
+    if (this.dentro.querySelector('.inv-tablero')) min = Math.min(min, 104, Math.max(76, libre * 0.16));
     let h = Math.max(min, libre - pide);
     h = Math.floor(h / 4) * 4;
     // por poco no crece: que no baile con cada línea
@@ -965,6 +970,7 @@ export class Inventos {
       const s = llega(this.a.inv, this.a.estado, e, tanda);
       if (!s.ok) throw new Error(s.error);
       this.cambia(s.estado, false);
+      this.d.escribe(''); // por si aún se lee que no se podía
       this.aplica(s.efectos);
     } catch {
       if (this.a?.id === id) this.nota('No he podido traer más. Prueba cuando haya conexión');

@@ -237,6 +237,37 @@ test('una partida entera de la oca contra el ente, con el dedo', async ({ page }
   expect((await tablero(page)).jugadores.map((j) => j.ganadas).reduce((a, b) => a + b)).toBe(1);
 });
 
+test('en un móvil pequeño se ve el botón sin bajar, también al acabar; y con nombres largos el tablero no baila', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const LARGOS = ['Maximiliana Fernández-Ro', 'Bartolomé de las Casas X', 'Inmaculada Concepción Vi', 'Francisco Javier Echevar'];
+  /** El botón, entero dentro de lo que se ve, y cada nombre al lado de su color. */
+  const cabe = (texto: string) => page.evaluate((t) => {
+    const b = [...document.querySelectorAll('.tab-accion button')].find((x) => x.textContent === t)!.getBoundingClientRect();
+    const p = document.querySelector('.inv-pantalla')!;
+    return { falta: Math.max(0, Math.round(b.bottom - p.getBoundingClientRect().bottom)), bajado: p.scrollTop };
+  }, texto);
+  const alto = async () => Math.round((await page.locator('.tab-mesa').boundingBox())!.y);
+  for (const [id, jugadores] of [['parchis', ['Tú', 'El ente']], ['parchis', LARGOS], ['juego_oca', ['Tú', 'El ente']], ['juego_oca', LARGOS]] as const) {
+    await abre(page, id, { jugadores });
+    await page.waitForTimeout(1000);
+    expect(await cabe('Tirar'), `${id} ${jugadores.length}`).toEqual({ falta: 0, bajado: 0 });
+    await foto(page, `pequeno-${id}-${jugadores.length}`);
+  }
+  await abre(page, 'ajedrez', { contra_ente: false, uno: LARGOS[0], dos: 'Luis' });
+  await page.waitForTimeout(600);
+  const y = await alto();
+  await mueve(page, 'f2', 'f3');
+  expect(await alto()).toBe(y);
+  await mueve(page, 'e7', 'e5');
+  expect(await alto()).toBe(y);
+  await foto(page, 'pequeno-ajedrez');
+  await mueve(page, 'g2', 'g4');
+  await mueve(page, 'd8', 'h4');
+  await page.waitForTimeout(900);
+  expect(await cabe('Otra partida')).toEqual({ falta: 0, bajado: 0 });
+  await foto(page, 'pequeno-ajedrez-fin');
+});
+
 test('si la jugada llega de fuera, este móvil no juega el turno del ente al momento', async ({ page }) => {
   await abre(page, 'ajedrez');
   const { tocaTablero } = await import('../shared/inventos/tablero.js') as Dato;

@@ -616,3 +616,7 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Cuentas atrás**: por debajo de 0,2 s no arrancan. Al despertar se cuentan una a una hasta 1000 vueltas (ocho horas de una de 30 s); si hay más, sigue a compás desde ahora y esas no se cuentan.
 - **Una partida sin acabar y sin nada que hacer** solo puede ser falsa: empieza otra.
 - **Se va quien la compartió: caen todos los enlaces.** Si se va otra persona, siguen valiendo, también los que mandó ella.
+## Hito 30, repaso en pantalla
+- **En la tira de un plan solo llevan nombre las que comparten icono**, además de la abierta: con todos los nombres no cabe.
+- **En un móvil pequeño manda el botón, no el tablero**: en parchís y oca el tablero encoge hasta que «Tirar» se ve sin bajar.
+- **El «atrás» del navegador sale de la app**, como hasta ahora: llevar un historial sería una función nueva.

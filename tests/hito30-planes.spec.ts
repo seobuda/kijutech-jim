@@ -346,6 +346,9 @@ test.describe('Hito 30: planes en pantalla', () => {
     await expect(page.locator('.plan-tira button')).toHaveCount(plan.herramientas.length + 1);
     await quieto(page);
     expect(await medidas(page)).toEqual([]);
+    // las que comparten icono llevan su nombre, y la abierta se ve entera
+    await expect(page.locator('.plan-tira .con-nombre')).toHaveText([/La maleta/, /Gastos del viaje/]);
+    expect(await page.locator('.plan-tira [aria-current]').evaluate((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })).toBe(true);
     await foto(page, '2-gastos-con-tira');
     // lo que se toca aquí llega al presupuesto (el servidor lo conecta) y se dice
     const gastos = plan.herramientas.find((h: Dato) => h.nombre === 'Gastos del viaje').id;
@@ -412,6 +415,26 @@ test.describe('Hito 30: planes en pantalla', () => {
     await page.getByLabel(/^Presupuesto/).first().fill('800');
     await page.getByLabel(/^Presupuesto/).first().blur();
     await expect(page.locator('#subtitulo')).toContainText('Presupuesto del viaje');
+    // seguido y sin soltar el teclado: varios nombres, y pasar de un hueco a otro mientras se guarda
+    const otro = page.locator('.plan-nombres input').first();
+    await otro.click();
+    for (const n of ['Eva', 'Iker']) {
+      await otro.pressSequentially(n);
+      await otro.press('Enter');
+      await expect(page.getByRole('button', { name: `Quitar a ${n}` })).toBeVisible();
+      await expect(otro).toBeFocused();
+      await expect(otro).toHaveValue('');
+    }
+    const [donde, tope] = [page.locator('.plan-dato > input[data-clave="destino"]'), page.locator('.plan-dato > input[data-clave="presupuesto"]')];
+    await donde.fill('Roma y Florencia');
+    await tope.focus();
+    await tope.fill('90');
+    await page.waitForTimeout(700);
+    await expect(tope).toBeFocused();
+    await expect(tope).toHaveValue('90');
+    await tope.fill('900');
+    await tope.blur();
+    await expect.poll(async () => (await bd.query('select comun from planes where persona_id = $1', [ana.id])).rows[0].comun).toMatchObject({ destino: 'Roma y Florencia', presupuesto: 900 });
     const suya = page.locator('.plan-suya').filter({ hasText: 'La maleta' }).getByRole('button');
     await suya.click();
     await suya.click();

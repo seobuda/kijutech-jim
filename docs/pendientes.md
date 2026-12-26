@@ -19,6 +19,12 @@ Apuntado a petición del usuario (26-dic-2026) para buscarle solución. Antes de
 10. **La app abierta no se entera de que hay versión nueva** hasta que se cierra y se abre. Por mirar: que el servidor diga su versión y se recargue sola
     cuando no haya nada a medias.
 
+10. **Detalles de los planes**: «Turnos al volante» dice «Conductor 1» aunque se sepan los nombres; «Gasolina del viaje» marca 3,25 € sin datos;
+    «Plan del viaje» dice «1 día por llenar» sin fechas. Hay iconos repetidos en el almacén (🧳, 🏠, ✅, 🎁).
+11. **El «atrás» del navegador** saca de la app. En la app instalada no hay botón, pero en Android sí se nota.
+12. **Con teclado**, al abrir un plan el foco no entra en él. En un móvil de 375 px, las casillas de ajedrez y damas miden 38 px.
+13. **Una herramienta ya guardada no se puede meter en un plan**: solo se crean nuevas dentro.
+
 ## Con el usuario
 - Probarlo en su iPhone.
 - Elegir una voz que le guste.

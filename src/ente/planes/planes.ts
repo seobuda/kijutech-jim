@@ -256,7 +256,7 @@ export class Planes {
       }
       return;
     }
-    const clave = JSON.stringify([plan, abierta, this.p.icono, this.p.herramientas.map((h) => [h.id, h.icono])]);
+    const clave = JSON.stringify([plan, abierta, this.p.icono, this.p.nombre, this.p.herramientas.map((h) => [h.id, h.icono, h.nombre])]);
     if (nav?.dataset.clave === clave) return;
     if (!nav) {
       nav = el('nav', 'plan-tira');
@@ -273,14 +273,23 @@ export class Planes {
     };
     const portada = una(p.icono, `Portada de ${p.nombre}`, () => this.vuelve(), 'plan-portada');
     portada.append(oculto('plan-tira-nombre', p.nombre));
+    // con el mismo icono no se sabe cuál es cuál: esas llevan su nombre
+    const iconos = [p.icono, ...p.herramientas.map((h) => h.icono)];
     const x = nav.scrollLeft;
     nav.replaceChildren(portada, ...p.herramientas.map((h) => {
       const b = una(h.icono || '·', h.nombre, () => void this.pasa(h.id));
+      if (iconos.filter((i) => i === h.icono).length > 1) {
+        b.classList.add('con-nombre');
+        b.append(oculto('plan-tira-nombre', h.nombre));
+      }
       if (h.id === abierta) b.setAttribute('aria-current', 'true');
       return b;
     }));
     nav.scrollLeft = x;
-    nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // si la abierta no se ve entera, al centro: así se ve que hay más a los lados
+    const [suya, caja] = [nav.querySelector<HTMLElement>('[aria-current]'), nav.getBoundingClientRect()];
+    const r = suya?.getBoundingClientRect();
+    if (r && (r.left < caja.left + 12 || r.right > caja.right - 24)) nav.scrollLeft += r.left + r.width / 2 - caja.left - caja.width / 2;
   }
   private async pasa(id: string) {
     this.d.sfx.tap(0.3);
@@ -402,7 +411,7 @@ export class Planes {
       const d = p.datos.find((x) => x.clave === k);
       if (!d) return [];
       const i = this.campo(d);
-      if (d.clase === 'nombres') i.placeholder = ['gente', 'lista'].includes(k) ? 'Ana, Luis, Marta' : 'Separados por comas';
+      if (d.clase === 'nombres') i.placeholder = ['gente', 'lista'].includes(k) ? 'Ana, Luis, Marta' : 'Separa con comas';
       const l = el('label');
       if (claves.length > 1) l.append(el('span', '', d.etiqueta));
       l.append(i);
@@ -425,9 +434,11 @@ export class Planes {
     const i = el('input');
     i.type = d.clase === 'fecha' ? 'date' : 'text';
     if (d.clase === 'numero') i.inputMode = 'decimal';
+    if (d.euros) i.placeholder = 'Euros';
+    i.dataset.clave = d.clave;
     i.setAttribute('aria-label', d.etiqueta);
     i.enterKeyHint = 'done';
-    if (d.clase !== 'nombres' && d.valor !== null) i.value = d.clase === 'numero' ? String(d.valor).replace('.', ',') : String(d.valor);
+    if (d.clase !== 'nombres') i.value = this.escrito(d);
     return i;
   }
   private valor = (d: Dato, i: HTMLInputElement) => (d.clase === 'nombres' ? i.value.split(/,| y /).map((x) => x.trim()).filter(Boolean) : i.value.trim() || null);
@@ -442,7 +453,11 @@ export class Planes {
       const r = await api<Portada & { conectado?: string[]; nueva?: string; como?: string }>(`/${p.id}${ruta}`, method, cuerpo);
       if (this.p?.id !== p.id) return null;
       this.p = r;
-      if (this.visible) this.pinta();
+      if (this.visible) {
+        if (this.vista === 'datos' && !ruta) this.alDia();
+        else this.pinta();
+        if (document.activeElement === document.body) this.cabeza.querySelector('button')?.focus({ preventScroll: true });
+      }
       this.d.sfx.tap(0.35);
       if (r.conectado?.length) this.d.escribe(r.conectado.length > 2 ? `Cambiado en ${r.conectado.length} herramientas` : `Cambiado en ${r.conectado.join(' y ')}`);
       this.d.onChange();
@@ -456,11 +471,37 @@ export class Planes {
     }
   }
 
+  /** Los datos, tal como han quedado, sin tocar el hueco donde se está escribiendo: si se cambia, se cierra el teclado. */
+  private alDia() {
+    const p = this.p!;
+    this.cabeza.querySelector('h2')?.lastChild?.replaceWith(p.nombre);
+    this.raiz.setAttribute('aria-label', `Plan ${p.nombre}`);
+    for (const i of this.dentro.querySelectorAll<HTMLInputElement>('.plan-dato > input')) {
+      const d = p.datos.find((x) => x.clave === i.dataset.clave);
+      if (i !== document.activeElement) i.value = d ? this.escrito(d) : p.nombre;
+    }
+    for (const c of this.dentro.querySelectorAll<HTMLElement>('.plan-chapas')) this.chapas(c);
+    this.reparte();
+  }
+  private escrito = (d: Dato) => (d.valor === null ? '' : d.clase === 'numero' ? String(d.valor).replace('.', ',') : String(d.valor));
+  private nombresDe = (clave: string) => (this.p?.datos.find((d) => d.clave === clave)?.valor as string[] | null) ?? [];
+  private chapas(c: HTMLElement) {
+    const clave = c.dataset.clave!;
+    c.replaceChildren(...this.nombresDe(clave).map((x) => {
+      const b = boton('', x, () => void this.manda({ cambios: { [clave]: this.nombresDe(clave).filter((y) => y !== x) } }).then((r) => {
+        if (r && this.nombresDe(clave).includes(x)) this.nota.textContent = `${x} sigue: tiene algo apuntado.`;
+      }));
+      b.append(oculto('', '✕'));
+      b.setAttribute('aria-label', `Quitar a ${x}`);
+      return b;
+    }));
+  }
+
   private susDatos(p: Portada): HTMLElement[] {
     const out: HTMLElement[] = [el('h3', '', 'Datos del plan'), el('p', 'plan-ayuda', 'Lo que cambies aquí cambia en todas.')];
     const nombre = this.campo({ clave: '', etiqueta: 'Nombre del plan', clase: 'texto', valor: p.nombre });
     nombre.maxLength = 40;
-    nombre.addEventListener('change', () => (nombre.value.trim() ? void this.manda({ nombre: nombre.value }) : (nombre.value = p.nombre)));
+    nombre.addEventListener('change', () => (nombre.value.trim() ? void this.manda({ nombre: nombre.value }) : (nombre.value = this.p!.nombre)));
     const fila = (t: string, i: HTMLElement) => {
       const l = el('label', 'plan-dato');
       l.append(el('span', '', t), i);
@@ -474,17 +515,10 @@ export class Planes {
         out.push(fila(`${d.etiqueta}${d.euros ? ' (€)' : ''}`, i));
         continue;
       }
-      const xs = (d.valor as string[]) ?? [];
       const caja = el('div', 'plan-dato plan-nombres');
       const chapas = el('div', 'plan-chapas');
-      for (const x of xs) {
-        const b = boton('', x, () => void this.manda({ cambios: { [d.clave]: xs.filter((y) => y !== x) } }).then((r) => {
-          if ((r?.datos.find((y) => y.clave === d.clave)?.valor as string[] | undefined)?.includes(x)) this.nota.textContent = `${x} sigue: tiene algo apuntado.`;
-        }));
-        b.append(oculto('', '✕'));
-        b.setAttribute('aria-label', `Quitar a ${x}`);
-        chapas.append(b);
-      }
+      chapas.dataset.clave = d.clave;
+      this.chapas(chapas);
       const f = el('form', 'plan-campos');
       const i = this.campo(d);
       i.placeholder = 'Añadir';
@@ -494,7 +528,10 @@ export class Planes {
       f.addEventListener('submit', (e) => {
         e.preventDefault();
         const nuevos = this.valor(d, i) as string[];
-        if (nuevos.length) void this.manda({ cambios: { [d.clave]: [...xs, ...nuevos] } });
+        if (!nuevos.length) return i.focus();
+        void this.manda({ cambios: { [d.clave]: [...this.nombresDe(d.clave), ...nuevos] } }).then((r) => {
+          if (r) i.value = ''; // y se puede escribir el siguiente
+        });
       });
       caja.append(el('span', '', d.etiqueta), chapas, f);
       out.push(caja);

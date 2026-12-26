@@ -64,6 +64,7 @@ export function showPinScreen(): Promise<Cuenta> {
     clave.placeholder = modo === 'entrar' ? 'Clave' : 'Clave nueva (8 o más)';
     pin.hidden = modo !== 'primera';
     nota.hidden = !alta;
+    $('pin-sin-cuenta').hidden = modo !== 'entrar' || !enlacePendiente();
     avisoDueno.hidden = modo !== 'primera';
     help.textContent = {
       empezar: `Hola, ${cuenta?.nombre ?? ''}`,
