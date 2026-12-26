@@ -681,6 +681,7 @@ function contexto(inv, estado, ent, { azar = false, extra } = {}) {
   return ctx;
 }
 
+const MINIMO = 0.2; // segundos: una cuenta atrás más corta no se nota, y si se repite no deja hacer otra cosa
 const guardable = (v, hondo = 0) => {
   if (v === undefined || hondo > 6) return null;
   if (typeof v === 'number') return Number.isFinite(v) ? v || 0 : null; // tampoco -0
@@ -815,7 +816,7 @@ export function ejecuta(inv, estado, que, opciones = {}) {
       const abajo = inv.cronos[id].segundos !== null;
       if (abajo && c.total !== null && c.lleva >= c.total) Object.assign(c, { lleva: 0, total: null });
       if (abajo) c.total = ctx.totalDe(id);
-      if (abajo && !(c.total > 0)) c.total = null; // cero segundos: no hay nada que contar
+      if (abajo && !(c.total >= MINIMO)) c.total = null; // cero segundos: no hay nada que contar
       else c.desde = ent.ahora;
     }
     efectos.push({ tipo: 'crono', id, orden });
@@ -837,41 +838,44 @@ export function llega(inv, estado, efecto, { filas, van }, opciones = {}) {
     { pon: efecto.dato, valor: 'filas_' }, ...(Object.hasOwn(inv.datos, marca) ? [{ pon: marca, valor: 'van_' }] : []), ...(efecto.luego ? [{ haz: efecto.luego }] : []),
   ], { ...opciones, extra: { filas_: filas, van_: van } });
 }
+/** Las cuentas atrás que ya tenían que haber acabado, la que antes acabó primero: [[id, cuándo], …]. */
+const vencidas = (inv, estado, ahora) => Object.entries(estado.cronos)
+  .filter(([id, c]) => c.desde && c.total !== null && Object.hasOwn(inv.cronos, id) && inv.cronos[id].segundos !== null)
+  .map(([id, c]) => [id, c.desde + Math.max(0, c.total - c.lleva) * 1000])
+  .filter(([, fin]) => fin <= ahora)
+  .sort((a, b) => a[1] - b[1]);
+const VUELTAS = 1000; // una noche entera de una que se repite cada medio minuto
 /** Pasa el tiempo: termina las cuentas atrás que hayan llegado a cero (aunque la app estuviera cerrada). */
 export function tic(inv, estado, opciones = {}) {
   const ent = entorno(opciones);
   let actual = estado;
   const efectos = [];
-  for (const [id, def] of Object.entries(inv.cronos)) {
-    for (let vuelta = 0; vuelta < 50; vuelta++) {
-      const c = actual.cronos[id];
-      if (!c?.desde || c.total === null || def.segundos === null) break;
-      const fin = c.desde + Math.max(0, c.total - c.lleva) * 1000;
-      if (fin > ent.ahora) break;
-      actual = copia(actual);
-      Object.assign(actual.cronos[id], { desde: 0, lleva: c.total });
-      efectos.push({ tipo: 'fin', id, tarde: Math.round((ent.ahora - fin) / 1000) });
-      // una cuenta atrás que acaba siempre se nota, aunque no se haya dicho cómo
-      const r = ejecuta(inv, actual, def.al_terminar.length ? def.al_terminar : [{ suena: 'campana' }, { vibra: true }], { ...opciones, ahora: fin });
-      if (r.ok) {
-        actual = r.estado;
-        efectos.push(...r.efectos);
-      }
-      if (def.repite && !actual.cronos[id].desde) {
-        const s = ejecuta(inv, actual, [{ crono: id, orden: 'reinicia' }, { crono: id, orden: 'empieza' }], { ...opciones, ahora: fin });
-        actual = s.estado;
-      }
+  // por orden de cuándo acaban: una puede poner en marcha otra, y esa volver a poner la primera
+  for (let vuelta = 0; vuelta < VUELTAS; vuelta++) {
+    const [[id, fin] = []] = vencidas(inv, actual, ent.ahora);
+    if (!id) break;
+    const def = inv.cronos[id];
+    actual = copia(actual);
+    Object.assign(actual.cronos[id], { desde: 0, lleva: actual.cronos[id].total });
+    efectos.push({ tipo: 'fin', id, tarde: Math.round((ent.ahora - fin) / 1000) });
+    // una cuenta atrás que acaba siempre se nota, aunque no se haya dicho cómo
+    const r = ejecuta(inv, actual, def.al_terminar.length ? def.al_terminar : [{ suena: 'campana' }, { vibra: true }], { ...opciones, ahora: fin });
+    if (r.ok) {
+      actual = r.estado;
+      efectos.push(...r.efectos);
     }
-    // tan atrasada que no se pone al día (o de una duración que no es nada): sigue desde ahora, o se queda acabada
+    if (def.repite && !actual.cronos[id].desde) {
+      const s = ejecuta(inv, actual, [{ crono: id, orden: 'reinicia' }, { crono: id, orden: 'empieza' }], { ...opciones, ahora: fin });
+      actual = s.estado;
+    }
+    if (efectos.length > 400) efectos.splice(0, efectos.length - 400);
+  }
+  // tan atrasada que no se pone al día: sigue desde ahora, o se queda acabada si no dura nada
+  for (const [id, fin] of vencidas(inv, actual, ent.ahora)) {
+    actual = copia(actual);
     const c = actual.cronos[id];
-    if (c?.desde && c.total !== null && def.segundos !== null) {
-      const falta = Math.max(0, c.total - c.lleva) * 1000;
-      if (c.desde + falta <= ent.ahora) {
-        actual = copia(actual);
-        const dura = c.total * 1000;
-        Object.assign(actual.cronos[id], dura >= 200 ? { desde: ent.ahora - ((ent.ahora - c.desde - falta) % dura), lleva: 0 } : { desde: 0, lleva: Math.max(0, c.total) });
-      }
-    }
+    const dura = c.total * 1000;
+    Object.assign(c, dura >= MINIMO * 1000 ? { desde: ent.ahora - ((ent.ahora - fin) % dura), lleva: 0 } : { desde: 0, lleva: Math.max(0, c.total) });
   }
   return { estado: actual, efectos, cambiado: actual !== estado };
 }

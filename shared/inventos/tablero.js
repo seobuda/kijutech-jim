@@ -43,19 +43,22 @@ function lee(juego, texto, n) {
   const k = `${juego}|${n}|${texto}`;
   const hecha = leidas.get(k);
   if (hecha) return hecha;
-  let e = null;
+  let [e, js] = [null, null];
   try {
+    const g = reglas.get(juego);
     const x = JSON.parse(texto);
     const sana = x?.j === juego && x.n === n && Number.isInteger(x.t) && x.t >= 0 && x.t < n && (x.f === null || (Number.isInteger(x.f) && x.f >= -1 && x.f < n)) && Array.isArray(x.v) && x.v.length === n && Number.isInteger(x.a) && Array.isArray(x.u);
-    if (sana && x.v.every(entero) && (x.d === undefined || (entero(x.d) && x.d <= 6)) && typeof x.r === 'string' && entero(x.x) && reglas.get(juego).valida(x)) {
+    if (sana && x.v.every(entero) && (x.d === undefined || (entero(x.d) && x.d <= 6)) && typeof x.r === 'string' && entero(x.x) && g.valida(x)) {
       // lo último que se ha jugado solo es para contarlo: si no cuadra, se quita y la partida sigue
-      if (x.u.length && !reglas.get(juego).cuadra(x.u, x)) x.u = [];
-      e = x;
+      if (x.u.length && !g.cuadra(x.u, x)) x.u = [];
+      js = x.f === null ? g.jugadas(x) : [];
+      // sin acabar y sin nada que hacer no puede estar: se quedaría parada para siempre
+      if (x.f !== null || js.length || (g.dado && g.tocaTirar(x))) e = x;
     }
   } catch {
     /* no es una partida */
   }
-  const r = { e: e ?? empieza(juego, n, 1), nueva: !e, js: null };
+  const r = { e: e ?? empieza(juego, n, 1), nueva: !e, js: e && js };
   if (leidas.size > 12) leidas.delete(leidas.keys().next().value);
   leidas.set(k, r);
   return r;

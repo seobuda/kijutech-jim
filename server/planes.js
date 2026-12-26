@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { plantilla } from './almacen/index.js';
 import { abre, corta, crear, cuenta, esId, esObj, falla, limpio, parecidos, pide, USADA, YO, ZONA } from './inventos.js';
+import { haceSitio } from './inventos-base.js';
 import { conPersona, deJunto, marcha, trae } from './juntos.js';
 import { eligePlan } from './planes/elige.js';
 import { arma, claveEn, CLAVES, clavesDe, falta, MAX_EN_PLAN, saca, tipoDe, valorComun } from './planes/index.js';
@@ -105,6 +106,7 @@ async function quita(q, planId, inv) {
   const suelta = !!(f.junto || f.notado & USADA); // la que comparte con alguien, también
   if (suelta) await q('update inventos set plan = null, conecta = conecta + 1, usado = clock_timestamp() where id = $1', [inv]);
   else await q('delete from inventos where id = $1', [inv]);
+  if (suelta) await haceSitio(q, inv);
   return suelta ? 'suelta' : 'borrada';
 }
 async function borraPlan(q, id) {
