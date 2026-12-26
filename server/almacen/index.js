@@ -1,6 +1,7 @@
 // El almacén: herramientas ya hechas y probadas. Sacar una de aquí no pasa por el taller: es al momento y no cuesta.
 // Cada archivo de esta carpeta es una categoría. Cómo se escribe una: docs/inventos/almacen.md
 import fs from 'node:fs';
+import '../../shared/inventos/juegos/todos.js';
 import { camposDe, compila, completa, estadoInicial, vista } from '../../shared/inventos/motor.js';
 
 const ZONA = process.env.SEARCH_TIMEZONE || 'Europe/Madrid';

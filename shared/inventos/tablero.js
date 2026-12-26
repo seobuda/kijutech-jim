@@ -22,12 +22,14 @@ const NIVELES = { facil: 0, normal: 1, media: 1, medio: 1, dificil: 2 };
 const gente = (nombres) => {
   const tu = (i) => llano(nombres[i]) === 'tu';
   const n = (i) => nombres[i].replace(/^El (?=ente)/, 'el ');
+  // «Blancas» y «Negras»: dos personas que no han dicho cómo se llaman
+  const bando = (i) => (/^(blancas|negras)$/.test(llano(nombres[i])) ? llano(nombres[i]) : '');
   return {
     nombre: (i) => nombres[i],
-    de: (i) => (tu(i) ? 'tuya' : `de ${n(i)}`.replace('de el ', 'del ')),
-    va: (i) => (tu(i) ? 'Vas tú por delante' : `Va por delante ${n(i)}`),
-    toca: (i) => (tu(i) ? 'Te toca' : esEnte(nombres[i]) ? `Juega ${n(i)}` : `Le toca a ${nombres[i]}`),
-    gana: (i) => (tu(i) ? '¡Has ganado!' : `¡Gana ${n(i)}!`),
+    de: (i) => (tu(i) ? 'tuya' : bando(i) ? `de ${bando(i)}` : `de ${n(i)}`.replace('de el ', 'del ')),
+    va: (i) => (tu(i) ? 'Vas tú por delante' : bando(i) ? `Van por delante las ${bando(i)}` : `Va por delante ${n(i)}`),
+    toca: (i) => (tu(i) ? 'Te toca' : bando(i) ? `Juegan ${bando(i)}` : esEnte(nombres[i]) ? `Juega ${n(i)}` : `Le toca a ${nombres[i]}`),
+    gana: (i) => (tu(i) ? '¡Has ganado!' : bando(i) ? `¡Ganan ${bando(i)}!` : `¡Gana ${n(i)}!`),
   };
 };
 

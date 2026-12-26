@@ -246,7 +246,7 @@ export default {
     const ms = js.filter(casa);
     if (ms.length === 1) return id(ms[0]);
     if (ms.length) return no(`Puede ser ${lista(ms.slice(0, 6).map((m) => (m.por.length > 2 ? m.por.map(nombre).join(', ') : `de ${nombre(m.por[0])} a ${nombre(m.por.at(-1))}`)))}`);
-    if (!cs.length) return no('Di de qué casilla a cuál, como «de c3 a d4»');
+    if (!cs.length) return no('Di de qué casilla a cuál, como «de d3 a e4»');
     if (js[0]?.come.length) return no(`Es obligatorio comer${js[0].come.length > 1 ? ', y lo más posible' : ''}: ${lista(js.slice(0, 5).map((m) => `de ${nombre(m.por[0])} a ${nombre(m.por.at(-1))}`))}`);
     const suyas = js.filter((m) => m.por[0] === cs[0]).map((m) => nombre(m.por[1]));
     return no(`Esa jugada no se puede${suyas.length ? `. Desde ${nombre(cs[0])} puede ir a ${lista(suyas)}` : ''}`);

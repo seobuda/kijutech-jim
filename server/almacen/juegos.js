@@ -65,6 +65,44 @@ const LINEAS4 = [[0, 1], [1, 0], [1, 1], [1, -1]].flatMap(([df, dc]) => Array.fr
   return f3 < 6 && c3 >= 0 && c3 < 7 ? [[0, 1, 2, 3].map((k) => (f + k * df) * 7 + c + k * dc)] : [];
 }));
 
+// ---------- juegos de tablero: la pieza «tablero» se sabe las reglas ----------
+const RIVALES = [{ texto: 'Contra el ente', valor: true }, { texto: 'Dos personas', valor: false }];
+const deDos = ({ nombre, icono, resumen, juego, reglas, como_se_usa }) => ({
+  nombre, icono, resumen,
+  datos: { contra_ente: true, nivel: 'Normal', color: 'Blancas', uno: 'Tú', dos: '', partida: '' },
+  calculos: { jugadores: "contra_ente ? (color == 'Blancas' ? [uno, 'El ente'] : ['El ente', uno]) : [uno == 'Tú' o vacio(uno) ? 'Blancas' : uno, vacio(dos) ? 'Negras' : dos]" },
+  cuerpo: { forma: 'pequeno' },
+  pantalla: [
+    { tipo: 'tablero', juego, dato: 'partida', jugadores: 'jugadores', nivel: 'nivel' },
+    { tipo: 'grupo', titulo: 'Quién juega y reglas', piezas: [
+      { tipo: 'opciones', dato: 'contra_ente', opciones: RIVALES, al_cambiar: cero('partida') },
+      { tipo: 'opciones', dato: 'nivel', etiqueta: 'Nivel del ente', opciones: ['Fácil', 'Normal', 'Difícil'], si: 'contra_ente' },
+      { tipo: 'opciones', dato: 'color', etiqueta: 'Tus fichas', opciones: ['Blancas', 'Negras'], si: 'contra_ente', al_cambiar: cero('partida') },
+      { ...fila({ tipo: 'campo', dato: 'uno', etiqueta: 'Blancas' }, { tipo: 'campo', dato: 'dos', etiqueta: 'Negras' }), si: 'no contra_ente' },
+      nota(reglas),
+      boton('Empezar de cero', cero('partida'), { estilo: 'suave' }),
+    ] },
+  ],
+  como_se_usa,
+});
+const deVarios = ({ nombre, icono, resumen, juego, nivel, reglas, como_se_usa }) => ({
+  nombre, icono, resumen,
+  datos: { jugadores: [{ nombre: 'Tú' }, { nombre: 'El ente' }], ...(nivel && { nivel: 'Normal' }), partida: '' },
+  cuerpo: { forma: 'dado', valor: "max(de_partida(partida, 'dado'), 1)" },
+  pantalla: [
+    { tipo: 'tablero', juego, dato: 'partida', jugadores: 'jugadores', ...(nivel && { nivel: 'nivel' }) },
+    { tipo: 'grupo', titulo: 'Quién juega y reglas', piezas: [
+      { tipo: 'lista', de: 'jugadores', texto: '{nombre}', al_quitar: [{ quita: 'jugadores', fila: 'indice' }, ...cero('partida')], vacia: 'Añade a quien juegue' },
+      { tipo: 'formulario', si: 'cuenta(jugadores) < 4', campos: [{ id: 'nuevo', etiqueta: 'Otro jugador' }], boton: 'Añadir', al_enviar: [{ si: 'no vacio(nuevo) y cuenta(jugadores) < 4', haz: [{ anade: 'jugadores', fila: { nombre: 'nuevo' } }, ...cero('partida')] }] },
+      boton('Que juegue el ente', [{ anade: 'jugadores', fila: { nombre: "'El ente'" } }, ...cero('partida')], { si: "cuenta(jugadores) < 4 y todas(jugadores, nombre != 'El ente')" }),
+      ...(nivel ? [{ tipo: 'opciones', dato: 'nivel', etiqueta: 'Nivel del ente', opciones: ['Fácil', 'Normal', 'Difícil'], si: "alguna(jugadores, nombre == 'El ente')" }] : []),
+      nota(reglas),
+      boton('Empezar de cero', cero('partida'), { estilo: 'suave' }),
+    ] },
+  ],
+  como_se_usa,
+});
+
 // ---------- hundir la flota: flotas preparadas de antemano (4, 3, 3, 2 y 2 casillas, sin tocarse, en 8×8) ----------
 const FLOTAS = (() => {
   const r = azarFijo(29);
@@ -1311,8 +1349,8 @@ export default [
   })),
   {
     id: 'turnos_parchis',
-    pide: ['Dado y turnos para el parchís', 'Jugamos al parchís, lleva los turnos', 'A quién le toca en el parchís', 'Tira el dado del parchís y avísame si repito', 'Parchís con tres seises a casa', 'Hemos perdido el dado y somos cuatro al parchís'],
-    para: 'Dado y turnos para jugar al parchís con el tablero de casa: avisa del cinco, del seis que repite y de los tres seises. No trae tablero. Para la oca, el juego de la oca.',
+    pide: ['Dado y turnos para el parchís', 'Tenemos el tablero del parchís, lleva los turnos', 'A quién le toca en el parchís', 'Tira el dado del parchís y avísame si repito', 'Parchís con tres seises a casa', 'Hemos perdido el dado y somos cuatro al parchís'],
+    para: 'Solo dado y turnos, para jugar al parchís con el tablero de casa: avisa del cinco, del seis que repite y de los tres seises. No trae tablero: para jugar aquí, el parchís.',
     ajusta: { jugadores: 'quiénes juegan, en orden: [{"nombre":"Ana"}]' },
     invento: {
       nombre: 'Turnos de parchís', icono: '🎲', resumen: 'El dado, los turnos y las reglas del seis',
@@ -1347,52 +1385,65 @@ export default [
     ],
   },
   {
+    id: 'ajedrez',
+    pide: ['Jugamos al ajedrez', 'Échame una partida de ajedrez', 'Un tablero de ajedrez para dos', 'Ajedrez contra el ente en fácil', 'Quiero darte jaque mate', 'Enséñame a mover las piezas del ajedrez'],
+    para: 'Ajedrez completo con su tablero, contra el ente en tres niveles o entre dos personas: enroque, al paso, coronación, jaque mate y tablas. El reloj de ajedrez, con el tablero de casa, es otra.',
+    ajusta: { contra_ente: 'verdadero contra el ente; falso, dos personas', nivel: 'Fácil, Normal o Difícil', color: 'Blancas o Negras, las de la persona', uno: 'la persona; si son dos, las blancas', dos: 'si son dos, las negras' },
+    invento: deDos({
+      nombre: 'Ajedrez', icono: '♟️', juego: 'ajedrez', resumen: 'Con todas las reglas, contra el ente o entre dos',
+      reglas: 'Son tablas solas: la misma posición tres veces, cincuenta jugadas sin comer ni mover peón, o no tener con qué dar mate.',
+      como_se_usa: 'Toca una pieza y luego dónde va, o dímelo: caballo a efe tres.',
+    }),
+    pruebas: [
+      { lee: ['Te toca'], pasos: [{ dice: 'peón a e4' }, { lee: ['Juega el ente'] }, { ente: true }, { lee: ['Te toca'] }, { dice: 'caballo a efe tres' }, { ente: true }, { lee: ['Te toca'] }] },
+      { con: { contra_ente: false, uno: 'Ana', dos: 'Luis' }, lee: ['Le toca a Ana'], pasos: [{ dice: 'f3' }, { dice: 'e5' }, { dice: 'g4' }, { dice: 'dama a h4' }, { lee: ['¡Gana Luis!', 'Jaque mate', 'Luis 1', 'Otra partida', { efecto: 'celebra' }] }, { otra: true }, { lee: ['Le toca a Ana', 'Luis 1'] }] },
+      { con: { color: 'Negras', nivel: 'Fácil' }, lee: ['Juega el ente'], pasos: [{ ente: true }, { lee: ['Te toca'] }] },
+    ],
+  },
+  {
+    id: 'damas',
+    pide: ['Jugamos a las damas', 'Una partida de damas españolas', 'Un tablero de damas para dos personas', 'Las damas contra el ente', 'Damas con captura obligatoria', 'Echamos unas damas'],
+    para: 'Damas españolas con su tablero, contra el ente en tres niveles o entre dos personas: comer es obligatorio, lo máximo posible, y la dama vuela.',
+    ajusta: { contra_ente: 'verdadero contra el ente; falso, dos personas', nivel: 'Fácil, Normal o Difícil', color: 'Blancas o Negras, las de la persona', uno: 'la persona; si son dos, las blancas', dos: 'si son dos, las negras' },
+    invento: deDos({
+      nombre: 'Damas', icono: '⚫', juego: 'damas', resumen: 'Damas españolas, contra el ente o entre dos',
+      reglas: 'Damas españolas: es obligatorio comer, y lo más y mejor posible. El peón solo come hacia delante. Quien no puede mover, pierde.',
+      como_se_usa: 'Toca una ficha y luego dónde va, o dímelo: de de tres a e cuatro.',
+    }),
+    pruebas: [
+      { lee: ['Te toca'], pasos: [{ dice: 'de d3 a e4' }, { lee: ['Juega el ente'] }, { ente: true }, { lee: ['Te toca'] }] },
+      { con: { contra_ente: false }, lee: ['Juegan blancas'], pasos: [{ dice: 'd3 e4' }, { lee: ['Juegan negras'] }] },
+    ],
+  },
+  {
+    id: 'parchis',
+    pide: ['Jugamos al parchís', 'Un parchís con tablero', 'Parchís para cuatro', 'Echamos un parchís contra el ente', 'Quiero comer ficha y contar veinte', 'El tablero del parchís con dado y fichas'],
+    para: 'Parchís español completo, con tablero, dado y fichas, de 2 a 4 jugadores, con el ente si quieren: cinco para salir, barreras, seguros, comer cuenta veinte, meta diez y tercer seis a casa.',
+    ajusta: { jugadores: 'quiénes juegan, de 2 a 4: [{"nombre":"Ana"}]; el ente se llama «El ente»', nivel: 'Fácil, Normal o Difícil' },
+    invento: deVarios({
+      nombre: 'Parchís', icono: '🎲', juego: 'parchis', nivel: true, resumen: 'El de siempre, de 2 a 4 jugadores',
+      reglas: 'Con cinco se sale. El seis repite, y vale siete con todas fuera; el tercero manda la última ficha a casa. Comer cuenta veinte, también al salir, y llegar a la meta, diez.',
+      como_se_usa: 'Toca tirar y luego la ficha que quieras mover. También vale decirlo.',
+    }),
+    pruebas: [
+      { con: { jugadores: ['Ana', 'Luis'] }, lee: ['Le toca a Ana', 'Luis'], pasos: [{ tira: true }, { lee: ['Ana', { efecto: 'suena' }] }] },
+      { lee: ['Te toca'], pasos: [{ pulsa: 'Empezar de cero' }, { tira: true }] },
+      { con: { jugadores: ['Ana'] }, lee: ['Hacen falta de 2 a 4 jugadores'], pasos: [{ pulsa: 'Que juegue el ente' }, { lee: ['Le toca a Ana'] }] },
+    ],
+  },
+  {
     id: 'juego_oca',
     pide: ['Jugamos a la oca', 'De oca a oca y tiro porque me toca', 'El juego de la oca para Ana y Luis', 'Un juego de tablero para los niños', 'La oca con tablero y dado', 'Una partida de oca en familia'],
-    para: 'El juego de la oca completo, con tablero, dado y fichas, de 2 a 4 jugadores: ocas, puentes, posada, pozo, laberinto, cárcel y calavera.',
-    ajusta: { jugadores: 'quiénes juegan, de 2 a 4: [{"nombre":"Ana"}]' },
-    invento: {
-      nombre: 'La oca', icono: '🦢', resumen: 'De oca a oca, con todas las casillas',
-      datos: { jugadores: [{ nombre: 'Jugador 1', casilla: 0, espera: 0 }, { nombre: 'Jugador 2', casilla: 0, espera: 0 }], turno: 0, sale: 1, dice: '', ganador: -1, repite_: false, busca_: false, ocas: [5, 9, 14, 18, 23, 27, 32, 36, 41, 45, 50, 54, 59, 63] },
-      calculos: { quien: 'jugadores[turno].nombre', esta_: 'jugadores[turno].casilla', n: 'cuenta(jugadores)' },
-      acciones: {
-        tirar: [{ si: 'ganador < 0 y n > 0', haz: [
-          { pon: 'sale', valor: 'azar(1, 6)' }, { pon: 'repite_', valor: 'falso' }, { suena: 'toque' }, { vibra: true },
-          { pon: 'jugadores', fila: 'turno', campo: 'casilla', valor: 'esta_ + sale > 63 ? 126 - esta_ - sale : esta_ + sale' },
-          { pon: 'dice', valor: "quien + ' saca un ' + sale + ' y va a la ' + esta_" }, { haz: 'mira_casilla' },
-          { si: 'esta_ == 63', haz: [{ pon: 'ganador', valor: 'turno' }, { celebra: true }, { suena: 'fanfarria' }, { di: '¡{quien} llega a la meta y gana!' }], sino: [{ si: 'no repite_', haz: 'pasar_turno' }] },
-        ] }],
-        mira_casilla: [
-          { si: 'contiene(ocas, esta_) y esta_ < 63', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'casilla', valor: 'busca(ocas, fila > esta_)' }, { pon: 'dice', valor: "'De oca a oca, a la ' + esta_ + ', y tira porque le toca'" }, { pon: 'repite_', valor: 'verdadero' }, { suena: 'bien' }], sino: [
-            { si: 'esta_ == 6 o esta_ == 12', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'casilla', valor: '18 - esta_' }, { pon: 'dice', valor: "'De puente a puente, a la ' + esta_ + ', y tira otra vez'" }, { pon: 'repite_', valor: 'verdadero' }], sino: [
-              { si: 'esta_ == 26 o esta_ == 53', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'casilla', valor: '79 - esta_' }, { pon: 'dice', valor: "'De dado a dado, a la ' + esta_ + ', y tira otra vez'" }, { pon: 'repite_', valor: 'verdadero' }] },
-            ] },
-          ] },
-          { si: 'esta_ == 19', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'espera', valor: '1' }, { pon: 'dice', valor: "quien + ' cae en la posada: un turno sin tirar'" }] },
-          { si: 'esta_ == 31', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'espera', valor: '3' }, { pon: 'dice', valor: "quien + ' cae al pozo: tres turnos sin tirar'" }, { suena: 'mal' }] },
-          { si: 'esta_ == 42', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'casilla', valor: '30' }, { pon: 'dice', valor: "quien + ' se pierde en el laberinto: a la 30'" }, { suena: 'mal' }] },
-          { si: 'esta_ == 56', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'espera', valor: '2' }, { pon: 'dice', valor: "quien + ' va a la cárcel: dos turnos sin tirar'" }, { suena: 'mal' }] },
-          { si: 'esta_ == 58', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'casilla', valor: '1' }, { pon: 'dice', valor: "quien + ' cae en la calavera: vuelta a la 1'" }, { suena: 'mal' }] },
-        ],
-        pasar_turno: [{ pon: 'busca_', valor: 'verdadero' }, { cada: 'rango(1, 16)', haz: [{ si: 'busca_ y n > 0', haz: [{ pon: 'turno', valor: 'resto(turno + 1, n)' }, { si: 'jugadores[turno].espera > 0', haz: [{ pon: 'jugadores', fila: 'turno', campo: 'espera', valor: 'jugadores[turno].espera - 1' }], sino: [{ pon: 'busca_', valor: 'falso' }] }] }] }],
-        otra_partida: [{ cada: 'jugadores', haz: [{ pon: 'jugadores', fila: 'indice', campo: 'casilla', valor: '0' }, { pon: 'jugadores', fila: 'indice', campo: 'espera', valor: '0' }] }, ...cero('turno', 'dice'), { pon: 'ganador', valor: '-1' }],
-      },
-      cuerpo: { forma: 'dado', valor: 'sale' },
-      pantalla: [
-        texto("{ganador >= 0 ? '¡Gana ' + jugadores[ganador].nombre + '!' : (dice == '' ? '' : dice + '. ') + (repite_ ? 'Repite ' : 'Le toca a ') + quien}", { tono: "['coral', 'azul', 'verde', 'amarillo'][resto(ganador >= 0 ? ganador : turno, 4)]", si: 'n > 0' }),
-        boton('Tirar', 'tirar', { estilo: 'principal', si: 'ganador < 0', activo: 'n > 0' }),
-        boton('Otra partida', 'otra_partida', { estilo: 'principal', si: 'ganador >= 0' }),
-        { tipo: 'rejilla', de: 'rango(1, 63)', columnas: 9, texto: "{alguna(jugadores, casilla == fuera) ? ['🔴', '🔵', '🟢', '🟡'][resto(posicion(jugadores, casilla == fuera), 4)] : contiene(ocas, fila) y fila < 63 ? '🦢' : fila == 6 o fila == 12 ? '🌉' : fila == 26 o fila == 53 ? '🎲' : fila == 19 ? '🏨' : fila == 31 ? '💧' : fila == 42 ? '🌀' : fila == 56 ? '🔒' : fila == 58 ? '💀' : fila == 63 ? '🏁' : fila}", tono: "alguna(jugadores, casilla == fuera) ? ['coral', 'azul', 'verde', 'amarillo'][resto(posicion(jugadores, casilla == fuera), 4)] : 'suave'" },
-        { tipo: 'lista', de: 'jugadores', texto: "{['🔴', '🔵', '🟢', '🟡'][resto(indice, 4)]} {nombre}", detalle: "{espera > 0 ? (espera == 1 ? 'Un turno sin tirar' : espera + ' turnos sin tirar') : ''}", derecha: "{casilla == 0 ? 'Salida' : 'Casilla ' + casilla}", al_quitar: [{ quita: 'jugadores', fila: 'indice' }, { haz: 'otra_partida' }], vacia: 'Añade a los jugadores' },
-        { tipo: 'formulario', si: 'n < 4', campos: [{ id: 'nuevo', etiqueta: 'Otro jugador' }], boton: 'Añadir', al_enviar: [{ si: "todas(jugadores, contiene(nombre, 'Jugador ') y casilla == 0)", haz: [{ vacia: 'jugadores' }] }, { si: 'n < 4', haz: [{ anade: 'jugadores', fila: { nombre: 'nuevo', casilla: '0', espera: '0' } }] }] },
-        nota('Para ganar hay que caer justo en la 63; si te pasas, retrocedes.'),
-      ],
+    para: 'El juego de la oca completo, con tablero, dado y fichas, de 2 a 4 jugadores, con el ente si quieren: ocas, puentes, posada, pozo, laberinto, cárcel y calavera.',
+    ajusta: { jugadores: 'quiénes juegan, de 2 a 4: [{"nombre":"Ana"}]; el ente se llama «El ente»' },
+    invento: deVarios({
+      nombre: 'La oca', icono: '🦢', juego: 'oca', resumen: 'De oca a oca, con todas las casillas',
+      reglas: 'Posada, un turno sin tirar. Cárcel, dos. Pozo, hasta que pase otro o tres turnos. Laberinto, a la 30. Calavera, a la 1. Hay que caer justo en la 63.',
       como_se_usa: 'Toca tirar y la ficha se mueve sola. Yo me sé las reglas.',
-    },
+    }),
     pruebas: [
-      { con: { jugadores: ['Ana', 'Luis'] }, lee: ['Le toca a Ana', 'Ana · Salida'], pasos: [{ pulsa: 'Tirar' }, { lee: ['Ana saca un|De oca a oca|De puente a puente', 'Luis · Salida'] }, { pulsa: 'Tirar' }] },
-      // desde la 57: 1 calavera (vuelve a la 1), 2 oca y meta, 6 meta; el resto, 60, 61, 62
-      { con: { jugadores: [{ nombre: 'Ana', casilla: 57, espera: 0 }, { nombre: 'Luis', casilla: 18, espera: 0 }] }, pasos: [{ pulsa: 'Tirar' }, { lee: ['¡Gana Ana!|vuelta a la 1|Casilla 60|Casilla 61|Casilla 62'] }] },
+      { con: { jugadores: ['Ana', 'Luis'] }, lee: ['Le toca a Ana'], pasos: [{ tira: true }, { lee: ['Ana', { efecto: 'suena' }] }] },
+      { lee: ['Te toca'], pasos: [{ tira: true }] },
     ],
   },
   {

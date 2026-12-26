@@ -31,7 +31,7 @@ export default {
     else if (cae === 31) [que, e.w[j]] = ['pozo', 3];
     e.p[j] = fin;
     // quien pasa por el pozo saca al que estaba dentro
-    const libra = e.p.findIndex((c, i) => i !== j && c === 31 && e.w[i] > 0 && de < 31 && de + e.d >= 31);
+    const libra = e.p.findIndex((c, i) => i !== j && c === 31 && e.w[i] > 0 && de < 31 && Math.max(de + e.d, fin) >= 31);
     if (libra >= 0) e.w[libra] = 0;
     e.u = [j, e.d, de, cae, fin, que, libra, repite && fin !== 63 ? 1 : 0];
     if (fin === 63) e.f = j;
