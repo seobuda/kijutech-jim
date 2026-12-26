@@ -148,6 +148,8 @@ app.put('/api/cosas/:tipo', ritmo('cosas'), express.json({ limit: '300kb' }), me
 app.use('/api/inventos', ritmo('inventos'), express.json({ limit: '600kb' }));
 app.post('/api/inventos/_taller', inventos.tallerYa); // solo responde en las pruebas
 app.get('/api/inventos', inventos.lista);
+app.get('/api/almacen', ritmo('inventos'), inventos.almacen);
+app.post('/api/almacen/:id', ritmo('inventos'), inventos.sacaDelAlmacen);
 app.get('/api/inventos/:id', inventos.ver);
 app.put('/api/inventos/:id/estado', inventos.ponEstado);
 app.post('/api/inventos/:id', inventos.cambia);

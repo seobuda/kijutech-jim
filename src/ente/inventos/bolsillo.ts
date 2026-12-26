@@ -12,6 +12,12 @@ export interface EnBolsillo {
   fijado: boolean;
   usado?: string | number;
 }
+interface Categoria {
+  id: string;
+  titulo: string;
+  icono: string;
+  herramientas: { id: string; nombre: string; icono: string; resumen: string }[];
+}
 interface Deps {
   abre: (id: string) => Promise<boolean>;
   /** se ha renombrado, fijado o borrado (borrado: null) */
@@ -37,6 +43,7 @@ export class Bolsillo {
   private cuerpo = el('div', 'bolsillo-cuerpo');
   private foco: HTMLElement | null = null;
   private desplegada = '';
+  private almacen: Categoria[] = [];
 
   constructor(private d: Deps) {
     this.hoja.hidden = true;
@@ -98,7 +105,7 @@ export class Bolsillo {
       this.cierra();
       this.d.escribe();
     });
-    partes.push(otra);
+    partes.push(this.aExplorar(), otra);
     this.cuerpo.replaceChildren(...partes);
   }
 
@@ -111,10 +118,101 @@ export class Bolsillo {
           this.d.pide(`Hazme esta herramienta: ${t.charAt(0).toLowerCase()}${t.slice(1)}`);
         }),
       );
-    this.cuerpo.replaceChildren(el('p', 'retrato', 'Aún no tienes ninguna. Dime qué necesitas y me convierto en ello. Por ejemplo:'), ideas, boton('accion cerrar', 'Pedir otra cosa', () => {
+    this.cuerpo.replaceChildren(el('p', 'retrato', 'Aún no tienes ninguna. Dime qué necesitas y me convierto en ello. Por ejemplo:'), ideas, this.aExplorar(), boton('accion cerrar', 'Pedir otra cosa', () => {
       this.cierra();
       this.d.escribe();
     }));
+  }
+
+  private aExplorar() {
+    return boton('accion bolsillo-explora', 'Descubrir herramientas', () => void this.explora());
+  }
+
+  /** Las que ya sabe hacer: se busca o se mira por temas, y se sacan al momento. */
+  private async explora() {
+    const cab = el('div', 'cabecera');
+    const atras = boton('quitar', '‹', () => void this.ver());
+    atras.setAttribute('aria-label', 'Volver a tus herramientas');
+    const titulo = el('h2', '', 'Descubrir');
+    const cerrar = boton('quitar', '✕', () => this.cierra());
+    cerrar.setAttribute('aria-label', 'Cerrar');
+    cab.append(atras, titulo, cerrar);
+    const sitio = el('div', 'bolsillo-cuerpo');
+    this.hoja.replaceChildren(cab, sitio);
+    this.hoja.scrollTop = 0;
+    atras.focus({ preventScroll: true });
+    if (!this.almacen.length) {
+      sitio.append(el('p', 'retrato', 'Un momento…'));
+      try {
+        const r = await apiFetch('/api/almacen');
+        if (!r.ok) throw new Error();
+        this.almacen = ((await r.json()) as { categorias: Categoria[] }).categorias;
+      } catch {
+        return sitio.replaceChildren(el('p', 'retrato', 'No he podido traerlas.'), boton('accion', 'Probar otra vez', () => void this.explora()));
+      }
+    }
+    const cuantas = this.almacen.reduce((a, c) => a + c.herramientas.length, 0);
+    const busca = el('input');
+    busca.type = 'search';
+    busca.placeholder = `Buscar entre ${cuantas}`;
+    busca.setAttribute('aria-label', 'Buscar herramientas');
+    busca.enterKeyHint = 'search';
+    const lista = el('div', 'bolsillo-cuerpo');
+    const aviso = el('p', 'inv-error');
+    aviso.setAttribute('role', 'status');
+    const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const una = (h: Categoria['herramientas'][0]) => {
+      const b = boton('bolsillo-abre bolsillo-una', '', async () => {
+        aviso.textContent = '';
+        b.disabled = true;
+        try {
+          const r = await apiFetch(`/api/almacen/${encodeURIComponent(h.id)}`, { method: 'POST' });
+          const d = (await r.json().catch(() => ({}))) as { id?: string; error?: string };
+          if (!r.ok || !d.id || !(await this.d.abre(d.id))) throw new Error(d.error);
+          this.cierra();
+        } catch (err) {
+          aviso.textContent = (err as Error).message || 'No he podido abrirla. Prueba otra vez.';
+        } finally {
+          b.disabled = false;
+        }
+      });
+      const icono = el('span', 'bolsillo-icono', h.icono || '·');
+      icono.setAttribute('aria-hidden', 'true');
+      const t = el('span', 'bolsillo-textos');
+      t.append(el('span', 'bolsillo-nombre', h.nombre), el('span', 'bolsillo-resumen', h.resumen));
+      b.append(icono, t);
+      return b;
+    };
+    const pinta = () => {
+      const q = llano(busca.value).split(/\s+/).filter(Boolean);
+      if (!q.length)
+        return lista.replaceChildren(
+          ...this.almacen.map((c) => {
+            const d = el('details', 'bolsillo-tema');
+            const s = el('summary');
+            const i = el('span', 'bolsillo-icono', c.icono);
+            i.setAttribute('aria-hidden', 'true');
+            s.append(i, el('span', 'bolsillo-nombre', c.titulo), el('span', 'bolsillo-cuantas', String(c.herramientas.length)));
+            d.append(s);
+            // se pintan al abrir el tema: son cientos
+            d.addEventListener('toggle', () => d.open && d.childElementCount === 1 && d.append(...c.herramientas.map(una)));
+            return d;
+          }),
+        );
+      const salen = this.almacen.flatMap((c) => c.herramientas.filter((h) => q.every((w) => llano(`${h.nombre} ${h.resumen} ${c.titulo}`).includes(w))));
+      const pide = busca.value.trim();
+      lista.replaceChildren(
+        ...salen.slice(0, 40).map(una),
+        ...(salen.length ? [] : [el('p', 'retrato', 'Esa no la tengo hecha, pero te la puedo montar.')]),
+        boton('accion cerrar', `Pedirle «${pide}»`, () => {
+          this.cierra();
+          this.d.pide(`Hazme esta herramienta: ${pide}`);
+        }),
+      );
+    };
+    busca.addEventListener('input', pinta);
+    sitio.replaceChildren(busca, aviso, lista);
+    pinta();
   }
 
   private una(x: EnBolsillo): HTMLElement {

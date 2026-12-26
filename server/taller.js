@@ -249,13 +249,14 @@ async function responde(client, cuerpo, { signal, onTexto, onUso, reserva }) {
 /**
  * Monta un invento (o cambia el que hay) y lo prueba antes de darlo por bueno.
  * → { ok: true, spec, resumen, comoSeUsa, ms, intentos, estado? } | { ok: false, error }
+ * `parecidas`: herramientas del almacén que se dan de ejemplo.
  * Al cambiar uno, `estado` es lo apuntado, ya puesto en la versión nueva.
  */
-export async function construye({ peticion, datos = '', actual = null }, { client, signal, onFase = () => {}, onUso = () => {}, model = TALLER.model, effort = TALLER.effort, onIntento = () => {} } = {}) {
+export async function construye({ peticion, datos = '', actual = null, parecidas = [] }, { client, signal, onFase = () => {}, onUso = () => {}, model = TALLER.model, effort = TALLER.effort, onIntento = () => {} } = {}) {
   const llega = Date.now();
   const fecha = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: ZONA });
   const fin = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(TALLER.tiempoMs)]);
-  const cosas = { peticion: frase(peticion, 2000), datos: String(datos ?? '').slice(0, 6000), fecha };
+  const cosas = { peticion: frase(peticion, 2000), datos: String(datos ?? '').slice(0, 6000), fecha, parecidas };
   let spec = actual?.spec ?? null;
   let ahora = [];
   let comoSeUsa = '';

@@ -9,10 +9,14 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { igual, numero } from '../shared/inventos/formula.js';
 import { compila, ejecuta, estadoInicial, estadoValido, hereda, lee, LIMITES, toca, vista } from '../shared/inventos/motor.js';
+import { CATEGORIAS, fechas, plantilla, viste } from './almacen/index.js';
+import { apunta, notaTaller, peso } from './aprende.js';
 import { conPersona } from './db.js';
+import { elige } from './elige.js';
 import { ToolInputError } from './tool-error.js';
 import { allowRate, overBudget, recordClaude } from './usage.js';
 
+const [USADA, VUELTA, CAMBIADA] = [1, 2, 4]; // lo que ya se ha apuntado de cada una (columna notado)
 const MAX = 60; // herramientas por persona: al pasarse se van las no fijadas que hace más que no se usan
 const MONTAR_MS = 150_000;
 const ZONA = process.env.SEARCH_TIMEZONE || 'Europe/Madrid';
@@ -44,14 +48,30 @@ function abre(f) {
   return c.ok ? { ...f, inv: c.invento, estado: estadoValido(c.invento, f.estado) } : null;
 }
 const trae = async (q, id, bloquea = false) => (await q(`select ${CAMPOS} from inventos where id = $1${bloquea ? ' for update' : ''}`, [id]))[0];
-const guardaEstado = (q, id, estado) => q('update inventos set estado = $2, usado = clock_timestamp() where id = $1', [id, JSON.stringify(estado)]);
+async function guardaEstado(q, id, estado) {
+  const [f] = await q(
+    `with v as (select estado::text as e, notado from inventos where id = $1)
+     update inventos i set estado = $2::text::json, usado = clock_timestamp(), notado = case when v.e <> $2::text then i.notado | ${USADA} else i.notado end
+     from v where i.id = $1 returning i.origen, i.notado, v.notado as antes`,
+    [id, JSON.stringify(estado)],
+  );
+  if (f && f.notado !== f.antes) await apunta(q, 'usada', f.origen);
+}
+/** Apunta algo una sola vez por herramienta (VUELTA o CAMBIADA). */
+async function nota(q, id, que, nombre, siempre = true) {
+  const [f] = await q(`update inventos set notado = notado | $2 where id = $1 and notado & $2 = 0 ${siempre ? '' : "and creado < now() - interval '6 hours'"} returning origen`, [id, que]);
+  if (f) await apunta(q, nombre, f.origen);
+}
+/** Al borrar una que ni se ha llegado a usar. */
+const alBorrar = async (q, f) => f && !(f.notado & USADA) && apunta(q, 'dejada', f.origen);
 const cabe = (estado) => JSON.stringify(estado).length <= LIMITES.estado;
 
 /** Hace sitio para una más: true si lo hay. */
 const haySitio = async (persona) => (await conPersona(persona.id, (q) => q('select count(*)::int as n from inventos where fijado')))[0].n < MAX;
-async function guardaNuevo(persona, inv, spec, estado) {
+async function guardaNuevo(persona, inv, spec, estado, { origen = '', pedido = '' } = {}) {
   return conPersona(persona.id, async (q) => {
-    const [{ id }] = await q(`insert into inventos (persona_id, nombre, icono, resumen, spec, estado) values (${YO}, $1, $2, $3, $4, $5) returning id`, [inv.nombre, inv.icono, inv.resumen, JSON.stringify(spec), JSON.stringify(estado)]);
+    const [{ id }] = await q(`insert into inventos (persona_id, nombre, icono, resumen, spec, estado, origen, pedido) values (${YO}, $1, $2, $3, $4, $5, $6, $7) returning id`, [inv.nombre, inv.icono, inv.resumen, JSON.stringify(spec), JSON.stringify(estado), origen, corta(pedido, 400)]);
+    await apunta(q, 'sacada', origen);
     await q('delete from inventos where not fijado and id <> $1 and id in (select id from inventos where id <> $1 order by fijado desc, usado desc offset $2)', [id, MAX - 1]);
     return id;
   });
@@ -73,6 +93,7 @@ export async function ver(req, res) {
   if (!esId(req.params.id)) return noEsta(res);
   const f = await conPersona(req.persona.id, async (q) => {
     await q('update inventos set usado = clock_timestamp() where id = $1', [req.params.id]);
+    await nota(q, req.params.id, VUELTA, 'vuelta', false);
     return trae(q, req.params.id);
   });
   if (!f) return noEsta(res);
@@ -110,7 +131,11 @@ export async function cambia(req, res) {
 }
 export async function borra(req, res) {
   if (!esId(req.params.id)) return noEsta(res);
-  const [f] = await conPersona(req.persona.id, (q) => q('delete from inventos where id = $1 returning id', [req.params.id]));
+  const f = await conPersona(req.persona.id, async (q) => {
+    const [x] = await q('delete from inventos where id = $1 returning id, origen, notado', [req.params.id]);
+    await alBorrar(q, x);
+    return x;
+  });
   return f ? res.json({ ok: true }) : noEsta(res);
 }
 /** El nombre va también dentro de la descripción: es el que enseña la pantalla. */
@@ -709,7 +734,7 @@ async function deshaz(ctx, chat, id, send) {
 // ---------------------------------------------------------------------------------------------
 // Montar y cambiar
 // ---------------------------------------------------------------------------------------------
-async function monta(ctx, { peticion, datos, actual }, send) {
+async function monta(ctx, { peticion, datos, actual, parecidas = [] }, send) {
   const { persona } = ctx;
   if (overBudget(persona)) falla('Hoy ya no queda presupuesto para montar herramientas. Díselo y resuélvelo hablando');
   if ((ctx.montadas ?? 0) >= 2) falla('Ya has montado bastante en este mensaje');
@@ -722,11 +747,12 @@ async function monta(ctx, { peticion, datos, actual }, send) {
   try {
     const { construye } = await taller();
     if (señal.aborted) throw new Error('cortado');
-    r = await Promise.race([cortado, construye({ peticion, datos, actual }, {
+    r = await Promise.race([cortado, construye({ peticion, datos, actual, parecidas }, {
       client: ctx.client,
       signal: señal,
       onFase: (f) => !señal.aborted && send({ type: 'taller', fase: f.fase, ...(f.nombre && { nombre: corta(f.nombre, 40) }), ...(f.icono && { icono: corta(f.icono, 16) }) }),
       onUso: (u, modelo) => recordClaude(persona, u, modelo),
+      onIntento: ({ intento, errores }) => notaTaller(intento, errores),
     })]);
   } catch (err) {
     if (ctx.signal.aborted) falla('La persona te ha interrumpido: no se ha montado nada');
@@ -745,13 +771,44 @@ async function monta(ctx, { peticion, datos, actual }, send) {
 }
 const pide = (v, n) => String(v ?? '').trim().slice(0, n);
 
+/** Si ya está hecha, se saca; si casi, se retoca; y si no, se monta (con las más parecidas de ejemplo). */
+async function sacaOMonta(ctx, { peticion, datos }, send) {
+  if (enPruebas() && process.env.TALLER_DOBLE && !process.env.ALMACEN_SI) return { m: await monta(ctx, { peticion, datos, actual: null }, send), origen: '' };
+  send({ type: 'taller', fase: 'piensa' });
+  // las suyas que no son una del almacén tal cual: las que se montaron o ha retocado
+  const suyas = await conPersona(ctx.persona.id, (q) => q('select id, nombre, resumen, pedido, spec from inventos where notado & $1 > 0 or (origen = $2 and notado > 0) order by usado desc', [CAMBIADA, '']));
+  const r = overBudget(ctx.persona) ? { como: 'nada', parecidas: [], ms: 0 } : await elige({ peticion, datos, suyas, peso }, { client: ctx.client, signal: ctx.signal, onUso: (u, modelo) => recordClaude(ctx.persona, u, modelo) });
+  if (ctx.signal.aborted) falla('La persona te ha interrumpido: no se ha montado nada');
+  console.log(`[almacen] ${r.como}${r.de ? ` ${r.de}` : ''} en ${r.ms} ms${enPruebas() ? ` · ${peticion}${r.falta ? ` · falta: ${r.falta}` : ''}` : ''}`);
+  const c = r.spec && compila(r.spec);
+  if (r.como === 'hecha') return { m: { inv: c.invento, spec: r.spec, comoSeUsa: corta(limpio(r.comoSeUsa), 300) }, origen: r.de };
+  if (r.como === 'casi') return { m: await monta(ctx, { peticion: r.falta, datos: `Lo que ha pedido entero: ${peticion}\n${datos}`, actual: { spec: r.spec, estado: estadoInicial(c.invento) } }, send), origen: '' };
+  return { m: await monta(ctx, { peticion, datos, actual: null, parecidas: r.parecidas.slice(0, 1).map((p) => fechas(p.invento)) }, send), origen: '' };
+}
+
+// El almacén, para mirarlo y sacar una con el dedo: sin Claude, así que ni espera ni cuesta.
+export function almacen(req, res) {
+  res.json({ categorias: Object.entries(CATEGORIAS).map(([id, c]) => ({ id, titulo: c.titulo, icono: c.icono, herramientas: c.plantillas.map((p) => ({ id: p.id, nombre: p.invento.nombre, icono: p.invento.icono, resumen: p.invento.resumen })) })) });
+}
+export async function sacaDelAlmacen(req, res) {
+  const p = plantilla(req.params.id);
+  if (!p) return noEsta(res);
+  if (!(await haySitio(req.persona))) return res.status(409).json({ error: `Tienes ${MAX} herramientas guardadas y no caben más: borra alguna` });
+  const { spec } = viste(p);
+  const { invento } = compila(spec);
+  const a = { nombre: invento.nombre, icono: invento.icono, resumen: invento.resumen, spec, estado: estadoInicial(invento), fijado: false };
+  a.id = await guardaNuevo(req.persona, invento, spec, a.estado, { origen: p.id });
+  res.json(publico(a));
+}
+
 async function crear(ctx, chat, input, send) {
   const peticion = pide(input?.que, 2000);
   if (!peticion) falla('Falta qué herramienta');
   if (!(await haySitio(ctx.persona))) falla(`Tiene ${MAX} herramientas guardadas y no caben más: que borre alguna`);
-  const m = await monta(ctx, { peticion, datos: pide(input?.datos, 6000), actual: null }, send);
+  const datos = pide(input?.datos, 6000);
+  const { m, origen } = await sacaOMonta(ctx, { peticion, datos }, send);
   const a = { nombre: m.inv.nombre, icono: m.inv.icono, resumen: m.inv.resumen, spec: m.spec, inv: m.inv, estado: estadoInicial(m.inv), fijado: false };
-  a.id = await guardaNuevo(ctx.persona, m.inv, m.spec, a.estado);
+  a.id = await guardaNuevo(ctx.persona, m.inv, m.spec, a.estado, { origen, pedido: peticion });
   abreEn(ctx, chat, a);
   return { input: publico(a), result: `Montada y abierta en pantalla: «${limpio(a.nombre)}».${m.comoSeUsa ? ` Cómo se usa: ${m.comoSeUsa}` : ''} Di en una sola frase cómo se usa, sin leer lo que ya se ve.\n${ficha(a)}\nEn pantalla:\n${cuenta(ctx, a)}` };
 }
@@ -781,6 +838,7 @@ async function cambiar(ctx, chat, input, send) {
     if (!cabe(estado)) falla('La herramienta guarda demasiadas cosas');
     const a = { ...ahora, nombre: m.inv.nombre, icono: m.inv.icono, resumen: m.inv.resumen, spec: m.spec, inv: m.inv, estado };
     await q('update inventos set nombre = $2, icono = $3, resumen = $4, spec = $5, estado = $6, version = version + 1, usado = clock_timestamp() where id = $1', [id, a.nombre, a.icono, a.resumen, JSON.stringify(a.spec), JSON.stringify(estado)]);
+    await nota(q, id, CAMBIADA, 'cambiada');
     return { a, antes: ahora };
   });
   const { nombre, icono, resumen, spec, estado } = r.antes;
@@ -821,6 +879,7 @@ async function bolsillo(ctx, chat, input) {
   if (hacer === 'sacar') {
     const a = await conPersona(ctx.persona.id, async (q) => {
       await q('update inventos set usado = clock_timestamp() where id = $1', [f.id]);
+      await nota(q, f.id, VUELTA, 'vuelta', false);
       return abre(await trae(q, f.id));
     }) ?? falla(`${suNombre} se ha estropeado y no se puede abrir. Ofrécele montarla de nuevo`);
     abreEn(ctx, chat, a);
@@ -836,7 +895,7 @@ async function bolsillo(ctx, chat, input) {
     const n = await conPersona(ctx.persona.id, (q) => renombra(q, f.id, nuevo));
     return { input: { hacer, id: f.id, nombre: n }, result: `Ahora se llama «${limpio(n)}».` };
   }
-  await conPersona(ctx.persona.id, (q) => q('delete from inventos where id = $1', [f.id]));
+  await conPersona(ctx.persona.id, async (q) => alBorrar(q, (await q('delete from inventos where id = $1 returning origen, notado', [f.id]))[0]));
   if (ctx.invento?.id === f.id) ctx.invento = ctx.visto = null;
   return { input: { hacer, id: f.id, nombre: f.nombre }, result: `Borrada ${suNombre}.` };
 }
