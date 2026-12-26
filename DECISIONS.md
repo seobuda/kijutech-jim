@@ -571,3 +571,10 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **El azar del motor es el criptográfico**: hay una herramienta que inventa contraseñas.
 - **Olvidar borra también lo que el ente repitió** otro día (dos palabras del recuerdo en una respuesta suya). Fallaba desde el hito 24: quedaba
   en la conversación si antes se le había preguntado «¿qué recuerdas de mí?». Puede llevarse alguna respuesta de más; nunca lo que dijo la persona.
+
+## Hito 30, bancos de preguntas
+- **Qué ha salido no se apunta**: la herramienta guarda una semilla (el orden) y por dónde va en cada tema. Ocupa una línea y no se repite nada.
+- **La tanda es de 60** (unos 8 KB): da para varias partidas sin red y no carga ni el móvil ni a Claude. Al acabarse se cambia entera.
+- **«Más preguntas» no pasa por Claude**: `POST /api/bancos/:nombre`. Sin red se dice y se puede seguir con las que ya han salido.
+- **El trivial elige varios temas** (`temas`, una lista) en vez de uno. Los guardados de antes siguen como estaban, con sus 72 preguntas.
+- **El rosco perdona** tildes, artículos y plurales, y acepta los sinónimos que empiezan por su letra.

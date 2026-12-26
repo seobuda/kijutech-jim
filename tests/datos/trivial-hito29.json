@@ -1,0 +1,304 @@
+{
+ "nombre": "Trivial",
+ "icono": "🧐",
+ "resumen": "Preguntas de cultura general con puntos",
+ "datos": {
+  "jugadores": [
+   {
+    "nombre": "Tú",
+    "puntos": 0
+   }
+  ],
+  "tema": "Todo",
+  "por_jugador": 10,
+  "hechas": 0,
+  "actual": "",
+  "respuestas": [],
+  "dicha": "",
+  "usadas": [],
+  "jugando": false,
+  "preguntas": [
+   "Geografía|¿Cuál es el río más largo de la península ibérica?|Tajo|Ebro|Duero|Guadalquivir",
+   "Geografía|¿Cuál es la capital de Turquía?|Ankara|Estambul|Esmirna|Antalya",
+   "Historia|¿En qué año llegó Colón a América?|1492|1478|1512|1521",
+   "Historia|¿Qué emperador francés perdió en Waterloo?|Napoleón|Luis XIV|Carlomagno|Robespierre",
+   "Ciencia|¿Cuál es el planeta más grande del sistema solar?|Júpiter|Saturno|Neptuno|La Tierra",
+   "Ciencia|¿Cuántas patas tiene una araña?|8|6|10|12",
+   "Arte y letras|¿Quién escribió Don Quijote de la Mancha?|Cervantes|Lope de Vega|Quevedo|Góngora",
+   "Arte y letras|¿Quién escribió La casa de Bernarda Alba?|García Lorca|Machado|Valle-Inclán|Benavente",
+   "Deporte|¿Cada cuántos años son los Juegos Olímpicos de verano?|4|2|3|5",
+   "Deporte|¿Cuántos puntos vale un triple en baloncesto?|3|2|1|4",
+   "Cine y música|¿Quién dirigió Todo sobre mi madre?|Almodóvar|Amenábar|Berlanga|Bayona",
+   "Cine y música|¿Quién dirigió Titanic?|James Cameron|Steven Spielberg|Ridley Scott|Peter Jackson"
+  ]
+ },
+ "calculos": {
+  "p": "parte(actual, '|')",
+  "total": "por_jugador * max(cuenta(jugadores), 1)",
+  "turno": "resto(hechas, max(cuenta(jugadores), 1))",
+  "quien": "jugadores[turno].nombre",
+  "fin": "no jugando y hechas >= total y hechas > 0",
+  "ranking": "ordena(jugadores, -puntos)",
+  "empate": "cuenta(jugadores, puntos == max(jugadores, puntos)) > 1"
+ },
+ "acciones": {
+  "empezar": [
+   {
+    "cada": "jugadores",
+    "haz": [
+     {
+      "pon": "jugadores",
+      "fila": "indice",
+      "campo": "puntos",
+      "valor": "0"
+     }
+    ]
+   },
+   {
+    "vacia": "hechas"
+   },
+   {
+    "pon": "jugando",
+    "valor": "verdadero"
+   },
+   {
+    "haz": "pregunta_nueva"
+   }
+  ],
+  "pregunta_nueva": [
+   {
+    "vacia": "dicha"
+   },
+   {
+    "si": "no alguna(preguntas, (tema == 'Todo' o contiene(fila, tema + '|')) y no contiene(usadas, indice))",
+    "haz": [
+     {
+      "vacia": "usadas"
+     }
+    ]
+   },
+   {
+    "pon": "actual",
+    "valor": "elige(filtra(preguntas, (tema == 'Todo' o contiene(fila, tema + '|')) y no contiene(usadas, indice)))"
+   },
+   {
+    "anade": "usadas",
+    "valor": "posicion(preguntas, fila == actual)"
+   },
+   {
+    "pon": "respuestas",
+    "valor": "baraja(trozo(p, 2, 6))"
+   }
+  ],
+  "contestar": [
+   {
+    "si": "jugando y dicha == '' y no vacio(fila)",
+    "haz": [
+     {
+      "pon": "dicha",
+      "valor": "fila"
+     },
+     {
+      "si": "dicha == p[2]",
+      "haz": [
+       {
+        "pon": "jugadores",
+        "fila": "turno",
+        "campo": "puntos",
+        "valor": "jugadores[turno].puntos + 1"
+       },
+       {
+        "suena": "bien"
+       }
+      ],
+      "sino": [
+       {
+        "suena": "mal"
+       },
+       {
+        "vibra": true
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "seguir": [
+   {
+    "si": "jugando y dicha != ''",
+    "haz": [
+     {
+      "pon": "hechas",
+      "valor": "hechas + 1"
+     },
+     {
+      "si": "hechas >= total",
+      "haz": [
+       {
+        "pon": "jugando",
+        "valor": "falso"
+       },
+       {
+        "celebra": true
+       },
+       {
+        "suena": "fanfarria"
+       },
+       {
+        "di": "{cuenta(jugadores) < 2 ? 'Has acertado ' + jugadores[0].puntos + ' de ' + total : empate ? '¡Empate!' : '¡Gana ' + ranking[0].nombre + '!'}"
+       }
+      ],
+      "sino": [
+       {
+        "haz": "pregunta_nueva"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "dejarlo": [
+   {
+    "pon": "jugando",
+    "valor": "falso"
+   },
+   {
+    "vacia": "hechas"
+   }
+  ]
+ },
+ "cuerpo": {
+  "forma": "pequeno"
+ },
+ "pantalla": [
+  {
+   "tipo": "texto",
+   "estilo": "nota",
+   "texto": "{p[0]} · {quien == 'Tú' ? 'pregunta' : quien + ', pregunta'} {suelo(hechas / max(cuenta(jugadores), 1)) + 1} de {por_jugador}",
+   "si": "jugando"
+  },
+  {
+   "tipo": "texto",
+   "estilo": "titulo",
+   "texto": "{p[1]}",
+   "si": "jugando"
+  },
+  {
+   "tipo": "rejilla",
+   "de": "respuestas",
+   "columnas": "2",
+   "tono": "dicha == '' ? 'normal' : fila == p[2] ? 'verde' : fila == dicha ? 'coral' : 'suave'",
+   "activo": "dicha == ''",
+   "toca": "contestar",
+   "si": "jugando"
+  },
+  {
+   "tipo": "boton",
+   "texto": "{hechas + 1 >= total ? 'Ver el resultado' : 'Siguiente'}",
+   "haz": "seguir",
+   "estilo": "principal",
+   "si": "jugando y dicha != ''"
+  },
+  {
+   "tipo": "texto",
+   "estilo": "grande",
+   "texto": "{cuenta(jugadores) < 2 ? 'Has acertado ' + jugadores[0].puntos + ' de ' + total : empate ? '¡Empate a ' + ranking[0].puntos + '!' : '¡Gana ' + ranking[0].nombre + '!'}",
+   "tono": "luz",
+   "si": "fin"
+  },
+  {
+   "tipo": "lista",
+   "de": "fin ? ranking : jugadores",
+   "texto": "{nombre}",
+   "derecha": "{puntos == 1 ? '1 punto' : puntos + ' puntos'}",
+   "tono": "jugando y nombre == quien ? 'luz' : 'normal'",
+   "si": "jugando o fin",
+   "quitar": false
+  },
+  {
+   "tipo": "boton",
+   "texto": "{fin ? 'Jugar otra vez' : 'Empezar'}",
+   "haz": "empezar",
+   "estilo": "grande",
+   "si": "no jugando"
+  },
+  {
+   "tipo": "boton",
+   "texto": "Dejarlo",
+   "haz": "dejarlo",
+   "estilo": "suave",
+   "si": "jugando"
+  },
+  {
+   "tipo": "grupo",
+   "titulo": "La partida",
+   "si": "no jugando",
+   "piezas": [
+    {
+     "tipo": "opciones",
+     "dato": "tema",
+     "etiqueta": "Preguntas de",
+     "opciones": [
+      "Todo",
+      "Geografía",
+      "Historia",
+      "Ciencia",
+      "Arte y letras",
+      "Deporte",
+      "Cine y música"
+     ]
+    },
+    {
+     "tipo": "contador",
+     "dato": "por_jugador",
+     "etiqueta": "Preguntas para cada uno",
+     "min": 1,
+     "max": 30,
+     "paso": 1
+    },
+    {
+     "tipo": "formulario",
+     "campos": [
+      {
+       "id": "nuevo",
+       "etiqueta": "Otro jugador"
+      }
+     ],
+     "boton": "Añadir",
+     "al_enviar": [
+      {
+       "anade": "jugadores",
+       "fila": {
+        "nombre": "nuevo",
+        "puntos": "0"
+       }
+      },
+      {
+       "vacia": "hechas"
+      }
+     ]
+    },
+    {
+     "tipo": "lista",
+     "de": "jugadores",
+     "texto": "{nombre}",
+     "si": "no fin",
+     "al_quitar": [
+      {
+       "si": "cuenta(jugadores) > 1",
+       "haz": [
+        {
+         "quita": "jugadores",
+         "fila": "indice"
+        },
+        {
+         "vacia": "hechas"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
