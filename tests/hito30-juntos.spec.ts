@@ -586,6 +586,7 @@ test.describe('Hito 30: compartir, en pantalla', () => {
     const l = await movil(browser);
     await l.page.goto(url);
     await expect(l.page.locator('#pin-help')).toHaveText('Entra con tu cuenta para abrir lo que te han compartido');
+    await expect(l.page.locator('#pin-sin-cuenta')).toContainText('¿No tienes cuenta?');
     expect(new URL(l.page.url()).hash).toBe('');
     await foto(l.page, 'entrar');
     await l.page.reload();
@@ -703,6 +704,49 @@ test.describe('Hito 30: compartir, en pantalla', () => {
     await l.ctx.close();
   });
 
+  test('dos toques son un enlace; con mucha gente cabe; quien se va se dice; y sin red todo se puede tocar', async ({ browser }) => {
+    test.setTimeout(120_000);
+    const gente = await Promise.all(['Maximiliana Fernández-Ro', 'Bartolomé de las Casas X', 'Inmaculada Concepción Vi', 'Luis'].map((n) => persona(n)));
+    const id = await pon(gente[0].id, COMPRA);
+    const a = await movil(browser, gente[0]);
+    await a.page.setViewportSize({ width: 375, height: 667 });
+    await entraEnte(a.page);
+    await abreEn(a.page, id);
+    await boton(a.page, 'Compartir').click();
+    // con el teclado no se sale de la hoja
+    for (let i = 0; i < 5; i++) {
+      await a.page.keyboard.press('Tab');
+      expect(await a.page.evaluate(() => !!document.activeElement?.closest('.ente-juntos'))).toBe(true);
+    }
+    await a.page.evaluate(() => {
+      (window as any).noComparte = 'NotAllowedError';
+      const b = [...document.querySelectorAll<HTMLElement>('.ente-juntos button')].find((x) => x.textContent === 'Mandar el enlace')!;
+      b.click();
+      b.click();
+    });
+    await expect(a.page.locator('.ente-juntos .enlace')).toBeVisible();
+    expect((await ver(gente[0], id)).junto.enlaces).toBe(1);
+    const llave = (await a.page.locator('.ente-juntos .enlace').innerText()).split('junto=')[1];
+    const suyas = [];
+    for (const g of gente.slice(1)) suyas.push(((await json(une(g, llave))) as Dato).id as string);
+    await expect(a.page.locator('.inv-con')).toHaveText('Con 3 personas');
+    await expect(a.page.locator('.juntos-gente li')).toHaveCount(4);
+    await a.page.locator('.ente-juntos').getByRole('button', { name: 'Cerrar' }).click();
+    await gente[3].pide(`/api/juntos/${suyas[2]}/dejar`, {});
+    await expect(a.page.locator('#subtitulo')).toHaveText('Luis ya no está');
+    // sin red, el aviso no tapa la cabecera
+    await a.ctx.setOffline(true);
+    await expect(a.page.locator('.ente-offline')).toBeVisible();
+    await boton(a.page, /^Compartida con/).click({ timeout: 3000 });
+    await boton(a.page, 'Invitar a otra persona').click();
+    await expect(a.page.getByText('No hay conexión. Prueba otra vez.')).toBeVisible();
+    await foto(a.page, 'sin-red');
+    await a.page.locator('.ente-juntos').getByRole('button', { name: 'Cerrar' }).click();
+    await boton(a.page, 'Cerrar la herramienta').click({ timeout: 3000 });
+    expect(limpios(a.errores)).toEqual([]);
+    await a.ctx.close();
+  });
+
   test('tablero, cuenta atrás y lo que se dice por voz, en los dos móviles', async ({ browser }) => {
     test.setTimeout(120_000);
     const { a, l } = await dosMoviles(browser, RAYA);
@@ -747,7 +791,7 @@ test.describe('Hito 30: compartir, en pantalla', () => {
     // que la otra toque mientras tanto no desarma el «¿Seguro?»
     await l.page.locator('.inv-boton').first().click();
     await expect.poll(async () => (await datos(a.page)).jugadores[0].puntos).toBe(10);
-    await expect(boton(a.page, 'Quitar a Luis')).toHaveText('¿Seguro?');
+    await expect(boton(a.page, '¿Seguro? Quitar a Luis')).toHaveText('¿Seguro?'); // también para quien lo oye
     await boton(a.page, 'Quitar a Luis').click();
     await expect(l.page.locator('#subtitulo')).toHaveText('Ya no la compartes. Te quedas con esta copia');
     await expect(l.page.locator('.inv-con')).toBeHidden();
@@ -842,7 +886,7 @@ test.describe('Hito 30: compartir, en pantalla', () => {
       const antes = (await datos(p)).partida;
       await mueve(p, de, a);
       ultima = await iguales(e.a.page, e.l.page, 0, antes);
-      await expect(cuadro(p, a)).toHaveAttribute('aria-label', /peón blanco/);
+      await expect(cuadro(p, de)).not.toHaveAttribute('aria-label', /peón blanco/); // en su sitio nuevo se lo puede comer el ente
     }
     await e.a.page.waitForTimeout(5000); // más de lo que espera el otro móvil por si nadie juega
     expect(await iguales(e.a.page, e.l.page, 0)).toBe(ultima);

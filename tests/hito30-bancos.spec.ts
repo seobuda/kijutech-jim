@@ -64,10 +64,20 @@ test('trivial: se juega, se agota, se piden más y no se repite ninguna', async 
   await page.context().setOffline(false);
   await boton(page, 'Más preguntas').click();
   await expect(page.getByText(/pregunta 4 de 10/)).toBeVisible();
+  await expect(page.getByText('No he podido traer más')).toHaveCount(0);
+  // dos toques muy seguidos no se quejan de que el botón ya no esté
+  await page.locator('.inv-rejilla button').first().click();
+  await page.evaluate(() => {
+    const b = [...document.querySelectorAll<HTMLElement>('#ente-invento button')].find((x) => x.textContent === 'Siguiente')!;
+    b.click();
+    b.click();
+  });
+  await expect(page.getByText(/pregunta 5 de 10/)).toBeVisible();
+  await expect(page.getByText(/ya no está/)).toHaveCount(0);
   const d = await datos(page);
   expect(d.preguntas).toHaveLength(60);
   expect(d.preguntas.filter((x: string) => primeras.includes(x))).toEqual([]);
-  for (let i = 0; i < 7; i++) await juega(page);
+  for (let i = 0; i < 6; i++) await juega(page);
   await expect(page.getByText(/Has acertado \d+ de 10/).first()).toBeVisible();
   await foto(page, 'trivial-final');
   // queda guardado en el servidor

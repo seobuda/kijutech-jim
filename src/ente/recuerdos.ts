@@ -47,9 +47,13 @@ export function botonSeguro(texto: string, seguro: string, fn: () => void, cls =
     if (b.classList.contains('seguro')) return fn();
     b.classList.add('seguro');
     b.textContent = seguro;
+    // quien no ve la pantalla también tiene que saber que falta un toque
+    const nombre = b.getAttribute('aria-label');
+    if (nombre) b.setAttribute('aria-label', `${seguro} ${nombre}`);
     t = window.setTimeout(() => {
       b.classList.remove('seguro');
       b.textContent = texto;
+      if (nombre) b.setAttribute('aria-label', nombre);
     }, 4000);
   }, cls);
   b.addEventListener('blur', () => clearTimeout(t));

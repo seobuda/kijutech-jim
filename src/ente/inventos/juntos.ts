@@ -124,7 +124,16 @@ export class HojaJuntos {
     this.hoja.hidden = true;
     this.hoja.setAttribute('role', 'dialog');
     this.hoja.setAttribute('aria-modal', 'true');
-    this.hoja.addEventListener('keydown', (e) => e.key === 'Escape' && this.cierra());
+    this.hoja.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') return this.cierra();
+      if (e.key !== 'Tab') return;
+      // con el teclado no se sale a lo que hay debajo
+      const bs = [...this.hoja.querySelectorAll('button')].filter((b) => !b.disabled);
+      const [va, sigue] = e.shiftKey ? [bs[0], bs.at(-1)] : [bs.at(-1), bs[0]];
+      if (document.activeElement !== va) return;
+      e.preventDefault();
+      sigue?.focus();
+    });
     document.body.append(this.hoja);
   }
   get visible() {
@@ -174,6 +183,7 @@ export class HojaJuntos {
     nota.setAttribute('role', 'status');
     /** Hace algo; si no sale, lo dice y deja la hoja como estaba. */
     const haz = async (fn: () => Promise<string | void>) => {
+      if (this.hoja.classList.contains('ocupada')) return; // dos toques seguidos son uno
       let t = '';
       this.hoja.classList.add('ocupada');
       try {
