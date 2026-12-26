@@ -261,7 +261,7 @@ async function laAbierta(ctx, chat, cuerpo) {
   }
   // el reloj del móvil puede no ir a la hora del servidor, y los cronómetros se cuentan con el suyo
   const desfase = Number.isFinite(cuerpo.ahora) ? cuerpo.ahora - Date.now() : 0;
-  ctx.invento = { id: abierta.id, desfase: Math.abs(desfase) < 2000 ? 0 : desfase, antes: esObj(cuerpo.antes) ? estadoValido(abierta.inv, cuerpo.antes) : null, mia: esEstado(cuerpo.estado) ? estadoValido(abierta.inv, cuerpo.estado) : abierta.estado, llegada: JSON.stringify(abierta.estado) };
+  ctx.invento = { id: abierta.id, desfase: Math.abs(desfase) < 2000 ? 0 : desfase, antes: esObj(cuerpo.antes) ? estadoValido(abierta.inv, cuerpo.antes) : null, tras: esEstado(cuerpo.tras ?? cuerpo.estado) ? estadoValido(abierta.inv, cuerpo.tras ?? cuerpo.estado) : abierta.estado, llegada: JSON.stringify(abierta.estado) };
   const f = `«${limpio(abierta.nombre)}»`;
   const [que, ve] = [`${abierta.id} ${f} ${ficha(abierta)}`, pantalla(abierta, opciones(ctx))];
   ctx.visto = { que, ve };
@@ -724,7 +724,7 @@ async function usar(ctx, chat, input, send) {
   if (!cambiado && !deshecho) return { input: null, result: salida.join('\n') };
   const ve = cuenta(ctx, a);
   return {
-    input: cambiado ? { id, estado: a.estado, efectos, ...deJunto(a) } : null,
+    input: cambiado ? { id, estado: a.estado, efectos, ...deJunto(a), ...(a.junto && { antes }) } : null,
     result: [
       ...salida, cambiado && 'Hecho.', dichos.length && `La herramienta ya dice en voz alta: «${dichos.join(' ')}». No lo repitas.`,
       pregunta && 'La herramienta te va a preguntar algo en un aviso automático: espera a que llegue.', `Ahora se lee:\n${ve}`,
@@ -754,7 +754,7 @@ async function deshaz(ctx, chat, id, send) {
     }
     // si hay algo hecho por voz desde lo último que mandó la pantalla, se sabe; si no, lo que diga la pantalla
     const voz = p.pila.length && (intacta || (a.junto && ctx.invento.hecho)) ? p.pila.at(-1) : null;
-    const previo = voz ?? ((a.junto || ahora === ctx.invento.llegada) && ctx.invento.antes ? { antes: ctx.invento.antes, tras: ctx.invento.mia } : null);
+    const previo = voz ?? ((a.junto || ahora === ctx.invento.llegada) && ctx.invento.antes ? { antes: ctx.invento.antes, tras: ctx.invento.tras } : null);
     if (!previo) return { a: null };
     // en una compartida se deshace lo de esta persona, no lo que hayan hecho las demás después
     const antes = estadoValido(a.inv, previo.antes);

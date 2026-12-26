@@ -140,7 +140,7 @@ export function comun(a, pedidos = []) {
   };
 }
 /** Lo que se añade a lo que va al móvil. */
-export const deJunto = (a, pedidos) => (a.junto ? { junto: comun(a, pedidos) } : a.suelta ? { suelta: a.suelta } : {});
+export const deJunto = (a, pedidos) => (a.junto ? { junto: comun(a, pedidos) } : a.suelta ? { suelta: a.suelta, envios: a.envios } : {});
 
 // ---------------------------------------------------------------------------------------------
 // Rutas. `:id` es siempre el de la herramienta de esa persona: el del grupo no sale del servidor
