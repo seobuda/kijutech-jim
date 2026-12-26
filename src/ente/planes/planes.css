@@ -28,6 +28,9 @@
 .plan-campos { display: flex; align-items: flex-end; gap: 8px; }
 .plan-campos label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 15px; color: var(--suave); }
 #ente-plan input { width: 100%; min-width: 0; min-height: 48px; padding: 0 12px; border: 1px solid var(--linea); border-radius: 14px; background: var(--boton); color: var(--ink); font-size: 16px; color-scheme: dark; -webkit-appearance: none; appearance: none; }
+/* sin el dibujo del calendario caben dos fechas enteras; tocar en cualquier parte lo abre */
+.plan-campos input[type='date'] { position: relative; }
+.plan-campos input[type='date']::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; }
 .plan-campos button { flex: none; min-height: 48px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--ink); color: #000; font-size: 16px; font-weight: 600; }
 
 .plan-dentro h3 { margin: 4px 0 2px; font-size: 20px; font-weight: 600; }
@@ -53,6 +56,7 @@
 .plan-tira button { flex: none; min-width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 21px; opacity: 0.6; }
 .plan-tira button[aria-current] { opacity: 1; background: var(--boton); }
 .plan-tira .plan-portada { padding: 0 12px 0 6px; opacity: 1; }
+.plan-tira .con-nombre { padding: 0 12px 0 8px; }
 .plan-tira-nombre { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .montando .plan-tira { visibility: hidden; }
 
