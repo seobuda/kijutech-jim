@@ -134,6 +134,15 @@ cambio de coche», «un temporizador para el pan: amasar 10, reposar 60 y hornea
 - **Aprende de lo que se usa**: ofrece antes las que gustan, y si retocas una, la próxima vez te ofrece la tuya (`npm run uso`).
 - **Avisos de cada día** a la misma hora, que se pueden quitar.
 
+### Compartir, planes y tableros (hito 30)
+- **Compartir en directo**: el botón de compartir de una herramienta, o «comparte esto», da un enlace. Quien lo abre con su cuenta ve lo mismo
+  y puede cambiarlo a la vez. De ti solo ve esa herramienta y tu nombre. Se puede quitar a alguien, anular los enlaces o salirse.
+- **Planes**: «nos vamos a Roma del 3 al 6 de marzo con 600 euros, Ana, Luis y yo» monta todas las herramientas que hacen falta, con los datos
+  puestos y conectadas: lo que cambias en una cambia en las demás. 28 tipos (viaje, boda, mudanza, campaña, bebé, examen…).
+- **Tableros**: ajedrez, damas españolas, parchís y oca, con sus reglas, contra el ente o entre personas, también cada una en su móvil.
+- **Trivial y rosco**: 2.034 preguntas y 23 roscos, con «Más preguntas» cuando se acaban.
+- Cómo está hecho: `docs/inventos/juntos.md`. Preguntas: `node scripts/inventos/bancos.mjs`. Planes: `node scripts/inventos/planes.mjs`.
+
 ### Ayudantes, representaciones y «vamos a pensar» (hitos 17–19)
 - **Ayudantes**: "prepárame un fin de semana en Oporto con tus ayudantes". El ente saca de 2 a 4 entes
   que trabajan a la vez, se preguntan y se corrigen. Los mensajes viajan de uno a otro y se leen abajo;

@@ -578,3 +578,29 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **«Más preguntas» no pasa por Claude**: `POST /api/bancos/:nombre`. Sin red se dice y se puede seguir con las que ya han salido.
 - **El trivial elige varios temas** (`temas`, una lista) en vez de uno. Los guardados de antes siguen como estaban, con sus 72 preguntas.
 - **El rosco perdona** tildes, artículos y plurales, y acepta los sinónimos que empiezan por su letra.
+- **Las 2.034 preguntas están escritas y repasadas de memoria**: otro las contestó sin ver la solución (coincidió en todas) y se afinaron 18.
+
+## Hito 30, compartir en directo
+- **Solo se comparte la herramienta y el nombre.** Quién ve qué lo decide PostgreSQL, no el código (paso 5 de `server/db.js`).
+- **Cualquiera del grupo puede invitar**; quitar a otros o dejar de compartirla para todos, solo quien la compartió. Si se va, hereda otra persona.
+- **El enlace vale 7 días y para varias personas** (10 enlaces, 20 personas). En la base solo está su huella. Quitar a alguien los anula todos.
+- **Por voz se abre la hoja, pero el enlace lo manda la persona**: Claude nunca lo ve.
+- **Dos a la vez** (`shared/inventos/mezcla.js`): los números suman los cambios, las listas juntan filas, y en lo demás vale lo que llegó antes.
+- **Quien sale se queda con una copia.** Las compartidas no se borran para hacer sitio. No se dice quién está conectado.
+
+## Hito 30, planes
+- **28 tipos escritos a mano**; si ninguno encaja, Claude elige entre lo que hay en el almacén. Una sola llamada corta.
+- **Nada inventado**: sin tope de dinero es 0, y si solo se dice el mes, la fecha se pregunta. Si solo se dice cuántos son, «Persona 1», «Persona 2»…
+- **Lo común se conecta comparando con lo último visto** (`server/planes/conecta.js`): no hay bucles y quien tiene algo apuntado no se borra.
+- **Mover la salida conserva los días.** Un sorteo ya hecho no se toca. Un gasto del presupuesto no pasa a «Gastos del viaje»: no se sabe quién pagó.
+- **Hasta 20 planes de 12 herramientas.** No cuentan entre las 60. Al quitar una del plan, si se había usado o se comparte, queda suelta.
+- **En un plan y compartida a la vez**: la otra persona ve la herramienta, nunca el plan. Lo que cambie llega al plan al abrirlo o al tocar algo.
+- **Siempre se pide turno en el plan antes de tocar una herramienta** (`tranca`): al revés, dos móviles se atascaban.
+
+## Hito 30, tableros
+- **Una pieza `tablero` y las reglas aparte** (`shared/inventos/juegos/`): la partida entera es un texto corto, y se comparte y se deshace como lo demás.
+- **Parchís**: comer cuenta 20 también al salir, la ficha del pasillo se salva del tercer seis, y si solo hay una jugada se hace sola.
+- **Damas españolas**: quien no puede mover pierde; tres damas contra una son tablas a las 12 jugadas.
+- **Oca**: la cárcel está en la 52; el pozo dura hasta que pase otro o tres turnos.
+- **La semilla del dado va en la partida**: deshacer y volver a tirar da lo mismo.
+- **Con dos móviles, el turno del ente lo juega el que acaba de mover**; si no lo hace en 3–4,5 s, el otro. Nadie tiene bloqueadas las fichas del otro.
