@@ -5,7 +5,7 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
 import { CASOS } from '../../docs/inventos/banco/catalogo.mjs';
-import { PLANTILLAS } from '../../server/almacen/index.js';
+import { fechas, PLANTILLAS } from '../../server/almacen/index.js';
 import { elige } from '../../server/elige.js';
 
 const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
@@ -25,7 +25,7 @@ await Promise.all(Array.from({ length: 16 }, async () => {
     const r = await elige({ peticion: c.pide }, { client, signal: new AbortController().signal, onUso: (u) => (usd += (u.input_tokens * 0.1 + u.output_tokens * 0.5) / 1e6) });
     const p = PLANTILLAS.find((x) => x.id === r.de);
     // solo lo que ha cambiado respecto a la del almacén
-    const datos = p ? Object.fromEntries(Object.entries(r.spec.datos).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(p.invento.datos[k]) && !(JSON.stringify(p.invento.datos[k]) ?? '').includes('$hoy'))) : {};
+    const datos = p ? Object.fromEntries(Object.entries(r.spec.datos).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(fechas(p.invento.datos[k])))) : {};
     out.push({ id: c.id, pide: c.pide, debe: c.debe, tipo: c.tipo, como: r.como, de: r.de, datos, falta: r.falta, ms: r.ms, cerca: r.parecidas?.map((x) => x.id) });
   }
 }));

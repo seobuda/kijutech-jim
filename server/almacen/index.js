@@ -36,14 +36,21 @@ export function viste(p, { datos = {}, nombre = '' } = {}) {
   const { como_se_usa: comoSeUsa = '', ...resto } = structuredClone(p.invento);
   const spec = { ...resto, datos: fechas(resto.datos ?? {}) };
   const puestos = [];
+  const sobran = [];
   for (const [k, v] of Object.entries(esObj(datos) ? datos : {})) {
-    if (!Object.hasOwn(p.ajusta ?? {}, k) || !Object.hasOwn(spec.datos, k) || v === null || v === undefined) continue;
+    if (v === null || v === undefined) continue;
+    if (!Object.hasOwn(p.ajusta ?? {}, k) || !Object.hasOwn(spec.datos, k)) {
+      sobran.push(k);
+      continue;
+    }
     const antes = spec.datos[k];
     let nuevo = v;
     if (typeof antes === 'number' && typeof v === 'string' && v.trim() && Number.isFinite(Number(v.replace(',', '.')))) nuevo = Number(v.replace(',', '.'));
     if (typeof antes === 'string' && typeof v === 'number') nuevo = String(v);
     if (clase(nuevo) !== clase(antes)) return { ok: false, error: `${k}: tenía que ser ${clase(antes)}` };
     if (Array.isArray(antes)) {
+      // vaciar lo que trae es que no ha dicho nada de eso
+      if (!nuevo.length) continue;
       const modelo = camposDe(spec, k);
       if (Object.keys(modelo).length) {
         const [primero] = Object.keys(modelo);
@@ -64,7 +71,7 @@ export function viste(p, { datos = {}, nombre = '' } = {}) {
   if (!c.ok) return { ok: false, error: `${c.errores[0].donde}: ${c.errores[0].mensaje}` };
   const { fallos } = vista(c.invento, estadoInicial(c.invento), { zona: ZONA });
   if (fallos.length) return { ok: false, error: fallos[0] };
-  return { ok: true, spec, comoSeUsa, puestos };
+  return { ok: true, spec, comoSeUsa, puestos, sobran };
 }
 
 // ---------- buscar, sin gastar ----------

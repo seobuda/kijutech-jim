@@ -131,14 +131,15 @@ export default [
       'Divide los gastos del grupo', 'Llévanos las cuentas de las vacaciones', 'Un bote para el viaje, que cada uno ponga lo suyo', 'Como Splitwise',
     ],
     para: 'Gastos que paga cada persona de un grupo y quién debe a quién. No sirve para una sola persona ni para dividir una única cuenta.',
-    ajusta: { gente: 'quiénes son: [{"nombre":"Ana"}]' },
-    invento: EJEMPLOS[0].invento,
+    ajusta: { gente: 'quiénes son: [{"nombre":"Ana"}]', gastos: 'lo que ya se ha pagado: [{"que":"Hotel","euros":90,"paga":"Ana"}]; paga es uno de gente' },
+    invento: { ...EJEMPLOS[0].invento, acciones: { ...EJEMPLOS[0].invento.acciones, al_estrenar: [{ haz: 'cuentas' }] } },
     pruebas: [
       {
         con: { gente: ['Eva', 'Iker'] },
         lee: ['Eva', 'Iker', { no: 'Marta' }],
         pasos: [{ envia: 'Apuntar', valores: { que: 'Hotel', euros: 90, paga: 'Eva' } }, { lee: ['90 €', '45 €', 'Iker le da a Eva'] }, { quita: 'Hotel' }, { lee: ['Nadie debe nada'] }],
       },
+      { con: { gente: ['Bea', 'Quique', 'Marta', 'Yo'], gastos: [{ que: 'Casa', euros: 320, paga: 'Bea' }, { que: 'Compra', euros: 95, paga: 'Quique' }, { que: 'Gasolina', euros: 45, paga: 'Marta' }] }, lee: ['Yo le da a Bea', '115 €'] },
     ],
   },
   {

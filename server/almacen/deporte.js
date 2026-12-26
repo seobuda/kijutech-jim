@@ -986,7 +986,7 @@ export default [
   },
   {
     id: 'cronometro_vueltas',
-    pide: ['Un cronómetro con vueltas', 'Cronometra las vueltas a la pista', 'Tiempo por vuelta y cuál ha sido la mejor', 'Series de 400 metros, mide cada una', 'Cronómetro deportivo con parciales', 'Mide cuánto tardo en cada vuelta en bici'],
+    pide: ['Un cronómetro con vueltas', 'Cronometra las vueltas a la pista', 'Tiempo por vuelta y cuál ha sido la mejor', 'Series de 400 metros, mide cada una', 'Cronómetro deportivo con parciales', 'Mide cuánto tardo en cada vuelta en bici', 'Cuenta las tandas, lo que dura cada una y el descanso'],
     para: 'Cronómetro hacia arriba con vueltas o parciales, la mejor y la media. Para cuentas atrás con descansos, los intervalos.',
     ajusta: { metros: 'metros de cada vuelta, si los dicen; 0 si no' },
     invento: {
@@ -1060,7 +1060,7 @@ export default [
     id: 'diario_entrenos',
     pide: ['Apunta mis entrenos de la semana', 'Quiero entrenar cuatro días a la semana, lleva la cuenta', 'Registro de deporte: hoy he corrido 40 minutos', 'Cuántos días he ido al gimnasio esta semana', 'Cuántas horas de deporte hago al mes', 'Diario deportivo', 'Controla que vaya a entrenar tres veces por semana'],
     para: 'Diario de deporte: qué has hecho, cuántos minutos y si cumples los días de la semana. Para los kilos de cada ejercicio, la progresión de pesas.',
-    ajusta: { meta: 'días de deporte por semana', deportes: 'los deportes que hace: ["Correr","Pádel"]' },
+    ajusta: { meta: 'días de deporte por semana', deportes: 'los deportes que hace: ["Correr","Pádel"]', entrenos: 'lo que ya ha hecho: [{"que":"Correr","minutos":40,"dia":"AAAA-MM-DD"}]' },
     invento: {
       nombre: 'Diario de entrenos', icono: '📓', resumen: 'Tus días de deporte y si cumples la semana',
       datos: { meta: 3, deportes: ['Correr', 'Gimnasio', 'Bici', 'Pádel', 'Natación', 'Andar'], entrenos: [] },

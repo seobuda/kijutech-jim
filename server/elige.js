@@ -15,7 +15,7 @@ const GUIA = `Una persona pide una herramienta para el móvil. Te doy unas cuant
 Reglas:
 - Sirve solo si hace lo que ha pedido, todo. Parecerse en el tema no basta. Si es otra cosa, {"id":null}: se le montará una a medida.
 - Que la hecha tenga alguna cosa de más no importa.
-- En datos, solo los que aparecen en «se ajusta» de esa herramienta, con la misma forma, y solo si la persona ha dicho algo sobre ellos. Todo lo que haya dicho (nombres, cantidades, plazos, precios, opciones) tiene que quedar puesto; si algo no cabe en ningún dato, va en falta. No inventes nada que no haya dicho. Los números, como números; las fechas, "AAAA-MM-DD"; las horas, "HH:MM".
+- En datos, solo los que aparecen en «se ajusta» de esa herramienta, con la misma forma, y solo si la persona ha dicho algo sobre ellos. Todo lo que haya dicho (nombres, cantidades, plazos, precios, opciones) tiene que quedar puesto; si algo no cabe en ningún dato, va en falta. No inventes nada que no haya dicho: los ejemplos de «se ajusta» solo enseñan la forma. Si quien habla está en el grupo («Ana, Luis y yo»), va en la lista como «Yo». Los números, como números; las fechas, "AAAA-MM-DD"; las horas, "HH:MM". Una fecha sin año es la próxima que llega, salvo que hable de algo que ya ha pasado.
 - "falta" es raro. No falta nada si la herramienta ya lo hace, ni si queda resuelto con los datos, ni si es algo que la persona irá apuntando después (sus gastos, sus tareas, los nombres que no ha dicho): para eso está la herramienta. Si lo que hay que cambiar es casi todo o es de otro tema, {"id":null}.
 - Una lista sustituye entera a la que trae.
 - Si hay una suya y sirve igual de bien, elige la suya: ya la tiene a su gusto.
@@ -30,13 +30,58 @@ const comoPlantilla = (x) => ({ id: x.id, invento: x.spec, ajusta: Object.fromEn
 
 const llano = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const cifras = (t) => (String(t).replace(/(\d)[.](?=\d{3}(?!\d))/g, '$1').replace(/(\d),(?=\d)/g, '$1.').match(/\d+(\.\d+)?/g) ?? []).map(Number);
+
+const NUMEROS = new Map(Object.entries({
+  cero: 0, uno: 1, un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15,
+  dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiun: 21, veintiuno: 21, veintiuna: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25,
+  veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100,
+  doscientos: 200, trescientos: 300, cuatrocientos: 400, quinientos: 500, seiscientos: 600, setecientos: 700, ochocientos: 800, novecientos: 900,
+}).flatMap(([k, v]) => (v >= 200 ? [[k, v], [k.replace(/os$/, 'as'), v]] : [[k, v]])));
+
+/** Los números dichos con palabras: «ciento ochenta y seis con veinte» → [[186.2, 186]] (cualquiera de las dos vale). */
+export function dichos(texto) {
+  const ps = llano(texto).match(/[a-z]+|\d+|[^\sa-z\d]/g) ?? [];
+  const xs = [];
+  for (let i = 0; i < ps.length; i++) {
+    if (!NUMEROS.has(ps[i]) && ps[i] !== 'mil') continue;
+    const de = i;
+    let total = 0;
+    let parte = 0;
+    let tope = Infinity; // lo siguiente tiene que ser más pequeño: «siete ocho» son dos números
+    for (; i < ps.length; i++) {
+      const n = NUMEROS.get(ps[i]);
+      if (ps[i] === 'mil' && total === 0) {
+        total = (parte || 1) * 1000;
+        parte = 0;
+        tope = Infinity;
+      } else if (n !== undefined && n < tope && (n > 0 || i === de)) {
+        parte += n;
+        tope = n >= 100 ? 100 : n >= 30 && n % 10 === 0 ? 10 : 0;
+      } else if (!(ps[i] === 'y' && tope === 10 && NUMEROS.get(ps[i + 1]) < 10)) break;
+    }
+    xs.push({ n: total + parte, de, a: i });
+    i--;
+  }
+  // «cinco con cuarenta», «dos coma ocho», «cero quince», «setenta y nueve noventa»: el segundo pueden ser los decimales
+  const r = [];
+  for (let i = 0; i < xs.length; i++) {
+    const { n, de, a } = xs[i];
+    const s = xs[i + 1];
+    const seguido = s && s.n < 100 && (s.de === a || (s.de === a + 1 && ['con', 'coma'].includes(ps[a])));
+    // la hora dicha («a las siete») se escribe de muchas maneras, y uno y dos salen en cualquier frase
+    if (!['las', 'la'].includes(ps[de - 1]) && (n > 2 || seguido)) r.push(seguido ? [n + s.n / (s.n < 10 ? 10 : 100), n + s.n / 100, n] : [n]);
+    if (seguido) i++;
+  }
+  return r;
+}
+
 /** Los números y los nombres propios que ha dicho la persona y no están en ninguna parte de la herramienta. */
 export function perdidos(dicho, spec) {
   const todo = JSON.stringify(spec);
   const hay = new Set(cifras(todo));
   const palabras = new Set(llano(todo).match(/[\p{L}\d]+/gu));
   const nombres = [...String(dicho).matchAll(/(?<=[\p{L}\d,;:»"')] )\p{Lu}[\p{L}]{2,}/gu)].map((m) => m[0]);
-  return [...new Set([...cifras(dicho).filter((n) => !hay.has(n)), ...nombres.filter((n) => !palabras.has(llano(n)))])].slice(0, 12);
+  return [...new Set([...cifras(dicho).filter((n) => !hay.has(n)), ...dichos(dicho).filter((ns) => !ns.some((n) => hay.has(Math.round(n * 100) / 100))).map(([n]) => Math.round(n * 100) / 100), ...nombres.filter((n) => !palabras.has(llano(n)))])].slice(0, 12);
 }
 
 /**
@@ -77,7 +122,7 @@ export async function elige({ peticion, datos = '', dicho = '', suyas = [], peso
       if (!p) return { p: null, parecidas: del.filter((x) => x.id === r.parecida) };
       const falta = typeof r.falta === 'string' ? r.falta.trim().slice(0, 600) : '';
       const v = viste(p, r);
-      return { p, suya, v, falta, sin: v.ok ? perdidos(`${dicho || peticion}\n${datos}\n`, { ...v.spec, falta }) : [] };
+      return { p, suya, v, falta, sin: v.ok ? [...perdidos(`${dicho || peticion}\n${datos}\n`, { ...v.spec, falta }), ...v.sobran.map((k) => `${k} (ese dato no existe en esta herramienta)`)] : [] };
     } catch (err) {
       if (signal?.aborted) throw err;
       if (!(err instanceof SyntaxError)) console.error('[almacen] no he podido elegir:', err?.status ?? '', err?.message);
@@ -98,5 +143,5 @@ export async function elige({ peticion, datos = '', dicho = '', suyas = [], peso
     if (r?.p) console.log(`[almacen] ${r.suya ? 'una suya' : r.p.id} no se deja vestir: ${r.v.error}`);
     return { ...nada, parecidas: r?.parecidas ?? [], ms: ms() };
   }
-  return { como: r.falta ? 'casi' : 'hecha', de: r.suya ? '' : r.p.id, spec: r.v.spec, comoSeUsa: r.v.comoSeUsa, falta: r.falta, ms: ms() };
+  return { como: r.falta ? 'casi' : 'hecha', de: r.suya ? '' : r.p.id, spec: r.v.spec, comoSeUsa: r.v.comoSeUsa, falta: r.falta, sin: r.sin, ms: ms() };
 }

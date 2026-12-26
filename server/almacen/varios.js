@@ -531,7 +531,7 @@ export default [
     pide: [
       'Contador de contracciones, cada cuánto y cuánto duran', 'Estoy de parto, mide las contracciones', 'Cronometrar contracciones del embarazo', 'Cada cuántos minutos me vienen', 'Creo que me he puesto de parto', 'Apuntar cuándo empieza y acaba cada contracción',
     ],
-    para: 'Medir las contracciones: cuánto dura cada una y cada cuánto vienen. No dice si hay que ir al hospital.',
+    para: 'Medir las contracciones del parto, y nada más: cuánto dura cada una y cada cuánto vienen. No dice si hay que ir al hospital.',
     ajusta: {},
     invento: {
       nombre: 'Contracciones', icono: '🤰', resumen: 'Cuánto dura cada una y cada cuánto vienen',

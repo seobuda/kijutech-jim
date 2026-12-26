@@ -796,7 +796,7 @@ async function sacaOMonta(ctx, { peticion, datos }, send) {
   if (ctx.signal.aborted) falla('La persona te ha interrumpido: no se ha montado nada');
   console.log(`[almacen] ${r.como}${r.de ? ` ${r.de}` : ''} en ${r.ms} ms${enPruebas() ? ` · ${peticion}${r.falta ? ` · falta: ${r.falta}` : ''}` : ''}`);
   const c = r.spec && compila(r.spec);
-  if (r.como !== 'nada') return { m: { inv: c.invento, spec: r.spec, comoSeUsa: corta(limpio(r.comoSeUsa), 300) }, origen: r.de, falta: r.como === 'casi' ? r.falta : '' };
+  if (r.como !== 'nada') return { m: { inv: c.invento, spec: r.spec, comoSeUsa: corta(limpio(r.comoSeUsa), 300) }, origen: r.de, falta: r.como === 'casi' ? r.falta : '', sin: r.sin ?? [] };
   if (!adelanto) return { m: await deCero(ctx, send), origen: '' };
   ctx.montadas = (ctx.montadas ?? 0) + 1;
   callado.forEach(send);
@@ -824,7 +824,7 @@ async function crear(ctx, chat, input, send) {
   if (!peticion) falla('Falta qué herramienta');
   if (!(await haySitio(ctx.persona))) falla(`Tiene ${MAX} herramientas guardadas y no caben más: que borre alguna`);
   const datos = pide(input?.datos, 6000);
-  const { m, origen, falta } = await sacaOMonta(ctx, { peticion, datos }, send);
+  const { m, origen, falta, sin = [] } = await sacaOMonta(ctx, { peticion, datos }, send);
   const a = { nombre: m.inv.nombre, icono: m.inv.icono, resumen: m.inv.resumen, spec: m.spec, inv: m.inv, estado: estrena(m.inv), fijado: false };
   a.id = await guardaNuevo(ctx.persona, m.inv, m.spec, a.estado, { origen, pedido: peticion });
   abreEn(ctx, chat, a);
@@ -840,7 +840,7 @@ async function crear(ctx, chat, input, send) {
       return { input: publico(a), result: `Abierta en pantalla: «${limpio(a.nombre)}», pero no he podido añadirle esto: ${limpio(falta)}. Díselo en una frase, con naturalidad.\n${ficha(a)}\nEn pantalla:\n${cuenta(ctx, a)}` };
     }
   }
-  return { input: publico(a), result: `Montada y abierta en pantalla: «${limpio(a.nombre)}».${m.comoSeUsa ? ` Cómo se usa: ${m.comoSeUsa}` : ''} Di en una sola frase cómo se usa, sin leer lo que ya se ve.\n${ficha(a)}\nEn pantalla:\n${cuenta(ctx, a)}` };
+  return { input: publico(a), result: `Montada y abierta en pantalla: «${limpio(a.nombre)}».${m.comoSeUsa ? ` Cómo se usa: ${m.comoSeUsa}` : ''} ${sin.length ? ` Puede que no haya quedado puesto esto que ha dicho: ${limpio(sin.join(', '))}. Si es así y hace falta, ponlo tú con usar_herramienta; si no cabe, díselo.` : ''} Di en una sola frase cómo se usa, sin leer lo que ya se ve.\n${ficha(a)}\nEn pantalla:\n${cuenta(ctx, a)}` };
 }
 function abreEn(ctx, chat, a) {
   ctx.invento = { id: a.id, desfase: ctx.invento?.desfase ?? 0, antes: null, llegada: huella(a.estado) };

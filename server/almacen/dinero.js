@@ -21,7 +21,7 @@ export default [
       'Organiza mi sueldo por partidas',
     ],
     para: 'Presupuesto del mes con un tope por partida (casa, comida, ocio) y cuánto queda de cada una. Para solo apuntar gastos sin topes, gastos_categorias; para saber cuánto gastar al día hasta cobrar, hasta_cobrar.',
-    ajusta: { ingresos: 'lo que entra al mes, en euros', partidas: 'las partidas y su tope mensual: [{"nombre":"Comida","tope":300}]' },
+    ajusta: { ingresos: 'lo que entra al mes, en euros', partidas: 'las partidas y su tope mensual: [{"nombre":"Comida","tope":300}]', gastos: 'lo que ya ha gastado: [{"que":"Cena","euros":30,"partida":"Comida"}]' },
     invento: {
       nombre: 'Presupuesto del mes', icono: '📊', resumen: 'Un tope para cada cosa y lo que te queda',
       datos: {
@@ -382,7 +382,7 @@ export default [
       'Hazme una gráfica de mis gastos personales', 'Lleva la contabilidad de la casa',
     ],
     para: 'Apuntar los gastos propios por categoría y ver en qué se va el dinero cada mes. Sin topes (eso es presupuesto_mes) y para una sola persona o casa.',
-    ajusta: { categorias: 'sus categorías: ["Comida","Coche"]', gastos: 'los que ya diga: [{"que":"Gasolina","euros":20,"categoria":"Transporte","dia":"$hoy"}]' },
+    ajusta: { categorias: 'solo si dice cuáles quiere: ["Comida","Coche"]', gastos: 'los que ya diga: [{"que":"Gasolina","euros":20,"categoria":"Transporte","dia":"$hoy"}]' },
     invento: {
       nombre: 'Mis gastos', icono: '💸', resumen: 'Apunta tus gastos y mira en qué se te va el dinero',
       datos: { categorias: ['Súper', 'Casa', 'Transporte', 'Bares', 'Ropa', 'Salud', 'Ocio', 'Otros'], gastos: [], cuando: 'Este mes' },
@@ -458,7 +458,7 @@ export default [
       'Un bote común para la peña', 'Ponemos 20 euros cada uno en el fondo', 'Cuánto queda en el bote', 'Lleva las cuentas del fondo del grupo', 'Quién falta por poner dinero en el bote', 'Vamos a salir de tapas con bote',
     ],
     para: 'Un bote al que todos ponen dinero y del que se paga: cuánto queda y cuánto ha puesto cada uno. Si paga cada vez uno distinto y luego se ajustan cuentas, gastos_viaje.',
-    ajusta: { gente: 'quiénes ponen: [{"nombre":"Ana","puesto":0}]', cuota: 'cuánto pone cada uno en cada ronda' },
+    ajusta: { gente: 'quiénes ponen: [{"nombre":"Ana","puesto":0}]', cuota: 'cuánto pone cada uno en cada ronda', gastos: 'lo ya pagado del bote: [{"que":"Cena","euros":30}]' },
     invento: {
       nombre: 'El bote', icono: '🫙', resumen: 'Lo que pone cada uno y lo que queda',
       datos: { gente: [{ nombre: 'Persona 1', puesto: 0 }, { nombre: 'Persona 2', puesto: 0 }, { nombre: 'Persona 3', puesto: 0 }], cuota: 20, gastos: [] },
@@ -568,7 +568,7 @@ export default [
       'Cambia de euros a dólares', 'Conversor de divisas', 'Cuánto son 5000 yenes en euros si el cambio está a 160', 'Estoy en Londres, pásame las libras a euros', 'Calculadora de moneda para el viaje', 'A cuánto me sale en euros con la comisión de la tarjeta', 'El euro está a 1,08, calcula', 'Una chuleta de precios en coronas, que me lío con los de allí',
     ],
     para: 'Pasar de euros a otra moneda y al revés con el cambio apuntado a mano. No sabe el cambio de hoy.',
-    ajusta: { moneda: 'nombre de la moneda en plural: «dólares»', cambio: 'cuántas unidades dan por 1 euro (si dice cuántos euros vale la moneda, 1 dividido por eso); 0 si no lo dice', importe: 'cuánto quiere pasar', desde: '«A euros» o «Desde euros»', comision: 'comisión del banco en %' },
+    ajusta: { moneda: 'nombre de la moneda en plural: «dólares»', cambio: 'cuántas unidades dan por 1 euro (si dice cuántos euros vale la moneda, 1 dividido por eso); 0 si no lo dice', importe: 'cuánto quiere pasar', desde: '«A euros» si tiene la otra moneda y quiere saber cuántos euros son; «Desde euros» al revés', comision: 'comisión del banco en %' },
     invento: {
       nombre: 'Cambio de moneda', icono: '💱', resumen: 'Pasa a euros, y al revés, con el cambio que pongas',
       datos: { moneda: 'dólares', cambio: 0, importe: 10, desde: 'A euros', comision: 0 },

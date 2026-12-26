@@ -341,7 +341,7 @@ export default [
       'Hasta cuándo puedo devolver esto', 'Tengo que devolver unos pantalones antes del viernes', 'Avísame antes de que se acabe el plazo de devolución', 'Compras que quizá devuelva', 'He devuelto una chaqueta y me deben el dinero', 'Apunta el tique, tengo 30 días para cambiarlo',
     ],
     para: 'Compras por devolver y el último día para hacerlo, con aviso. La garantía de un aparato va en garantias.',
-    ajusta: { compras: 'las compras: [{"que":"Pantalón","euros":30,"compra":"AAAA-MM-DD","plazo":30}]; plazo en días' },
+    ajusta: { compras: 'las compras: [{"que":"Pantalón","euros":30,"compra":"AAAA-MM-DD","plazo":30}]; plazo en días; si dice hasta qué día puede devolverlo, compra es ese día y plazo 0' },
     invento: {
       nombre: 'Devoluciones', icono: '↩️', resumen: 'Lo que puedes devolver y hasta qué día',
       datos: { compras: [] },
