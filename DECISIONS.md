@@ -551,3 +551,17 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Sencillas**: nada que no se haya pedido, nada repetido, y primero lo que se toca. Se amplían hablando.
 - **Cambiar una lista por voz echa las cuentas** igual que el formulario (`despues` en `server/inventos.js`).
 - **Compartir herramientas entre cuentas**: fuera por ahora; toca el aislamiento entre personas.
+
+## Hito 29: el almacén, lo que aprende y la velocidad
+- **Herramientas ya hechas, escritas aquí y no por la API** (`server/almacen/`): sacar una cuesta como mucho una llamada corta, y nada si
+  se elige con el dedo.
+- **Dos velocidades al elegir** (`server/elige.js`): contesta sin pensar (0,6 s) y solo se lo piensa (unos 3 s más) si se ha dejado un
+  dato, si dice que falta algo o si descarta una muy parecida. Pensar siempre acierta más, pero son 3,5 s para todas.
+- **Lo que se deja lo vigila el código**, no Claude: números y nombres dichos que no estén en la herramienta.
+- **Mandan las palabras de la persona**: el ente adorna el encargo aunque se le pida que no, y con tantos requisitos no servía ninguna hecha.
+- **La que casi sirve se abre ya** y lo que falta llega encima. Si no sale, se queda la hecha y se dice.
+- **Mientras duda, el taller va empezando** sin que se vea; si había una hecha, se para.
+- **Descartado dar al taller una parecida de ejemplo**: 14 peticiones con y sin; igual de bien (14/14) y más lento (7,1 s frente a 5,8).
+- **Descartado retocar sin pensar**: 3,4 s frente a 8,1, pero borraba datos o decía «hecho» sin cambiar nada.
+- **Los avisos de cada día** llevan el número de día en el id: el móvil y el servidor ponen el mismo y no salen repetidos.
+- **Los contadores no guardan nada de nadie**: solo qué herramienta y cuántas veces. Las retocadas se ofrecen solo a quien las retocó.
