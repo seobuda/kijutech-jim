@@ -15,6 +15,7 @@ import { imgHandler, preciosHandler } from './fichas.js';
 import { apuntaDiag, apuntaPeticion, borrarHandler, permisoHandler, startCuaderno, terminaCuaderno } from './cuaderno.js';
 import * as memoria from './memoria.js';
 import * as inventos from './inventos.js';
+import * as juntos from './juntos.js';
 import { cierraOido, ponOido } from './oido.js';
 import { clave, olvidaMovil, olvidaMovilesDe, suscribir, sincronizar, probar, tickHandler, cargaAvisos, startAvisos } from './avisos.js';
 
@@ -71,7 +72,10 @@ const jsonSmall = express.json({ limit: '16kb' });
 const jsonPhoto = express.json({ limit: '4mb' });
 app.use((req, res, next) => (req.path === '/api/chat' || /^\/api\/(cosas|inventos)\//.test(req.path) ? next() : jsonSmall(req, res, next)));
 
-const auth = createAuth(process.env.APP_PIN || '', olvidaMovilesDe);
+const auth = createAuth(process.env.APP_PIN || '', async (id) => {
+  olvidaMovilesDe(id);
+  await juntos.alBorrarCuenta(id);
+});
 
 // --- API pública (sin entrar) ---
 app.get('/api/health', async (req, res) => {
@@ -154,6 +158,15 @@ app.get('/api/inventos/:id', inventos.ver);
 app.put('/api/inventos/:id/estado', inventos.ponEstado);
 app.post('/api/inventos/:id', inventos.cambia);
 app.delete('/api/inventos/:id', inventos.borra);
+// las que comparte con otras personas: ella y quien traiga el enlace, nadie más
+app.use('/api/juntos', ritmo('juntos'));
+app.post('/api/juntos/mirar', juntos.mirar);
+app.post('/api/juntos/unirse', juntos.unirse);
+app.get('/api/juntos/:id/vivo', juntos.vivo);
+app.post('/api/juntos/:id/compartir', juntos.compartir);
+app.post('/api/juntos/:id/anular', juntos.anular);
+app.post('/api/juntos/:id/quitar', juntos.quitar);
+app.post('/api/juntos/:id/dejar', juntos.dejar);
 app.get('/api/cuenta/datos', ritmo('cuaderno'), memoria.misDatos);
 app.post('/api/cuenta/borrar', auth.borraCuenta);
 // quien administra: quién entra y cuánto gasta (nunca lo que recuerda de cada uno)
@@ -251,6 +264,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
     server.close(() => void adios());
     server.closeIdleConnections();
     cierraOido();
+    juntos.cierraJuntos();
     setTimeout(() => void adios(), 8000).unref();
   });
 }

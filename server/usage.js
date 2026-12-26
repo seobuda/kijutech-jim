@@ -70,7 +70,9 @@ export const LIMITS = {
     memoria: 90,
     cosas: 60,
     // el estado de una herramienta se guarda según se toca
-    inventos: num(process.env.RATE_INVENTOS_MIN, 120),
+    inventos: num(process.env.RATE_INVENTOS_MIN, 300), // una compartida se manda cada poco, para que la otra persona lo vea al momento
+    // compartir, unirse y conectar en directo
+    juntos: num(process.env.RATE_JUNTOS_MIN, 60),
     // montar o cambiar una
     taller: num(process.env.RATE_TALLER_MIN, 6),
   },
