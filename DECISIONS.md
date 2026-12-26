@@ -604,3 +604,8 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Oca**: la cárcel está en la 52; el pozo dura hasta que pase otro o tres turnos.
 - **La semilla del dado va en la partida**: deshacer y volver a tirar da lo mismo.
 - **Con dos móviles, el turno del ente lo juega el que acaba de mover**; si no lo hace en 3–4,5 s, el otro. Nadie tiene bloqueadas las fichas del otro.
+
+## Hito 30, repaso
+- **Cuentas atrás**: por debajo de 0,2 s no arrancan. Al despertar se cuentan una a una hasta 1000 vueltas (ocho horas de una de 30 s); si hay más, sigue a compás desde ahora y esas no se cuentan.
+- **Una partida sin acabar y sin nada que hacer** solo puede ser falsa: empieza otra.
+- **Se va quien la compartió: caen todos los enlaces.** Si se va otra persona, siguen valiendo, también los que mandó ella.
