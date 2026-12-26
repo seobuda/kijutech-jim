@@ -15,6 +15,7 @@ import { imgHandler, preciosHandler } from './fichas.js';
 import { apuntaDiag, apuntaPeticion, borrarHandler, permisoHandler, startCuaderno, terminaCuaderno } from './cuaderno.js';
 import * as memoria from './memoria.js';
 import * as inventos from './inventos.js';
+import * as planes from './planes.js';
 import { cierraOido, ponOido } from './oido.js';
 import { clave, olvidaMovil, olvidaMovilesDe, suscribir, sincronizar, probar, tickHandler, cargaAvisos, startAvisos } from './avisos.js';
 
@@ -154,6 +155,14 @@ app.get('/api/inventos/:id', inventos.ver);
 app.put('/api/inventos/:id/estado', inventos.ponEstado);
 app.post('/api/inventos/:id', inventos.cambia);
 app.delete('/api/inventos/:id', inventos.borra);
+// los planes: varias herramientas que comparten datos
+app.use('/api/planes', ritmo('inventos'));
+app.get('/api/planes', planes.lista);
+app.get('/api/planes/:id', planes.ver);
+app.post('/api/planes/:id', planes.pon);
+app.delete('/api/planes/:id', planes.borra);
+app.post('/api/planes/:id/herramientas', planes.ponHerramienta);
+app.delete('/api/planes/:id/herramientas/:inv', planes.quitaHerramienta);
 app.get('/api/cuenta/datos', ritmo('cuaderno'), memoria.misDatos);
 app.post('/api/cuenta/borrar', auth.borraCuenta);
 // quien administra: quién entra y cuánto gasta (nunca lo que recuerda de cada uno)

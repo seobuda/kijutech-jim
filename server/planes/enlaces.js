@@ -2,7 +2,7 @@
 // otra cosa, su tipo lo dice en `une`. Lo comprueba `node scripts/inventos/planes.mjs`.
 //
 // `clave` puede llevar varias, de más a menos: «vuelta|fecha» es la vuelta si el plan tiene vuelta, y si no, su fecha.
-//   lleno: esa herramienta no funciona sin ese dato; no se le quita
+//   lleno: esa herramienta no funciona sin ese dato; no se le quita · avisa: mientras no se sepa, en la portada se dice
 //   campo: la columna que lleva el nombre (sin ella, la lista es de textos sueltos)
 //   nueva: con qué empieza quien llega · pierde: columnas que no cuentan como apuntado (dónde se sienta)
 //   ref: dónde más sale ese nombre; con ata, quien salga ahí no se quita (ha pagado algo)
@@ -27,6 +27,7 @@ export const ENLACES = {
   reparto_habitaciones: { une: [nombres('gente', 'nombre', 'gente', { pierde: ['donde'] })] },
   gasolina_viaje: { une: [numero('personas')] },
   bote_comun: { une: [nombres('gente', 'nombre')] },
+  camino_santiago: { une: [fecha('salida')] },
   // celebraciones
   presupuesto_boda: { une: [numero('tope', 'presupuesto'), numero('invitados')] },
   invitados: { une: [nombres('invitados', 'nombre', 'lista', { nueva: { cuantos: 1, estado: 'Sin contestar' } })] },
@@ -39,6 +40,7 @@ export const ENLACES = {
   amigo_invisible: { une: [nombres('gente', 'nombre', 'gente', { quieto: 'orden', ref: [ref('vetos', 'a'), ref('vetos', 'b')] })] },
   sorteo_regalos: { une: [nombres('gente', 'nombre', 'gente|lista', { ref: [ref('premios', 'gana', true)] })] },
   comidas_navidad: { une: [menciona('gente', ref('platos', 'quien'))] },
+  menus_cena: { une: [nombres('gente', 'nombre', 'gente|lista')] },
   regalos_pendientes: { une: [numero('tope', 'presupuesto')] },
   // casa
   mudanza_cajas: { une: [fecha('fecha_', 'fecha')] },
@@ -49,19 +51,23 @@ export const ENLACES = {
   comparar_opciones: { une: [nombres('opciones', 'nombre', 'opciones', { conserva: true, ref: [ref('notas', 'opcion', true)] })] },
   sitios_por_visitar: { une: [nombres('sitios', 'nombre', 'opciones|sitios', { nueva: { tipo: 'Ver' } })] },
   alquilar_o_comprar: { une: [numero('precio'), numero('entrada'), numero('interes'), numero('plazo')] },
-  cuota_prestamo: { une: [numero('interes'), numero('anos', 'plazo')] },
+  cuota_prestamo: { une: [numero('capital'), numero('interes'), numero('anos', 'plazo')] },
   // tiempo, estudio y salud
-  cuenta_atras_fecha: { une: [fecha('fecha', 'fecha|salida', { lleno: true })] },
-  plan_temario: { une: [fecha('examen', 'fecha', { lleno: true })] },
+  cuenta_atras_fecha: { une: [fecha('fecha', 'fecha|salida')] },
+  plan_temario: { une: [fecha('examen', 'fecha', { lleno: true, avisa: true })] },
   pomodoro_estudio: { une: [nombres('asignaturas', 'nombre', 'asignaturas', { conserva: true })] },
   ahorro_meta: { une: [numero('meta', 'meta|presupuesto'), fecha('limite', 'fecha|salida')] },
   diario_bebe: { une: [texto('nombre', 'bebe')] },
   crecimiento_ninos: { une: [texto('nombre', 'bebe')] },
+  mascota: { une: [texto('nombre_mascota', 'mascota')] },
+  racion_pienso: { une: [texto('nombre_', 'mascota')] },
   tallas_familia: { une: [nombres('gente', 'nombre')] },
   // trabajo
   alta_cliente: { une: [texto('cliente')] },
   informe_mensual: { une: [texto('cliente')] },
   lanzar_campana: { une: [texto('campana', 'campana|cliente')] },
+  enlaces_utm: { une: [texto('campana')] },
+  presupuesto_cliente: { une: [texto('cliente')] },
   objetivo_leads: { une: [numero('meta', 'leads'), fecha('fin', 'vuelta|fecha', { lleno: true }), nombres('canales', 'nombre', 'canales', { conserva: true })] },
   ritmo_gasto: { une: [numero('presupuesto'), fecha('desde', 'salida', { lleno: true }), fecha('hasta', 'vuelta', { lleno: true })] },
   reparto_presupuesto: { une: [numero('total', 'presupuesto'), numero('dias'), nombres('canales', 'nombre', 'canales', { conserva: true, reparte: 'parte' })] },
@@ -71,6 +77,8 @@ export const ENLACES = {
   coste_reunion: { une: [numero('personas')] },
   // juegos
   marcador_varios: { une: [nombres('jugadores', 'nombre', 'gente')] },
+  liguilla: { une: [nombres('equipos', 'nombre', 'gente', { quieto: 'resultados' })] },
+  cuadro_torneo: { une: [nombres('gente', 'nombre', 'gente', { quieto: 'ganados' })] },
   equipos_azar: { une: [nombres('gente', 'nombre', 'gente', { quieto: 'reparto' })] },
 };
 
@@ -92,6 +100,7 @@ export const CLAVES = {
   cliente: { etiqueta: 'Cliente', clase: 'texto', pregunta: '¿Para qué cliente?' },
   campana: { etiqueta: 'Campaña', clase: 'texto', pregunta: '¿Cómo se llama la campaña?' },
   bebe: { etiqueta: 'El bebé', clase: 'texto', pregunta: '¿Cómo se llama?' },
+  mascota: { etiqueta: 'Cómo se llama', clase: 'texto', pregunta: '¿Cómo se llama?' },
   salida: { etiqueta: 'Salida', clase: 'fecha', pregunta: '¿Qué día salís?' },
   vuelta: { etiqueta: 'Vuelta', clase: 'fecha', pregunta: '¿Qué día volvéis?' },
   dias: { etiqueta: 'Días', clase: 'numero', pregunta: '¿Cuántos días?' },
@@ -106,6 +115,7 @@ export const CLAVES = {
   meta: { etiqueta: 'Meta', clase: 'numero', euros: true, pregunta: '¿Cuánto quieres juntar?' },
   precio: { etiqueta: 'Precio', clase: 'numero', euros: true, pregunta: '¿Qué precio tiene?' },
   entrada: { etiqueta: 'Entrada', clase: 'numero', euros: true, pregunta: '¿Cuánto das de entrada?' },
+  capital: { etiqueta: 'Lo que pides al banco', clase: 'numero', euros: true, pregunta: '¿Cuánto pides al banco?' },
   interes: { etiqueta: 'Interés (%)', clase: 'numero', pregunta: '¿A qué interés?' },
   plazo: { etiqueta: 'Años', clase: 'numero', pregunta: '¿A cuántos años?' },
   leads: { etiqueta: 'Leads', clase: 'numero', pregunta: '¿Cuántos leads quieres?' },

@@ -87,6 +87,7 @@ export function cuadra(comun, tocadas, claves, antes = {}) {
     else if (salida && dias > 0 && (t('dias') || t('salida'))) pon('vuelta', suma(salida, Math.round(dias) - 1));
     else if (enOrden && t('salida')) pon('dias', entre(salida, vuelta) + 1);
   }
+  if (hay('capital') && !t('capital') && (t('precio') || t('entrada')) && comun.precio > 0) pon('capital', Math.max(0, comun.precio - (comun.entrada ?? 0)));
   if (hay('personas') && (t('gente') || t('personas'))) {
     const n = comun.gente?.length ?? 0;
     if (!t('personas')) pon('personas', Math.max((antes.personas || 0) + n - (antes.gente?.length ?? 0), n));
@@ -160,7 +161,7 @@ export function conecta({ comun, visto, piezas, claves, orden = {} }) {
   const tocadas = new Set();
   const nombres = new Map(); // clave -> { renombra, quita, pon }
   const filas = []; // { clave, de: id, d }
-  const pide = (k) => nombres.get(k) ?? nombres.set(k, { renombra: [], quita: [], pon: [] }).get(k);
+  const pide = (k) => nombres.get(k) ?? nombres.set(k, { renombra: [], quita: [], pon: [], ocupa: [] }).get(k);
 
   // 1. qué ha cambiado, y dónde
   for (const p of ps) {
@@ -200,7 +201,7 @@ export function conecta({ comun, visto, piezas, claves, orden = {} }) {
       if (esta(xs, x)) continue;
       // quien llega ocupa el sitio de «Persona 4», si es que nadie ha apuntado nada a su nombre
       const hueco = xs.findIndex((y) => sinNombre(y) && !sinNombre(x) && !ps.some((p) => p.enlaces.some((l) => l.clave === k && l.clase === 'nombres' && Array.isArray(p.datos[l.dato]) && apuntado(l, p, y))));
-      if (hueco >= 0) d.quita.push(...xs.splice(hueco, 1, x.trim()));
+      if (hueco >= 0) d.ocupa.push([xs.splice(hueco, 1, x.trim())[0], x.trim()]);
       else xs.push(x.trim());
     }
     if (!igual(xs, comun[k] ?? [])) {
@@ -232,6 +233,10 @@ export function conecta({ comun, visto, piezas, claves, orden = {} }) {
         const d = nombres.get(l.clave);
         if (!d) continue;
         for (const [de, a] of d.renombra) renombraEn(l, p, de, a);
+        for (const [de, a] of d.ocupa) {
+          if (esta(lee(l, p.datos), a)) p.datos[l.dato] = p.datos[l.dato].filter((_, i) => llano(nombresDe(l, p.datos[l.dato])[i]) !== llano(de));
+          else renombraEn(l, p, de, a);
+        }
         for (const x of unicos(d.quita)) {
           if (esta(comun[l.clave] ?? [], x) || !esta(lee(l, p.datos), x)) continue;
           if (apuntado(l, p, x)) quedan.push({ id: p.id, nombre: x });
@@ -255,6 +260,8 @@ export function conecta({ comun, visto, piezas, claves, orden = {} }) {
       if (l.clase === 'menciona') continue;
       const v = lee(l, p.datos);
       if (v !== undefined) vistoYa[p.id][l.clave] = v;
+      // ese dato ya no está (la han cambiado): si vuelve, no se toma por un cambio de la persona
+      else if (!Object.hasOwn(p.datos, l.dato) || (['nombres', 'filas'].includes(l.clase) && !Array.isArray(p.datos[l.dato]))) delete vistoYa[p.id][l.clave];
     }
     if (!igual(p.antes, p.datos)) cambios[p.id] = p.datos;
   }
@@ -289,6 +296,7 @@ export function estrenaEn({ comun, visto, piezas, claves }, nueva, puestos = [])
     } else if (trae && !igual(sabe, suyo)) v[l.clave] = sabe ?? (typeof suyo === 'number' ? -1 : ' ');
     else {
       if (!vacio(sabe)) p.datos[l.dato] = sabe;
+      else if (l.clase === 'fecha' && !l.lleno) p.datos[l.dato] = ''; // nada de «dentro de un mes» si no lo ha dicho
       v[l.clave] = lee(l, p.datos);
     }
   }
