@@ -54,7 +54,7 @@ const PIEZAS = {
   separador: {},
 };
 export const TIPOS_PIEZA = Object.keys(PIEZAS);
-const PASOS = ['pon', 'anade', 'quita', 'vacia', 'si', 'cada', 'haz', 'di', 'celebra', 'suena', 'vibra', 'crono', 'avisa', 'pregunta', 'copia'];
+const PASOS = ['pon', 'anade', 'quita', 'vacia', 'si', 'cada', 'haz', 'di', 'celebra', 'suena', 'vibra', 'crono', 'avisa', 'no_avises', 'pregunta', 'copia'];
 const SONIDOS = ['toque', 'bien', 'mal', 'campana', 'fanfarria', 'tic'];
 /** Lo que solo es aspecto: si una pieza no lo tiene, se deja pasar sin más. */
 const ADORNOS = new Set(['tono', 'estilo', 'vacia']);
@@ -330,7 +330,9 @@ export function compila(entrada) {
         return { crono: String(p.crono), orden: p.orden };
       case 'avisa':
         if (p.minutos === undefined) return void mal(donde, 'Falta «minutos»: dentro de cuánto avisa');
-        return { avisa: plantilla(p.avisa, `${donde}.avisa`, conAzar), minutos: F(p.minutos, 'minutos') };
+        return { avisa: plantilla(p.avisa, `${donde}.avisa`, conAzar), minutos: F(p.minutos, 'minutos'), ...(p.cada_dia === true && { cada_dia: true }) };
+      case 'no_avises':
+        return { no_avises: typeof p.no_avises === 'string' ? plantilla(p.no_avises, `${donde}.no_avises`, conAzar) : true };
       default:
         return void mal(donde, `Paso desconocido (${corto(Object.keys(p).join(', '))}). Valen: ${PASOS.join(', ')}`);
     }
@@ -587,7 +589,7 @@ export function compila(entrada) {
   inv.cuerpo = { forma };
   for (const k of necesita) if (c[k] === undefined) mal('cuerpo', `A «${forma}» le falta «${k}»`);
   for (const k of ['izquierda', 'derecha', 'valor', 'max', 'de']) if (c[k] !== undefined) inv.cuerpo[k] = formula(c[k], `cuerpo.${k}`, { filas: k === 'valor' && forma === 'montones' });
-  for (const k of ['texto', 'emoji', 'nombre_izquierda', 'nombre_derecha', 'etiqueta']) if (c[k] !== undefined) inv.cuerpo[k] = plantilla(c[k], `cuerpo.${k}`, { filas: forma === 'montones' });
+  for (const k of ['texto', 'emoji', 'nombre_izquierda', 'nombre_derecha', 'texto_izquierda', 'texto_derecha', 'etiqueta']) if (c[k] !== undefined) inv.cuerpo[k] = plantilla(c[k], `cuerpo.${k}`, { filas: forma === 'montones' });
   if (c.crono !== undefined) {
     if (usados.get(c.crono) !== 'cronos') mal('cuerpo.crono', `No existe el cronómetro «${corto(c.crono)}»`);
     inv.cuerpo.crono = String(c.crono);
@@ -596,6 +598,13 @@ export function compila(entrada) {
 }
 
 // ---------- estado ----------
+/** El estado con el que se entrega una herramienta: el inicial y, si tiene la acción `al_estrenar`, con ella ya hecha. */
+export function estrena(inv, opciones = {}) {
+  const estado = estadoInicial(inv);
+  if (!inv.acciones.al_estrenar) return estado;
+  const r = ejecuta(inv, estado, 'al_estrenar', opciones);
+  return r.ok ? r.estado : estado;
+}
 /** { datos, cronos: { id: { desde: ms | 0, lleva: seg acumulados, total: seg | null } } } */
 export function estadoInicial(inv) {
   return { datos: copia(inv.datos), cronos: Object.fromEntries(Object.keys(inv.cronos).map((k) => [k, { desde: 0, lleva: 0, total: null }])) };
@@ -767,8 +776,9 @@ export function ejecuta(inv, estado, que, opciones = {}) {
       else if (p.suena) efectos.push({ tipo: 'suena', sonido: p.suena });
       else if (p.avisa !== undefined) {
         const m = numero(ev(p.minutos));
-        if (m > 0) efectos.push({ tipo: 'avisa', texto: di(p.avisa), minutos: Math.min(43_200, Math.round(m * 10) / 10) });
-      } else if (p.crono !== undefined) {
+        if (m > 0) efectos.push({ tipo: 'avisa', texto: di(p.avisa), minutos: Math.min(43_200, Math.round(m * 10) / 10), ...(p.cada_dia && { cadaDia: true }) });
+      } else if (p.no_avises !== undefined) efectos.push({ tipo: 'no_avises', texto: p.no_avises === true ? '' : di(p.no_avises) });
+      else if (p.crono !== undefined) {
         ordenaCrono(p.crono, p.orden);
         cambia();
       }
@@ -958,7 +968,7 @@ export function vista(inv, estado, opciones = {}) {
   const cuerpo = { forma: c.forma };
   if (c.forma === 'texto') cuerpo.texto = T(c.texto);
   if (c.forma === 'emoji') cuerpo.emoji = T(c.emoji);
-  if (c.forma === 'balanza') Object.assign(cuerpo, { izquierda: n(c.izquierda), derecha: n(c.derecha), nombreIzquierda: T(c.nombre_izquierda), nombreDerecha: T(c.nombre_derecha) });
+  if (c.forma === 'balanza') Object.assign(cuerpo, { izquierda: n(c.izquierda), derecha: n(c.derecha), nombreIzquierda: T(c.nombre_izquierda), nombreDerecha: T(c.nombre_derecha), textoIzquierda: T(c.texto_izquierda), textoDerecha: T(c.texto_derecha) });
   if (c.forma === 'medidor') Object.assign(cuerpo, { valor: n(c.valor), max: n(c.max), parte: n(c.max) > 0 ? Math.max(0, Math.min(1, n(c.valor) / n(c.max))) : 0, texto: T(c.texto) });
   if (c.forma === 'dado') cuerpo.valor = n(c.valor);
   if (c.forma === 'montones') {

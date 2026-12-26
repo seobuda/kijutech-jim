@@ -9,13 +9,14 @@ const corta = (t, n) => (t.length > n ? `${t.slice(0, n)}…` : t);
 
 const GUIA = `Una persona pide una herramienta para el móvil. Te doy unas cuantas que ya están hechas. Decide si una sirve y rellena sus datos. Contesta solo con JSON, sin nada más:
 - Sirve tal cual, cambiando solo sus datos: {"id":"…","datos":{…}}
-- Es claramente la misma herramienta, pero le falta algo concreto que ha pedido y que no se arregla con los datos: {"id":"…","datos":{…},"falta":"lo que hay que añadir o cambiar, en una frase"}
+- Es esa misma herramienta, pero hay que cambiar cómo funciona para hacer algo que ha pedido expresamente: {"id":"…","datos":{…},"falta":"lo que hay que añadir o cambiar en ella, en una frase"}
 - Ninguna es lo que pide, o hay dudas: {"id":null,"parecida":"id de la que funciona de forma más parecida, o null"}
 
 Reglas:
 - Sirve solo si hace lo que ha pedido, todo. Parecerse en el tema no basta. Si es otra cosa, {"id":null}: se le montará una a medida.
 - Que la hecha tenga alguna cosa de más no importa.
-- En datos, solo los que aparecen en «se ajusta» de esa herramienta, con la misma forma, y solo si la persona ha dicho algo sobre ellos. Todo lo que haya dicho (nombres, cantidades, plazos, precios, opciones) tiene que quedar puesto; si algo no cabe en ningún dato, va en falta. Lo que ya queda resuelto con los datos no se pone en falta. No inventes nada que no haya dicho. Los números, como números; las fechas, "AAAA-MM-DD"; las horas, "HH:MM".
+- En datos, solo los que aparecen en «se ajusta» de esa herramienta, con la misma forma, y solo si la persona ha dicho algo sobre ellos. Todo lo que haya dicho (nombres, cantidades, plazos, precios, opciones) tiene que quedar puesto; si algo no cabe en ningún dato, va en falta. No inventes nada que no haya dicho. Los números, como números; las fechas, "AAAA-MM-DD"; las horas, "HH:MM".
+- "falta" es raro. No falta nada si la herramienta ya lo hace, ni si queda resuelto con los datos, ni si es algo que la persona irá apuntando después (sus gastos, sus tareas, los nombres que no ha dicho): para eso está la herramienta. Si lo que hay que cambiar es casi todo o es de otro tema, {"id":null}.
 - Una lista sustituye entera a la que trae.
 - Si hay una suya y sirve igual de bien, elige la suya: ya la tiene a su gusto.
 - "nombre": 2 a 4 palabras, solo si el que trae no encaja con lo que ha pedido.
@@ -27,11 +28,23 @@ const deAlmacen = (p) => cuenta(p.id, { ...p.invento, para: p.para }, Object.ent
 /** Una suya, como si fuera del almacén: se puede ajustar cualquier dato de partida. */
 const comoPlantilla = (x) => ({ id: x.id, invento: x.spec, ajusta: Object.fromEntries(Object.keys(x.spec.datos ?? {}).map((k) => [k, 'suyo'])) });
 
+const llano = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const cifras = (t) => (String(t).replace(/(\d)[.](?=\d{3}(?!\d))/g, '$1').replace(/(\d),(?=\d)/g, '$1.').match(/\d+(\.\d+)?/g) ?? []).map(Number);
+/** Los números y los nombres propios que ha dicho la persona y no están en ninguna parte de la herramienta. */
+export function perdidos(dicho, spec) {
+  const todo = JSON.stringify(spec);
+  const hay = new Set(cifras(todo));
+  const letras = llano(todo);
+  const nombres = [...String(dicho).matchAll(/(?<=[\p{L}\d,;:»"')] )\p{Lu}[\p{L}]{2,}/gu)].map((m) => m[0]);
+  return [...new Set([...cifras(dicho).filter((n) => !hay.has(n)), ...nombres.filter((n) => !letras.includes(llano(n)))])].slice(0, 12);
+}
+
 /**
  * → { como: 'hecha', de, spec, comoSeUsa } · { como: 'casi', de, spec, falta } · { como: 'nada', parecidas: [plantillas] }
+ * `onDuda()`: parece que no hay ninguna, pero se lo va a pensar: quien llama puede ir empezando a fabricarla.
  * `suyas`: [{ id, nombre, resumen, pedido, spec }]. `peso(id)`: cuánto ha gustado cada una (1 = ni fu ni fa).
  */
-export async function elige({ peticion, datos = '', suyas = [], peso = () => 1 }, { client, signal, onUso = () => {} }) {
+export async function elige({ peticion, datos = '', suyas = [], peso = () => 1 }, { client, signal, onUso = () => {}, onDuda = () => {} }) {
   const t0 = Date.now();
   const todo = `${peticion} ${String(datos).slice(0, 600)}`;
   const vistos = new Map();
@@ -46,29 +59,43 @@ export async function elige({ peticion, datos = '', suyas = [], peso = () => 1 }
     ...[...mias].map(([k, x]) => cuenta(k, { ...x, resumen: `(suya) ${x.resumen}` }, Object.entries(x.spec.datos ?? {}).map(([d, v]) => `${d} (trae ${corta(JSON.stringify(v), 160)})`).join(' · '))),
     ...del.map(deAlmacen),
   ].join('\n');
-  let r;
-  try {
-    const m = await client.messages.create({
-      model: MODELO, max_tokens: 3000, thinking: { type: 'disabled' }, output_config: { effort: 'low' }, system: GUIA,
-      messages: [{ role: 'user', content: `Hoy es ${fecha}.\n\nHerramientas hechas:\n${hechas}\n\n${datos ? `Datos que hacen falta:\n${String(datos).slice(0, 6000)}\n\n` : ''}Pide: ${peticion}` }],
-    }, { signal: AbortSignal.any([signal, AbortSignal.timeout(8000)].filter(Boolean)) });
-    onUso(m.usage, MODELO);
-    if (m.stop_reason !== 'end_turn') return { ...nada, ms: Date.now() - t0 };
-    r = leeJson(m.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
-  } catch (err) {
-    if (signal?.aborted) throw err;
-    if (!(err instanceof SyntaxError)) console.error('[almacen] no he podido elegir:', err?.status ?? '', err?.message);
-    return { ...nada, ms: Date.now() - t0 };
+  const encargo = `Hoy es ${fecha}.\n\nHerramientas hechas:\n${hechas}\n\n${datos ? `Datos que hacen falta:\n${String(datos).slice(0, 6000)}\n\n` : ''}Pide: ${peticion}`;
+  const ms = () => Date.now() - t0;
+  /** Una respuesta de Claude ya comprobada: { p, suya, v, falta, sin } · { p: null, parecidas } · null si no vale. */
+  const pregunta = async (nota, piensa) => {
+    try {
+      const m = await client.messages.create(
+        { model: MODELO, max_tokens: piensa ? 6000 : 3000, thinking: { type: piensa ? 'adaptive' : 'disabled' }, output_config: { effort: 'low' }, system: GUIA, messages: [{ role: 'user', content: encargo + nota }] },
+        { signal: AbortSignal.any([signal, AbortSignal.timeout(piensa ? 9000 : 6000)].filter(Boolean)) },
+      );
+      onUso(m.usage, MODELO);
+      if (m.stop_reason !== 'end_turn') return null;
+      const r = leeJson(m.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+      const suya = mias.get(r.id);
+      const p = suya ? comoPlantilla(suya) : del.find((x) => x.id === r.id);
+      if (!p) return { p: null, parecidas: del.filter((x) => x.id === r.parecida) };
+      const falta = typeof r.falta === 'string' ? r.falta.trim().slice(0, 600) : '';
+      const v = viste(p, r);
+      return { p, suya, v, falta, sin: v.ok ? perdidos(`${peticion}\n${datos}\n`, { ...v.spec, falta }) : [] };
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      if (!(err instanceof SyntaxError)) console.error('[almacen] no he podido elegir:', err?.status ?? '', err?.message);
+      return null;
+    }
+  };
+  // casi siempre es evidente y basta con la rápida; si dice que falta algo, si se ha dejado un dato o si no le vale una muy
+  // parecida, se lo piensa: son unos 3 s, y fabricarla de cero son bastantes más
+  let r = await pregunta('', false);
+  if (r?.p && (!r.v.ok || r.falta || r.sin.length)) {
+    const nota = !r.v.ok ? `\n\nOjo con la forma de los datos: en ${r.p.id}, ${r.v.error}.` : r.sin.length ? `\n\nNo te dejes: ${r.sin.join(', ')} (puesto tal cual, o ya contado de otra manera).` : '';
+    r = (await pregunta(nota, true)) ?? r;
+  } else if (r && !r.p && r.parecidas.length) {
+    onDuda();
+    r = (await pregunta('', true)) ?? r;
   }
-  const ms = Date.now() - t0;
-  const suya = mias.get(r.id);
-  const p = suya ? comoPlantilla(suya) : del.find((x) => x.id === r.id);
-  if (!p) return { ...nada, parecidas: del.filter((x) => x.id === r.parecida), ms };
-  const v = viste(p, r);
-  if (!v.ok) {
-    console.log(`[almacen] ${suya ? 'una suya' : p.id} no se deja vestir: ${v.error}`);
-    return { ...nada, ms };
+  if (!r?.p || !r.v.ok) {
+    if (r?.p) console.log(`[almacen] ${r.suya ? 'una suya' : r.p.id} no se deja vestir: ${r.v.error}`);
+    return { ...nada, parecidas: r?.parecidas ?? [], ms: ms() };
   }
-  const falta = typeof r.falta === 'string' ? r.falta.trim().slice(0, 600) : '';
-  return { como: falta ? 'casi' : 'hecha', de: suya ? '' : p.id, spec: v.spec, comoSeUsa: v.comoSeUsa, falta, ms };
+  return { como: r.falta ? 'casi' : 'hecha', de: r.suya ? '' : r.p.id, spec: r.v.spec, comoSeUsa: r.v.comoSeUsa, falta: r.falta, ms: ms() };
 }

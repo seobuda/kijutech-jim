@@ -22,7 +22,9 @@ export type Efecto =
   | { tipo: 'di' | 'pregunta' | 'copia'; texto: string }
   | { tipo: 'celebra' | 'vibra' }
   | { tipo: 'suena'; sonido: 'toque' | 'bien' | 'mal' | 'campana' | 'fanfarria' | 'tic' }
-  | { tipo: 'avisa'; texto: string; minutos: number }
+  | { tipo: 'avisa'; texto: string; minutos: number; cadaDia?: boolean }
+  /** quita los avisos que ha puesto esta herramienta: todos ('') o los de ese texto */
+  | { tipo: 'no_avises'; texto: string }
   | { tipo: 'crono'; id: string; orden: string }
   /** una cuenta atrás ha llegado a cero hace `tarde` segundos */
   | { tipo: 'fin'; id: string; tarde: number };
@@ -65,7 +67,7 @@ export type CuerpoVista =
   | { forma: 'pequeno' | 'orbe' }
   | { forma: 'texto'; texto: string }
   | { forma: 'emoji'; emoji: string }
-  | { forma: 'balanza'; izquierda: number; derecha: number; nombreIzquierda: string; nombreDerecha: string }
+  | { forma: 'balanza'; izquierda: number; derecha: number; nombreIzquierda: string; nombreDerecha: string; textoIzquierda: string; textoDerecha: string }
   | { forma: 'montones'; montones: { valor: number; etiqueta: string; texto: string }[] }
   | { forma: 'medidor'; valor: number; max: number; parte: number; texto: string }
   | { forma: 'dado'; valor: number }
@@ -80,6 +82,7 @@ export const TIPOS_PIEZA: string[];
 export class FormulaError extends Error {}
 export function compila(entrada: unknown): { ok: boolean; invento: Invento | null; errores: { donde: string; mensaje: string }[] };
 export function estadoInicial(inv: Invento): Estado;
+export function estrena(inv: Invento, opciones?: Opciones): Estado;
 export function estadoValido(inv: Invento, v: unknown): Estado;
 export function hereda(inv: Invento, viejo: Estado): Estado;
 /** Los campos que llevan las filas de una lista, con su valor vacío. */

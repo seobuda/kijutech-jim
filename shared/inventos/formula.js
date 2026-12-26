@@ -314,7 +314,7 @@ export const FUNCIONES = {
   contiene: f(2, 2, ([x, v]) => (Array.isArray(x) ? x.some((y) => igual(y, v)) : enTexto(x).toLowerCase().includes(enTexto(v).toLowerCase()))),
   unicos: f(1, 1, ([x]) => lista(x).filter((v, i, a) => a.findIndex((y) => igual(y, v)) === i)),
   junta: f(1, 2, ([x, s = ', ']) => lista(x).map(enTexto).join(enTexto(s))),
-  une: f(2, 6, (xs) => xs.flatMap(lista)),
+  une: f(1, 6, (xs) => xs.flatMap(lista)),
   rango: f(2, 3, ([a, b, p = 1]) => {
     const [de, a2, paso] = [numero(a), numero(b), Math.abs(numero(p)) || 1];
     const out = [];

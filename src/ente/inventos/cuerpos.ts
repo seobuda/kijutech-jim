@@ -102,8 +102,8 @@ export function medidas(c: CuerpoInvento, w: number, caja: Caja): Medidas {
         ...base, cabeza, brazo, platoR, radio: Math.min(alto / 2, brazo),
         ojos: { x: 0, y: -(eje + cabeza * 0.08), z: cabeza * 0.94, scale: ojo(cabeza * 1.25) },
         rotulos: [
-          { x: w / 2 - x, y: rotuloY, ancho: rot, texto: c.nombreIzquierda, valor: num(c.izquierda) },
-          { x: w / 2 + x, y: rotuloY, ancho: rot, texto: c.nombreDerecha, valor: num(c.derecha) },
+          { x: w / 2 - x, y: rotuloY, ancho: rot, texto: c.nombreIzquierda, valor: c.textoIzquierda || num(c.izquierda) },
+          { x: w / 2 + x, y: rotuloY, ancho: rot, texto: c.nombreDerecha, valor: c.textoDerecha || num(c.derecha) },
         ],
         din: { ang: tope * Math.tanh(dif * 1.9), cargaI: carga(i), cargaD: carga(d), largo: brazo / 100, eje: eje / 100, plato: plato / 100 },
       };

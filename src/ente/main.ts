@@ -144,10 +144,11 @@ const inventos = new Inventos({
   ocupado: () => talk.busy || talk.diciendo || entity.mode === 'escuchando',
   respondiendo: () => talk.busy,
   pregunta: (m) => talk.notify(m, 'herramienta'),
-  avisa: (texto, minutos) => {
-    const r = avisos.add(texto, '', minutos);
+  noAvises: (de, texto) => avisos.quitaDe(de, texto),
+  avisa: (texto, minutos, cadaDia, de) => {
+    const r = avisos.add(texto, '', minutos, { de, ...(cadaDia && { repite: 'dia' }) });
     offerNotifications(stage, avisos);
-    return `Te aviso a las ${new Date(r.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+    return `Te aviso ${cadaDia ? 'cada día ' : ''}a las ${new Date(r.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
   },
   documento: (titulo, texto) => sheet.showDocument(titulo, texto),
   interrumpe: () => talk.interrupt(),
@@ -156,7 +157,10 @@ const inventos = new Inventos({
 talk.inventos = inventos;
 const bolsillo = new Bolsillo({
   abre: (id) => inventos.saca(id),
-  cambia: (id, c) => inventos.apunta(id, c),
+  cambia: (id, c) => {
+    if (!c) avisos.quitaDe(id);
+    inventos.apunta(id, c);
+  },
   pide: (t) => void talk.send(t),
   escribe: () => {
     bandejaAbierta(true, true);

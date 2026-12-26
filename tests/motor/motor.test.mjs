@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analiza, escribe, evalua } from '../../shared/inventos/formula.js';
-import { compila, ejecuta, estadoInicial, estadoValido, hereda, lee, proximo, tic, toca, vista } from '../../shared/inventos/motor.js';
+import { compila, ejecuta, estrena, estadoInicial, estadoValido, hereda, lee, proximo, tic, toca, vista } from '../../shared/inventos/motor.js';
 
 const AHORA = Date.UTC(2026, 11, 25, 17, 30); // viernes 25-dic-2026, 18:30 en Madrid
 const op = { ahora: AHORA, zona: 'Europe/Madrid', azar: () => 0 };
@@ -235,4 +235,14 @@ test('al editar se conserva lo apuntado', () => {
 test('el nombre de un cálculo puesto como texto enseña su valor', () => {
   const { inv, e } = monta({ ...minimo, datos: { n: 2 }, calculos: { estado_total: "n > 1 ? 'Bien' : 'Mal'" }, pantalla: [{ tipo: 'cifra', valor: 'n', detalle: 'estado_total' }, { tipo: 'texto', texto: 'otra_cosa' }] });
   assert.deepEqual(vista(inv, e, op).piezas.map((p) => p.detalle ?? p.texto), ['Bien', 'otra_cosa']);
+});
+
+test('sale estrenada: con las cuentas hechas; y los avisos se repiten y se quitan', () => {
+  const { inv } = monta({ ...minimo, datos: { xs: [3, 4], t: 0 }, acciones: { al_estrenar: [{ pon: 't', valor: 'suma(xs)' }], pon_aviso: [{ avisa: 'Toma {t}', minutos: '5', cada_dia: true }], fuera_avisos: [{ no_avises: true }], uno_menos: [{ no_avises: 'Toma {t}' }] }, cuerpo: { forma: 'balanza', izquierda: 't', derecha: '1', texto_izquierda: '{euros(t)}' } });
+  const e = estrena(inv, op);
+  assert.equal(e.datos.t, 7);
+  assert.deepEqual(ejecuta(inv, e, 'pon_aviso', op).efectos, [{ tipo: 'avisa', texto: 'Toma 7', minutos: 5, cadaDia: true }]);
+  assert.deepEqual(ejecuta(inv, e, 'fuera_avisos', op).efectos, [{ tipo: 'no_avises', texto: '' }]);
+  assert.deepEqual(ejecuta(inv, e, 'uno_menos', op).efectos, [{ tipo: 'no_avises', texto: 'Toma 7' }]);
+  assert.match(vista(inv, e, op).cuerpo.textoIzquierda, /7.€/);
 });

@@ -8,7 +8,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { igual, numero } from '../shared/inventos/formula.js';
-import { compila, ejecuta, estadoInicial, estadoValido, hereda, lee, LIMITES, toca, vista } from '../shared/inventos/motor.js';
+import { compila, ejecuta, estadoValido, estrena, hereda, lee, LIMITES, toca, vista } from '../shared/inventos/motor.js';
 import { CATEGORIAS, fechas, plantilla, viste } from './almacen/index.js';
 import { apunta, notaTaller, peso } from './aprende.js';
 import { conPersona } from './db.js';
@@ -734,7 +734,7 @@ async function deshaz(ctx, chat, id, send) {
 // ---------------------------------------------------------------------------------------------
 // Montar y cambiar
 // ---------------------------------------------------------------------------------------------
-async function monta(ctx, { peticion, datos, actual, parecidas = [] }, send) {
+async function monta(ctx, { peticion, datos, actual }, send) {
   const { persona } = ctx;
   if (overBudget(persona)) falla('Hoy ya no queda presupuesto para montar herramientas. Díselo y resuélvelo hablando');
   if ((ctx.montadas ?? 0) >= 2) falla('Ya has montado bastante en este mensaje');
@@ -747,7 +747,7 @@ async function monta(ctx, { peticion, datos, actual, parecidas = [] }, send) {
   try {
     const { construye } = await taller();
     if (señal.aborted) throw new Error('cortado');
-    r = await Promise.race([cortado, construye({ peticion, datos, actual, parecidas }, {
+    r = await Promise.race([cortado, construye({ peticion, datos, actual }, {
       client: ctx.client,
       signal: señal,
       onFase: (f) => !señal.aborted && send({ type: 'taller', fase: f.fase, ...(f.nombre && { nombre: corta(f.nombre, 40) }), ...(f.icono && { icono: corta(f.icono, 16) }) }),
@@ -771,19 +771,38 @@ async function monta(ctx, { peticion, datos, actual, parecidas = [] }, send) {
 }
 const pide = (v, n) => String(v ?? '').trim().slice(0, n);
 
-/** Si ya está hecha, se saca; si casi, se retoca; y si no, se monta (con las más parecidas de ejemplo). */
+/** Si ya está hecha, se saca; si casi, se retoca; y si no, se monta. */
 async function sacaOMonta(ctx, { peticion, datos }, send) {
   if (enPruebas() && process.env.TALLER_DOBLE && !process.env.ALMACEN_SI) return { m: await monta(ctx, { peticion, datos, actual: null }, send), origen: '' };
   send({ type: 'taller', fase: 'piensa' });
   // las suyas que no son una del almacén tal cual: las que se montaron o ha retocado
   const suyas = await conPersona(ctx.persona.id, (q) => q('select id, nombre, resumen, pedido, spec from inventos where notado & $1 > 0 or (origen = $2 and notado > 0) order by usado desc', [CAMBIADA, '']));
-  const r = overBudget(ctx.persona) ? { como: 'nada', parecidas: [], ms: 0 } : await elige({ peticion, datos, suyas, peso }, { client: ctx.client, signal: ctx.signal, onUso: (u, modelo) => recordClaude(ctx.persona, u, modelo) });
+  const deCero = (con, avisa) => monta(con, { peticion, datos, actual: null }, avisa);
+  // mientras duda, el taller va empezando sin que se vea; si al final sale una hecha, se para
+  const suelta = new AbortController();
+  const callado = [];
+  let habla = null;
+  let adelanto = null;
+  const onDuda = () => {
+    adelanto = deCero({ ...ctx, signal: AbortSignal.any([ctx.signal, suelta.signal]) }, (x) => (habla ? habla(x) : callado.push(x)));
+    adelanto.catch(() => undefined);
+  };
+  let r;
+  try {
+    r = overBudget(ctx.persona) ? { como: 'nada', parecidas: [], ms: 0 } : await elige({ peticion, datos, suyas, peso }, { client: ctx.client, signal: ctx.signal, onDuda, onUso: (u, modelo) => recordClaude(ctx.persona, u, modelo) });
+  } finally {
+    if (r?.como !== 'nada') suelta.abort();
+  }
   if (ctx.signal.aborted) falla('La persona te ha interrumpido: no se ha montado nada');
   console.log(`[almacen] ${r.como}${r.de ? ` ${r.de}` : ''} en ${r.ms} ms${enPruebas() ? ` · ${peticion}${r.falta ? ` · falta: ${r.falta}` : ''}` : ''}`);
   const c = r.spec && compila(r.spec);
   if (r.como === 'hecha') return { m: { inv: c.invento, spec: r.spec, comoSeUsa: corta(limpio(r.comoSeUsa), 300) }, origen: r.de };
-  if (r.como === 'casi') return { m: await monta(ctx, { peticion: r.falta, datos: `Lo que ha pedido entero: ${peticion}\n${datos}`, actual: { spec: r.spec, estado: estadoInicial(c.invento) } }, send), origen: '' };
-  return { m: await monta(ctx, { peticion, datos, actual: null, parecidas: r.parecidas.map((p) => fechas(p.invento)) }, send), origen: '' };
+  if (r.como === 'casi') return { m: await monta(ctx, { peticion: r.falta, datos: `Lo que ha pedido entero: ${peticion}\n${datos}`, actual: { spec: r.spec, estado: estrena(c.invento) } }, send), origen: '' };
+  if (!adelanto) return { m: await deCero(ctx, send), origen: '' };
+  ctx.montadas = (ctx.montadas ?? 0) + 1;
+  callado.forEach(send);
+  habla = send;
+  return { m: await adelanto, origen: '' };
 }
 
 // El almacén, para mirarlo y sacar una con el dedo: sin Claude, así que ni espera ni cuesta.
@@ -796,7 +815,7 @@ export async function sacaDelAlmacen(req, res) {
   if (!(await haySitio(req.persona))) return res.status(409).json({ error: `Tienes ${MAX} herramientas guardadas y no caben más: borra alguna` });
   const { spec } = viste(p);
   const { invento } = compila(spec);
-  const a = { nombre: invento.nombre, icono: invento.icono, resumen: invento.resumen, spec, estado: estadoInicial(invento), fijado: false };
+  const a = { nombre: invento.nombre, icono: invento.icono, resumen: invento.resumen, spec, estado: estrena(invento), fijado: false };
   a.id = await guardaNuevo(req.persona, invento, spec, a.estado, { origen: p.id });
   res.json(publico(a));
 }
@@ -807,7 +826,7 @@ async function crear(ctx, chat, input, send) {
   if (!(await haySitio(ctx.persona))) falla(`Tiene ${MAX} herramientas guardadas y no caben más: que borre alguna`);
   const datos = pide(input?.datos, 6000);
   const { m, origen } = await sacaOMonta(ctx, { peticion, datos }, send);
-  const a = { nombre: m.inv.nombre, icono: m.inv.icono, resumen: m.inv.resumen, spec: m.spec, inv: m.inv, estado: estadoInicial(m.inv), fijado: false };
+  const a = { nombre: m.inv.nombre, icono: m.inv.icono, resumen: m.inv.resumen, spec: m.spec, inv: m.inv, estado: estrena(m.inv), fijado: false };
   a.id = await guardaNuevo(ctx.persona, m.inv, m.spec, a.estado, { origen, pedido: peticion });
   abreEn(ctx, chat, a);
   return { input: publico(a), result: `Montada y abierta en pantalla: «${limpio(a.nombre)}».${m.comoSeUsa ? ` Cómo se usa: ${m.comoSeUsa}` : ''} Di en una sola frase cómo se usa, sin leer lo que ya se ve.\n${ficha(a)}\nEn pantalla:\n${cuenta(ctx, a)}` };

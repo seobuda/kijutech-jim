@@ -2,7 +2,7 @@
 // Una de cada categoría; con ALMACEN=viajes, todas las de esa (o ALMACEN=id1,id2) y deja hojas de fotos en tests/screenshots/almacen.
 import fs from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { compila, estadoInicial } from '../shared/inventos/motor.js';
+import { compila, estrena } from '../shared/inventos/motor.js';
 import { entraEnte, revisa, watchErrors } from './helpers';
 
 test.use({ locale: 'es-ES' });
@@ -26,7 +26,7 @@ test('las del almacén se ven enteras y sin errores', async ({ page, context }) 
     const v = viste(p);
     expect(v.error, p.id).toBeUndefined();
     const spec = v.spec!;
-    const estado = estadoInicial(compila(spec).invento!);
+    const estado = estrena(compila(spec).invento!);
     await page.evaluate((t) => void window.__ente.inventosCtl.abre(t), { id: p.id, nombre: spec.nombre, icono: spec.icono, spec, estado } as never);
     await expect(page.locator('#ente-invento .inv-dentro')).toBeVisible();
     await page.waitForTimeout(pide ? 1500 : 1900);

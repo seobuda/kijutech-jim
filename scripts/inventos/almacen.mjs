@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { busca, CATEGORIAS, PLANTILLAS, palabras, viste } from '../../server/almacen/index.js';
 import { aplana, dado, ensaya } from '../../shared/inventos/ensayo.js';
-import { compila, ejecuta, estadoInicial, lee, LIMITES, tic, toca, vista } from '../../shared/inventos/motor.js';
+import { compila, ejecuta, estrena, lee, LIMITES, tic, toca, vista } from '../../shared/inventos/motor.js';
 
 const llano = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s\u00a0\u202f]+/g, ' ').toLowerCase();
 /** Está escrito, y si es un número, entero: «9» no vale por «90». */
@@ -40,7 +40,7 @@ export function comprueba(p) {
     if (faltan.length) di(`${aqui}: ${faltan.join(', ')} no está en «ajusta»`);
     for (const e of ensaya(v.spec, { semilla: 5 })) di(`${aqui}: ${e.donde}: ${e.mensaje}`);
     const inv = compila(v.spec).invento;
-    let e = estadoInicial(inv);
+    let e = estrena(inv);
     // una hora fija y cómoda: nada cambia de día a mitad de la prueba
     let t = new Date().setHours(12, 0, 0, 0);
     const azar = dado(3);

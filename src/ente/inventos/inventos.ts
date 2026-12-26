@@ -41,7 +41,9 @@ interface Deps {
   /** hay un mensaje en marcha: puede llegar un estado que no sepa lo último que se ha tocado */
   respondiendo: () => boolean;
   pregunta: (mensaje: string) => void;
-  avisa: (texto: string, minutos: number) => string;
+  avisa: (texto: string, minutos: number, cadaDia: boolean, de: string) => string;
+  /** quita los avisos de una herramienta: todos o los de ese texto */
+  noAvises: (de: string, texto: string) => void;
   /** enseña un texto que se puede copiar a mano */
   documento: (titulo: string, texto: string) => void;
   interrumpe: () => void;
@@ -552,6 +554,12 @@ export class Inventos {
         if (!document.hidden) this.pinta();
         this.programa();
       }, 250);
+    // la que mira la hora se repinta al cambiar el minuto: «te quedan 20 minutos» no se queda parado
+    else if (this.visible && /\bhora\(\)|\bhoy\(\)/.test(JSON.stringify([this.a.inv.calculos, this.a.inv.pantalla, this.a.inv.cuerpo])))
+      this.refresco = window.setTimeout(() => {
+        if (!document.hidden) this.pinta();
+        this.programa();
+      }, 60_050 - (Date.now() % 60_000));
   }
 
   // ---------- pintar ----------
@@ -687,7 +695,10 @@ export class Inventos {
           ({ toque: () => sfx.tap(0.3), bien: () => sfx.chime(), mal: () => sfx.low(), campana: () => sfx.bell(), fanfarria: () => sfx.fanfare(), tic: () => sfx.tick() })[e.sonido]();
           break;
         case 'avisa':
-          this.nota(this.d.avisa(e.texto, e.minutos));
+          this.nota(this.d.avisa(e.texto, e.minutos, !!e.cadaDia, this.a?.id ?? ''));
+          break;
+        case 'no_avises':
+          if (this.a) this.d.noAvises(this.a.id, e.texto);
           break;
       }
     }

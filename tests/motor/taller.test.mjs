@@ -128,6 +128,8 @@ test('al cambiar se conserva lo apuntado', async () => {
   const pide = (o) => construye({ peticion: 'x', actual }, { client: claude(JSON.stringify(o), '{}', '{}') });
   const r = await pide({ datos: { veces: 0 }, pantalla: [...DADO.pantalla, { tipo: 'cifra', valor: 'veces' }], ahora: [{ pon: 'veces', valor: 'n + 1' }] });
   assert.deepEqual([r.ok, r.estado.datos, r.spec.nombre], [true, { n: 5, veces: 6 }, 'Dado']);
+  // envuelto en «cambios» también cuenta: si no, diría que lo ha hecho sin tocar nada
+  assert.equal((await pide({ cambios: { nombre: 'Dado de Eva' } })).spec.nombre, 'Dado de Eva');
   // un campo nuevo en filas que ya estaban, y un nombre sin comillas
   const lista = { nombre: 'L', icono: 'x', datos: { g: [] }, pantalla: [{ tipo: 'formulario', campos: [{ id: 'q', etiqueta: 'Q' }], en: 'g' }, { tipo: 'lista', de: 'g', texto: '{q}' }] };
   const con = { ...lista, pantalla: [{ tipo: 'formulario', campos: [{ id: 'q', etiqueta: 'Q' }, { id: 'e', etiqueta: 'E', tipo: 'numero' }], en: 'g' }, { tipo: 'cifra', valor: 'suma(g, e)' }] };

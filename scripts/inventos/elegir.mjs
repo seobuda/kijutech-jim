@@ -1,6 +1,6 @@
 // ¿Elige bien el ente entre lo que hay en el almacén? Pasa peticiones reales por server/elige.js y enseña qué saca y con qué
 // datos, para mirarlo. Gasta poco (unas centésimas de céntimo por petición).
-//   node scripts/inventos/elegir.mjs [ajuste|examenA|examenB|examenC|todos] [--n=40] [--ids=a,b]
+//   node scripts/inventos/elegir.mjs [ajuste|examenA|examenB|examenC|todos|examenD] [--n=40] [--ids=a,b]
 import 'dotenv/config';
 import fs from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
@@ -11,7 +11,8 @@ import { elige } from '../../server/elige.js';
 const arg = (n) => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
 const que = process.argv[2]?.startsWith('--') || !process.argv[2] ? 'ajuste' : process.argv[2];
 const ids = arg('ids')?.split(',');
-let casos = CASOS.filter((c) => (ids ? ids.includes(c.id) : que === 'todos' || c.grupo === que));
+const banco = que === 'examenD' ? JSON.parse(fs.readFileSync('docs/inventos/banco/examenD.json', 'utf8')) : CASOS;
+let casos = banco.filter((c) => (ids ? ids.includes(c.id) : que === 'todos' || que === 'examenD' || c.grupo === que));
 const n = Number(arg('n') ?? casos.length);
 if (n < casos.length) casos = casos.filter((_, i) => Math.floor((i * n) / casos.length) !== Math.floor(((i - 1) * n) / casos.length));
 const client = new Anthropic({ maxRetries: 4 });
@@ -25,7 +26,7 @@ await Promise.all(Array.from({ length: 16 }, async () => {
     const p = PLANTILLAS.find((x) => x.id === r.de);
     // solo lo que ha cambiado respecto a la del almacén
     const datos = p ? Object.fromEntries(Object.entries(r.spec.datos).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(p.invento.datos[k]) && !(JSON.stringify(p.invento.datos[k]) ?? '').includes('$hoy'))) : {};
-    out.push({ id: c.id, pide: c.pide, como: r.como, de: r.de, datos, falta: r.falta, ms: r.ms, cerca: r.parecidas?.map((x) => x.id) });
+    out.push({ id: c.id, pide: c.pide, debe: c.debe, tipo: c.tipo, como: r.como, de: r.de, datos, falta: r.falta, ms: r.ms, cerca: r.parecidas?.map((x) => x.id) });
   }
 }));
 out.sort((a, b) => a.id.localeCompare(b.id));

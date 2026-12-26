@@ -249,14 +249,13 @@ async function responde(client, cuerpo, { signal, onTexto, onUso, reserva }) {
 /**
  * Monta un invento (o cambia el que hay) y lo prueba antes de darlo por bueno.
  * → { ok: true, spec, resumen, comoSeUsa, ms, intentos, estado? } | { ok: false, error }
- * `parecidas`: herramientas del almacén que se dan de ejemplo.
  * Al cambiar uno, `estado` es lo apuntado, ya puesto en la versión nueva.
  */
-export async function construye({ peticion, datos = '', actual = null, parecidas = [] }, { client, signal, onFase = () => {}, onUso = () => {}, model = TALLER.model, effort = TALLER.effort, onIntento = () => {} } = {}) {
+export async function construye({ peticion, datos = '', actual = null }, { client, signal, onFase = () => {}, onUso = () => {}, model = TALLER.model, effort = TALLER.effort, onIntento = () => {} } = {}) {
   const llega = Date.now();
   const fecha = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: ZONA });
   const fin = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(TALLER.tiempoMs)]);
-  const cosas = { peticion: frase(peticion, 2000), datos: String(datos ?? '').slice(0, 6000), fecha, parecidas };
+  const cosas = { peticion: frase(peticion, 2000), datos: String(datos ?? '').slice(0, 6000), fecha };
   let spec = actual?.spec ?? null;
   let ahora = [];
   let comoSeUsa = '';
@@ -311,7 +310,10 @@ export async function construye({ peticion, datos = '', actual = null, parecidas
     let estado = null;
     try {
       if (message.stop_reason === 'max_tokens') throw new SyntaxError('Es demasiado larga y se ha cortado: hazla más sencilla');
-      const { imposible, como_se_usa, ahora: pasos, ...parte } = leeJson(message.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+      const dado = leeJson(message.content.filter((b) => b.type === 'text').map((b) => b.text).join(''));
+      // a veces lo envuelve en «cambios»: tal cual, no cambiaría nada y parecería hecho
+      const { imposible, como_se_usa, ahora: pasos, ...parte } = esObj(dado.cambios) ? { ...dado.cambios, ...dado, cambios: undefined } : dado;
+      if (parte.cambios === undefined) delete parte.cambios;
       if (imposible) return { ok: false, error: frase(imposible, 300) };
       // un dato puesto suelto, fuera de «datos»
       for (const k of Object.keys(parte)) if (spec?.datos && Object.hasOwn(spec.datos, k)) {
