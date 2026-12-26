@@ -195,8 +195,7 @@ Detalle y lo que falta para cobrar: `docs/investigacion/10-auditoria-producto.md
 - **En el NAS o un servidor**: `docker build -t ente:local .` y `despliegue/compose.yaml` con las variables de
   `despliegue/ejemplo.env`. Incluye el ente, la base, una copia diaria (se guardan 14) y el túnel de
   Cloudflare. No abre ningún puerto.
-- **Recuperar una copia**: `pg_restore -h bd -U ente -d ente --clean --if-exists /copias/ente-AAAA-MM-DD.dump`
-  desde el contenedor `copias`, con el ente parado.
+- **Publicar, volver atrás y recuperar una copia**: `docs/publicar.md`. Las diarias se llaman `/copias/ente-AAAA-MM-DD.dump`.
 
 ### El becario (hito 14)
 

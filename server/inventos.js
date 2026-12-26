@@ -9,14 +9,14 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { igual, numero } from '../shared/inventos/formula.js';
-import { aplica, es, mezcla } from '../shared/inventos/mezcla.js';
+import { aplica, es, mezcla, sinQuitar } from '../shared/inventos/mezcla.js';
 import { compila, ejecuta, estadoValido, estrena, hereda, lee, LIMITES, toca, vista } from '../shared/inventos/motor.js';
 import '../shared/inventos/juegos/todos.js';
 import { CATEGORIAS, fechas, plantilla, viste } from './almacen/index.js';
 import { apunta, notaTaller, peso } from './aprende.js';
 import { elige } from './elige.js';
 import { dePlan, haceSitio, limpio, MAX, tranca, YO, ZONA } from './inventos-base.js';
-import { conPersona, deja, deJunto, escribe as escribeJunto, marcha, otros, trae } from './juntos.js';
+import { conPersona, deja, deJunto, escribe as escribeJunto, loQueSabe, marcha, otros, trae } from './juntos.js';
 import { mete as meteEnPlan, reparte } from './planes/sincro.js';
 import { ToolInputError } from './tool-error.js';
 import { allowRate, overBudget, recordClaude } from './usage.js';
@@ -92,6 +92,22 @@ function mete(a, envios, op) {
     a.envios = r.hechos;
   }
 }
+/**
+ * Un móvil que no sabe que se comparte (la app de antes, o se ha compartido desde otro aparato) manda solo cómo está. Lo que
+ * cambia es respecto a lo último que se sabe que tenía: `sabe`, por sesión (que es ese móvil). Si no se sabe, no quita filas.
+ */
+const meteCiego = (a, estado, sabe, op) => mete(a, [{ envio: crypto.randomUUID(), base: sabe[a.id] ?? sinQuitar(estadoValido(a.inv, a.copia), estadoValido(a.inv, estado)), estado }], op);
+/** Como conPersona: si al final no se guarda, tampoco cambia lo que se cree que sabe ese móvil de `id` (lo mandará otra vez). */
+async function conMovil(persona, sabe, id, fn) {
+  const antes = sabe[id];
+  try {
+    return await conPersona(persona.id, fn);
+  } catch (err) {
+    if (antes) sabe[id] = antes;
+    else delete sabe[id];
+    throw err;
+  }
+}
 /** Apunta algo una sola vez por herramienta (VUELTA o CAMBIADA). */
 async function nota(q, id, que, nombre, siempre = true) {
   const [f] = await q(`update inventos set notado = notado | $2 where id = $1 and notado & $2 = 0 ${siempre ? '' : "and creado < now() - interval '6 hours'"} returning origen`, [id, que]);
@@ -157,6 +173,7 @@ export async function ver(req, res) {
   });
   if (!f) return noEsta(res);
   const a = abre(f);
+  if (a?.junto) loQueSabe(req.sesion)[a.id] = a.estado;
   return a ? res.json(publico(a)) : estropeada(res);
 }
 /** PUT …/estado { estado } → 204. De una compartida: { estado, base, envio } → { estado, junto } (o `suelta`, si ya no lo es). */
@@ -166,16 +183,19 @@ export async function ponEstado(req, res) {
   if (!esEstado(dado)) return noVale(res);
   const envios = envio === undefined ? [] : enviosDe([{ envio, base, estado: dado }]);
   if (envio !== undefined && !envios.length) return noVale(res);
-  const r = await conPersona(req.persona.id, async (q) => {
+  const sabe = loQueSabe(req.sesion);
+  const r = await conMovil(req.persona, sabe, req.params.id, async (q) => {
     const f = await trae(q, req.params.id, ahora);
     if (!f) return 'nada';
     const a = abre(f);
     if (!a) return 'rota';
+    const ciego = !envios.length && a.junto;
     if (envios.length) mete(a, envios, { zona: ZONA });
-    // un móvil que aún no sabe que se comparte: lo que cambia es respecto a lo último que vio esta persona
-    else if (a.junto) mete(a, [{ envio: crypto.randomUUID(), base: a.copia, estado: dado }], { zona: ZONA });
+    else if (ciego) meteCiego(a, dado, sabe, { zona: ZONA });
     else a.estado = estadoValido(a.inv, dado);
     if (!cabe(a.estado)) return 'grande';
+    if (ciego) sabe[a.id] = dado;
+    else delete sabe[a.id];
     await guardaEstado(q, a, Number.isInteger(req.body.conecta) ? req.body.conecta : 0);
     return a;
   });
@@ -273,14 +293,17 @@ export async function llega(ctx, chat, cuerpo) {
 async function laAbierta(ctx, chat, cuerpo) {
   ctx.invento = null;
   ctx.visto = null;
-  const abierta = esObj(cuerpo) && esId(cuerpo.id) ? await conPersona(ctx.persona.id, async (q) => {
+  const sabe = ctx.sabe ?? {};
+  const abierta = esObj(cuerpo) && esId(cuerpo.id) ? await conMovil(ctx.persona, sabe, cuerpo.id, async (q) => {
     const a = abre(await trae(q, cuerpo.id, cuerpo.ahora));
     if (!a) return null;
     const [estado, envios] = [a.estado, a.envios];
     if (Array.isArray(cuerpo.envios)) mete(a, enviosDe(cuerpo.envios), opciones(ctx));
-    else if (a.junto && esEstado(cuerpo.estado)) mete(a, [{ envio: crypto.randomUUID(), base: a.copia, estado: cuerpo.estado }], opciones(ctx));
+    else if (a.junto && esEstado(cuerpo.estado)) meteCiego(a, cuerpo.estado, sabe, opciones(ctx));
     else if (esObj(cuerpo.estado)) a.estado = estadoValido(a.inv, cuerpo.estado);
     if (!cabe(a.estado)) Object.assign(a, { estado, envios });
+    else if (a.junto && !Array.isArray(cuerpo.envios) && esEstado(cuerpo.estado)) sabe[a.id] = cuerpo.estado;
+    else delete sabe[a.id];
     await guardaEstado(q, a, Number.isInteger(cuerpo.conecta) ? cuerpo.conecta : 0);
     return a;
   }) : null;

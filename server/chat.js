@@ -7,6 +7,7 @@ import { SEARCH_BLOCKED } from './fichas.js';
 import { prepararVoz } from './voice.js';
 import { desplegar } from './ayudantes.js';
 import { sigueTurno } from './cuaderno.js';
+import { loQueSabe } from './juntos.js';
 import { INVENTO_NAMES, cierra, inventa, llega as llegaInvento, visto } from './inventos.js';
 import { MEMORIA_NAMES, MEMORIA_TOOLS, enLinea, guardaTurno, herramienta, hiloReciente, olvidaConversacion, portada, versionDe, vienenACuento } from './memoria.js';
 
@@ -236,6 +237,7 @@ export async function chatHandler(req, res) {
     signal: abort.signal,
     persona,
     dicho: automatico(texto) ? '' : texto,
+    sabe: loQueSabe(sesion),
   };
   try {
     chat = await abreChat(sesion);
@@ -261,6 +263,7 @@ export async function chatHandler(req, res) {
   ctx.turno = turno;
   const send = (obj) => {
     turno.evento(obj);
+    if (obj.input?.junto && obj.input.estado) ctx.sabe[obj.input.id] = obj.input.estado;
     if (!closed) res.write(`data: ${JSON.stringify(obj)}\n\n`);
   };
   // si el navegador corta la conexión, dejamos de generar

@@ -5,6 +5,7 @@ export interface Comun { version: number; sombra: Estado; estado: Estado; envios
 export interface DelServidor { version: number; estado: Estado; envios: string[] }
 export function es(a: unknown, b: unknown): boolean;
 export function mezcla(base: Estado, mia: Estado, suya: Estado): Estado;
+export function sinQuitar(base: Estado, mia: Estado): Estado;
 export function comun(s: { version: number; estado: Estado }): Comun;
 export function empaqueta<T extends Comun>(c: T, envio: string): T;
 export function recibe<T extends Comun>(c: T, s: DelServidor): T;

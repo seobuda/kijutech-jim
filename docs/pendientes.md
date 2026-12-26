@@ -16,6 +16,8 @@ Apuntado a petición del usuario (26-dic-2026) para buscarle solución. Antes de
 7. **Sin conexión no se pasa de una herramienta del plan a otra**; la abierta sigue funcionando.
 8. **Más tableros**: reversi, backgammon, y tres y cuatro en raya sobre la pieza nueva.
 9. **Mímica, impostor, ahorcado y adivinanzas** podrían sacar tandas de un banco, como el trivial.
+10. **La app abierta no se entera de que hay versión nueva** hasta que se cierra y se abre. Por mirar: que el servidor diga su versión y se recargue sola
+    cuando no haya nada a medias.
 
 ## Con el usuario
 - Probarlo en su iPhone.

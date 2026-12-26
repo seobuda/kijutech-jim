@@ -604,3 +604,11 @@ Auditoría de Fable 5.2 + lo evidente para vender; detalle en `docs/investigacio
 - **Oca**: la cárcel está en la 52; el pozo dura hasta que pase otro o tres turnos.
 - **La semilla del dado va en la partida**: deshacer y volver a tirar da lo mismo.
 - **Con dos móviles, el turno del ente lo juega el que acaba de mover**; si no lo hace en 3–4,5 s, el otro. Nadie tiene bloqueadas las fichas del otro.
+
+## Hito 30, la mudanza desde la v0.29
+- **Ensayada con el servidor y la app de la v0.29** sobre una base inventada (4 personas, 66 herramientas). Queda una prueba con una base guardada
+  de entonces (`tests/datos/base-v0.29.sql`); el ensayo entero no se guarda.
+- **Un móvil que no sabe que una herramienta se comparte** (la app vieja abierta) borraba lo que ponían los demás. El servidor recuerda, por sesión, lo
+  último que tenía ese móvil; si no lo sabe, no le deja quitar filas. Lo que quite en ese primer envío puede volver a salir: mejor eso que perder lo de otro.
+- **Un trozo de otra versión da 404**, no la página: el móvil la guardaba como si fuera el programa.
+- **Volver atrás tiene su SQL** (`despliegue/vuelta-a-v0.29.sql`): con solo la copia se perdía todo lo apuntado después.

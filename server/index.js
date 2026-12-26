@@ -210,7 +210,7 @@ app.get('/sw.js', (req, res, next) => {
   res.setHeader('Cache-Control', 'no-cache');
   next();
 });
-app.use('/assets', express.static(path.join(DIST, 'assets'), { immutable: true, maxAge: '365d' }));
+app.use('/assets', express.static(path.join(DIST, 'assets'), { immutable: true, maxAge: '365d' }), (req, res) => res.status(404).end()); // de otra versión: nunca la página en su lugar, que el móvil la guardaría
 app.use('/models', express.static(path.join(DIST, 'models'), { maxAge: '30d' }));
 app.use(express.static(DIST, { index: false }));
 // detector de caras del ente (MediaPipe): sus archivos wasm, servidos desde node_modules
