@@ -5,7 +5,7 @@ import { compila, estadoInicial, type Estado } from '../shared/inventos/motor.js
 import { bdVacia } from '../scripts/bd.mjs';
 import { TEST_PORT } from '../playwright.config';
 import { COMPRA, GASTOS, JUGADORES, RUTINA } from './taller-doble.mjs';
-import { abreBandeja, entraEnte, persona, servidor, SHOTS, watchErrors } from './helpers';
+import { abreBandeja, entraEnte, persona, revisa, servidor, SHOTS, watchErrors } from './helpers';
 
 type Spec = Record<string, unknown>;
 const INVENTOS: Record<string, Spec> = {
@@ -241,31 +241,6 @@ const abre = async (page: Page, k: string) => {
 };
 const inv = <T>(page: Page, f: string) => page.evaluate((c) => new Function('i', `return ${c}`)(window.__ente.invento) as unknown, f) as Promise<T>;
 const foto = (page: Page, n: string) => page.screenshot({ path: `${SHOTS}/h28-${n}.png` });
-
-/** Nada cortado, tapado ni pequeño en lo que se ve. */
-const revisa = (page: Page) =>
-  page.evaluate(() => {
-    const mal: string[] = [];
-    const W = innerWidth;
-    const pantalla = document.querySelector('.inv-pantalla')!.getBoundingClientRect();
-    const cuerpo = window.__ente.invento.zona;
-    if (cuerpo.h < 60) mal.push(`cuerpo de ${cuerpo.h}`);
-    if (Math.abs(cuerpo.y + cuerpo.h - pantalla.top) > 2) mal.push('la pantalla no sigue al cuerpo');
-    for (const e of document.querySelectorAll<HTMLElement>('#ente-invento *, #bottom *')) {
-      const r = e.getBoundingClientRect();
-      if (!r.width || !r.height || e.closest('svg')) continue;
-      const suyo = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
-      const cs = getComputedStyle(e);
-      const n = `${e.tagName}.${e.className} «${(e.textContent ?? '').slice(0, 24)}»`;
-      if (suyo && parseFloat(cs.fontSize) < 15) mal.push(`letra de ${cs.fontSize}: ${n}`);
-      if (!e.closest('.inv-tabla-caja, .inv-pestanas-lista') && (r.left < -1 || r.right > W + 1)) mal.push(`se sale: ${n}`);
-      if (e.matches('button, input, select, textarea') && (r.height < 43.5 || r.width < (e.closest('.inv-rejilla') ? 28 : 43.5)) && !e.closest('.inv-rejilla')) mal.push(`diana de ${Math.round(r.width)}x${Math.round(r.height)}: ${n}`);
-      if (suyo && e.scrollWidth > e.clientWidth + 1 && cs.overflow === 'hidden' && cs.textOverflow !== 'ellipsis') mal.push(`cortado: ${n}`);
-    }
-    const p = document.querySelector('.inv-pantalla')!;
-    if (p.scrollWidth > p.clientWidth + 1) mal.push('scroll de lado');
-    return mal;
-  });
 
 for (const [w, h] of [[390, 844], [360, 640]] as const) {
   test(`todas las herramientas se ven enteras a ${w}x${h}`, async ({ page }) => {
