@@ -204,7 +204,8 @@ app.get(/.*/, (req, res) => {
     return res.status(500).send('Falta compilar el frontend: ejecuta "npm run build".');
   }
   res.setHeader('Cache-Control', 'no-cache');
-  res.sendFile(index);
+  // con la raíz aparte: si no, una carpeta con punto en la ruta (.claude/worktrees) da 404
+  res.sendFile(page, { root: DIST });
 });
 
 // errores no previstos (JSON mal formado, cuerpo demasiado grande…): respuesta corta, sin trazas

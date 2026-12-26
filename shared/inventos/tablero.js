@@ -101,7 +101,7 @@ export function vistaTablero(juego, texto, jugadores, nivel) {
   return {
     ...base, ...u,
     mensaje: fin ? (e.f < 0 ? 'Tablas' : J.gana(e.f)) : J.toca(e.t),
-    detalle: fin && e.r ? e.r : pide && !esEnte(ns[e.t]) ? `${ultimo}. ${pide}` : ultimo,
+    detalle: fin && e.r ? e.r : pide && !esEnte(ns[e.t]) ? [ultimo, pide].filter(Boolean).join('. ') : ultimo,
     jugadores: ns.map((nombre, i) => ({ nombre, ente: esEnte(nombre), bando: bandos[i], nota: notas[i], ganadas: e.v[i] })),
     tablas: e.x, turno: e.t, juegaEnte: !fin && esEnte(ns[e.t]), fin, gana: e.f, dado: e.d ?? 0,
     tirar: !fin && !!g.dado && g.tocaTirar(e), pide,

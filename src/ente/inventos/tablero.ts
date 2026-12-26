@@ -314,6 +314,7 @@ export class Tablero {
     for (const n of this.nodos) {
       const si = n.f.de === p.turno && movibles.has(n.f.c);
       n.e.classList.toggle('puede', si);
+      n.e.classList.toggle('ultima', p.pasos.length > 0 && p.pasos.at(-1)!.ficha === n.f.id);
       n.e.style.color = tinta(p.jugadores[n.f.de].bando);
     }
   }
@@ -336,7 +337,7 @@ export class Tablero {
     const llegan = mias.filter((j) => j.a === c);
     const pasan = mias.filter((j) => j.pasa?.includes(c));
     if (llegan.length && llegan.every((j) => j.corona)) {
-      this.corona = llegan;
+      this.corona = [...llegan].sort((x, y) => 'QRBN'.indexOf(x.corona!) - 'QRBN'.indexOf(y.corona!));
     } else if (llegan.length === 1) return this.juega(llegan[0]);
     else if (llegan.length > 1 && !this.duda.length) this.duda = llegan;
     else if (pasan.length === 1) return this.juega(pasan[0]);

@@ -36,8 +36,8 @@ body.ente .tab-cuadro:focus-visible { outline: 3px solid var(--luz); outline-off
 .tab-cuadro[data-marca~='llega']::after { inset: 34%; border-radius: 50%; background: var(--luz); box-shadow: 0 0 0 2px #0008; }
 .tab-cuadro[data-marca~='pasa']::after { inset: 40%; border-radius: 50%; border: 2px solid var(--luz); }
 .tab-cuadro[data-marca~='come']::after { inset: 3%; border-radius: 50%; border: 4px solid var(--luz); box-shadow: 0 0 0 1.5px #0008, inset 0 0 0 1.5px #0008; }
-/* las piezas van encima del color de la casilla y debajo de las señales */
-.tab-cuadros { z-index: 3; mix-blend-mode: normal; }
+/* las piezas no se tocan (se toca la casilla) y van encima de las marcas, para que no las tiñan */
+.tab-fichas { z-index: 1; pointer-events: none; }
 
 /* parchís */
 .pa-c { fill: #222826; }
@@ -64,6 +64,8 @@ body.ente .tab-cuadro:focus-visible { outline: 3px solid var(--luz); outline-off
 /* la que se puede mover late despacio */
 .tab-ficha.puede { z-index: 1; }
 .tab-ficha.puede::before { content: ''; position: absolute; inset: -22%; border-radius: 50%; border: 2.5px solid #fff; background: #fff3; animation: tab-late 0.7s ease-in-out infinite alternate; }
+/* la última que se ha movido */
+.tab-ficha.ultima:not(.puede)::before { content: ''; position: absolute; inset: -14%; border-radius: 50%; border: 2px solid var(--luz); }
 @keyframes tab-late { from { transform: scale(0.8); opacity: 0.7; } }
 
 .tab-gente { align-self: stretch; display: flex; gap: 4px 14px; margin: 0 8px; }

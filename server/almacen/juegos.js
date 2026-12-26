@@ -1406,7 +1406,7 @@ export default [
     para: 'Damas españolas con su tablero, contra el ente en tres niveles o entre dos personas: comer es obligatorio, lo máximo posible, y la dama vuela.',
     ajusta: { contra_ente: 'verdadero contra el ente; falso, dos personas', nivel: 'Fácil, Normal o Difícil', color: 'Blancas o Negras, las de la persona', uno: 'la persona; si son dos, las blancas', dos: 'si son dos, las negras' },
     invento: deDos({
-      nombre: 'Damas', icono: '⚫', juego: 'damas', resumen: 'Damas españolas, contra el ente o entre dos',
+      nombre: 'Damas', icono: '⚪', juego: 'damas', resumen: 'Damas españolas, contra el ente o entre dos',
       reglas: 'Damas españolas: es obligatorio comer, y lo más y mejor posible. El peón solo come hacia delante. Quien no puede mover, pierde.',
       como_se_usa: 'Toca una ficha y luego dónde va, o dímelo: de de tres a e cuatro.',
     }),

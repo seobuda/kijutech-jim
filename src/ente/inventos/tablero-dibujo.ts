@@ -11,21 +11,21 @@ export const tinta = (bando: string) => COLOR[['amarillo', 'azul', 'rojo', 'verd
 
 // ---------- piezas de ajedrez (dibujadas para el ente, en 45 × 45) ----------
 const PIE = 'v4.5h-23v-4.5';
-const PIEZAS: Record<string, { cuerpo: string; trazo?: string; puntos?: [number, number, number][] }> = {
+const PIEZAS: Record<string, { cuerpo: string; trazo?: string; cruz?: string; puntos?: [number, number, number][] }> = {
   P: { cuerpo: 'M22.5 9a5.800 5.800 0 0 1 3.700 10.300c2.500.900 3.800 2.200 4 4.200h-4c.500 5 2.300 8 6.800 11v4.500h-21V34.500c4.500-3 6.300-6 6.800-11h-4c.200-2 1.500-3.300 4-4.200A5.800 5.800 0 0 1 22.500 9z' },
   R: { cuerpo: `M11.500 8h5.500v3.800h3V8h5v3.800h3V8h5.500v8.500l-3.800 3.500.800 11.500 3.500 3${PIE}l3.500-3 .800-11.500-3.800-3.500z`, trazo: 'M15.300 20h14.400M14.500 31.500h16' },
   N: { cuerpo: 'M12.500 39v-4c0-7 8.300-8.500 9.500-15.500-2.700 2.700-5.800 2.700-7.200 5.300-.9 1.700-3 2-4.600.700-1.500-1.200-1.300-3.200-.200-4.900l5.200-8-.400-5.600 5 3.300c8.500.500 13.700 7.700 13.700 17.200 0 3.500-.700 5-.700 7.500v4z', trazo: 'M24.500 13.500c4 2.500 5.800 7 5.800 13', puntos: [[18, 15.700, 1.300]] },
   B: { cuerpo: `M22.500 5.500a2.700 2.700 0 0 1 1.900 4.600c4.800 3.200 7.100 7.200 7.100 11.200 0 3-1.300 5-3.500 6.500l1.200 5.200 4.800 1.500${PIE}l4.800-1.500 1.200-5.200c-2.200-1.500-3.500-3.500-3.500-6.500 0-4 2.300-8 7.100-11.200a2.700 2.700 0 0 1 1.900-4.600z`, trazo: 'M22.500 15v8M18.800 18.700h7.400M17 27.800h11' },
   Q: { cuerpo: `M8.500 13.500l7 8.500.500-11.500 6.500 10.500 6.500-10.500.500 11.500 7-8.500-4 18 1.500 3${PIE}l1.500-3z`, trazo: 'M12.800 31.500h19.400', puntos: [[8.500, 12, 2.100], [16, 9, 2.100], [29, 9, 2.100], [36.500, 12, 2.100]] },
-  K: { cuerpo: `M22.500 14c2.600 0 4 1.700 4 3.800 3.500-2.800 10.500-2 10.500 4 0 4.500-3.600 6.200-4.600 9.700l1.600 3${PIE}l1.600-3c-1-3.500-4.600-5.200-4.600-9.700 0-6 7-6.800 10.500-4 0-2.100 1.400-3.800 4-3.800z`, trazo: 'M22.500 4.500V14M18.500 8.500h8M13 31.500h19' },
+  K: { cuerpo: `M22.500 14c2.600 0 4 1.700 4 3.800 3.500-2.800 10.500-2 10.500 4 0 4.500-3.600 6.200-4.600 9.700l1.600 3${PIE}l1.600-3c-1-3.500-4.600-5.200-4.600-9.700 0-6 7-6.800 10.500-4 0-2.100 1.400-3.800 4-3.800z`, trazo: 'M13 31.500h19', cruz: 'M22.500 4.500V14M18.500 8.500h8' },
 };
 const COLORES_PIEZA = [{ relleno: '#f6f2ea', borde: '#23201a' }, { relleno: '#171b1a', borde: '#dfe5e0' }];
 
 export function dibujaFicha(juego: Juego, que: string, de: number, color: string, n?: number): string {
   if (juego === 'ajedrez') {
-    const { cuerpo, trazo, puntos = [] } = PIEZAS[que];
+    const { cuerpo, trazo, cruz, puntos = [] } = PIEZAS[que];
     const { relleno, borde } = COLORES_PIEZA[de];
-    return `<svg viewBox="0 0 45 45" aria-hidden="true"><g fill="${relleno}" stroke="${borde}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${cuerpo}"/>${puntos.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"${que === 'N' ? ` fill="${borde}" stroke="none"` : ''}/>`).join('')}${trazo ? `<path d="${trazo}" fill="none"${que === 'K' ? ' stroke-width="2.1"' : ''}/>` : ''}</g></svg>`;
+    return `<svg viewBox="0 0 45 45" aria-hidden="true"><g fill="${relleno}" stroke="${borde}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${cruz ? `<path d="${cruz}" stroke-width="5"/><path d="${cruz}" stroke="${relleno}" stroke-width="2.200"/>` : ''}<path d="${cuerpo}"/>${puntos.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"${que === 'N' ? ` fill="${borde}" stroke="none"` : ''}/>`).join('')}${trazo ? `<path d="${trazo}" fill="none"/>` : ''}</g></svg>`;
   }
   if (juego === 'damas') {
     const { relleno, borde } = COLORES_PIEZA[de];
@@ -54,7 +54,7 @@ function cajaParchis(c: number): Caja {
 const pasillo = (color: number, k: number): Caja => [[10, 21 - k, 2, 1], [21 - k, 10, 1, 2], [10, k, 2, 1], [k, 10, 1, 2]][color] as Caja;
 /** Esquina de cada casa. */
 const CASA = [[14, 14], [14, 0], [0, 0], [0, 14]];
-const HUECOS = [[2.600, 3.700], [5.400, 3.700], [2.600, 6.300], [5.400, 6.300]];
+const HUECOS = [[2.600, 2.900], [5.400, 2.900], [2.600, 5.150], [5.400, 5.150]];
 const SALIDAS: Record<number, number> = { 5: 0, 22: 1, 39: 2, 56: 3 };
 
 function fondoParchis(): string {
@@ -124,7 +124,7 @@ function fondoCuadros(girado: boolean): string {
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) s += `<rect x="${x}" y="${y}" width="1.010" height="1.010" class="${(x + y) % 2 ? 'cu-o' : 'cu-c'}"/>`;
   for (let i = 0; i < 8; i++) {
     const k = girado ? 7 - i : i;
-    s += `<text x="${i + 0.95}" y="7.950" text-anchor="end" font-size="0.210" class="${(i + 7) % 2 ? 'cu-tc' : 'cu-to'}">${'abcdefgh'[k]}</text><text x="0.050" y="${i + 0.23}" font-size="0.210" class="${i % 2 ? 'cu-tc' : 'cu-to'}">${8 - k}</text>`;
+    s += `<text x="${i + 0.9}" y="7.930" text-anchor="end" font-size="0.210" class="${(i + 7) % 2 ? 'cu-tc' : 'cu-to'}">${'abcdefgh'[k]}</text><text x="0.070" y="${i + 0.27}" font-size="0.210" class="${i % 2 ? 'cu-tc' : 'cu-to'}">${8 - k}</text>`;
   }
   return `<svg viewBox="0 0 8 8" class="tab-fondo" aria-hidden="true">${s}</svg>`;
 }
