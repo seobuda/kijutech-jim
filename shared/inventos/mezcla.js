@@ -149,6 +149,9 @@ function mismaJugada(base, mia, suya) {
   return ks.some((k) => [base, mia, suya].every((x) => esCasillas(x[k]) && x[k].length === base[k].length)) && ks.some((k) => ['string', 'number'].includes(typeof mia[k]) && es(mia[k], suya[k]));
 }
 
+/** Las dos han pedido más preguntas a la vez y ha llegado la misma tanda (server/bancos): se pone una vez. */
+const mismaTanda = (k, base, mia, suya) => Array.isArray(suya[k]) && typeof suya[`${k}_van`] === 'string' && suya[`${k}_van`] === mia[`${k}_van`] && suya[`${k}_van`] !== base[`${k}_van`];
+
 /** Pone sobre `suya` lo que va de `base` a `mia`. No cambia ninguno de los tres. */
 export function mezcla(base, mia, suya) {
   if (es(base, mia)) return suya;
@@ -158,7 +161,9 @@ export function mezcla(base, mia, suya) {
     const [b, m] = [base.cronos?.[k], mia.cronos?.[k]];
     return [k, m && !es(m, b) && es(c, b) ? m : c];
   }));
-  return { datos: objeto(base.datos, mia.datos, suya.datos), cronos };
+  const datos = objeto(base.datos, mia.datos, suya.datos);
+  for (const k of Object.keys(datos)) if (mismaTanda(k, base.datos, mia.datos, suya.datos)) datos[k] = suya.datos[k];
+  return { datos, cronos };
 }
 
 // ---------- el trato entre el móvil y el servidor ----------

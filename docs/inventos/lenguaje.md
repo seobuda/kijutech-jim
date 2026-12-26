@@ -48,7 +48,8 @@ Los textos admiten fórmulas entre llaves: `"Total: {euros(total)}"`.
 (`al_principio: true`) · `{quita: lista, fila: posición}` o `{quita: lista, donde: condición}` · `{vacia: dato}` · `{si: cond, haz: [...], sino: [...]}` ·
 `{cada: lista, haz: [...]}` · `{haz: "otra_accion"}` · `{di: texto}` (lo dice) · `{pregunta: texto}` (se lo manda al ente como si hablara la persona) ·
 `{copia: texto}` · `{celebra: true}` · `{vibra: true}` · `{suena: toque|bien|mal|campana|fanfarria|tic}` · `{crono: nombre, orden: empieza|para|reinicia|alterna}` ·
-`{avisa: texto, minutos: fórmula}` (recordatorio en el móvil; `cada_dia: true` lo repite a esa hora) · `{no_avises: true}` o `{no_avises: texto}` (quita los suyos)
+`{avisa: texto, minutos: fórmula}` (recordatorio en el móvil; `cada_dia: true` lo repite a esa hora) · `{no_avises: true}` o `{no_avises: texto}` (quita los suyos) ·
+`{trae: lista, banco: 'trivial', cuantas: fórmula, temas: fórmula, luego: 'accion'}` (cambia la lista por otra tanda de un banco de preguntas, solo en las del almacén: `almacen.md`)
 
 La acción `al_estrenar`, si existe, se hace sola una vez al entregar la herramienta: cuentas, reparto o sorteo de lo que ya viene puesto.
 

@@ -54,7 +54,7 @@ const PIEZAS = {
   separador: {},
 };
 export const TIPOS_PIEZA = Object.keys(PIEZAS);
-const PASOS = ['pon', 'anade', 'quita', 'vacia', 'si', 'cada', 'haz', 'di', 'celebra', 'suena', 'vibra', 'crono', 'avisa', 'no_avises', 'pregunta', 'copia'];
+const PASOS = ['pon', 'anade', 'quita', 'vacia', 'si', 'cada', 'haz', 'di', 'celebra', 'suena', 'vibra', 'crono', 'avisa', 'no_avises', 'pregunta', 'copia', 'trae'];
 const SONIDOS = ['toque', 'bien', 'mal', 'campana', 'fanfarria', 'tic'];
 /** Lo que solo es aspecto: si una pieza no lo tiene, se deja pasar sin más. */
 const ADORNOS = new Set(['tono', 'estilo', 'vacia']);
@@ -333,6 +333,11 @@ export function compila(entrada) {
         return { avisa: plantilla(p.avisa, `${donde}.avisa`, conAzar), minutos: F(p.minutos, 'minutos'), ...(p.cada_dia === true && { cada_dia: true }) };
       case 'no_avises':
         return { no_avises: typeof p.no_avises === 'string' ? plantilla(p.no_avises, `${donde}.no_avises`, conAzar) : true };
+      case 'trae':
+        datoDe(p.trae, `${donde}.trae`, 'lista');
+        if (typeof p.banco !== 'string') return void mal(donde, 'Falta «banco»: de cuál se trae');
+        if (p.luego !== undefined && !Object.hasOwn(acciones, p.luego)) mal(`${donde}.luego`, `No existe la acción «${corto(p.luego)}»`);
+        return { trae: String(p.trae), banco: p.banco, cuantas: F(p.cuantas ?? 60, 'cuantas'), temas: F(p.temas ?? '[]', 'temas'), luego: p.luego === undefined ? '' : String(p.luego) };
       default:
         return void mal(donde, `Paso desconocido (${corto(Object.keys(p).join(', '))}). Valen: ${PASOS.join(', ')}`);
     }
@@ -679,7 +684,7 @@ const guardable = (v, hondo = 0) => {
 
 /**
  * Hace una lista de pasos (o una acción por su nombre). No cambia el estado que recibe: o sale todo o no sale nada.
- * Devuelve { ok, estado, efectos, error? }. Efectos: { tipo: 'di'|'celebra'|'suena'|'vibra'|'avisa'|'pregunta'|'copia'|'crono', … }.
+ * Devuelve { ok, estado, efectos, error? }. Efectos: { tipo: 'di'|'celebra'|'suena'|'vibra'|'avisa'|'pregunta'|'copia'|'trae'|'crono', … }.
  */
 export function ejecuta(inv, estado, que, opciones = {}) {
   const ent = entorno(opciones);
@@ -784,6 +789,7 @@ export function ejecuta(inv, estado, que, opciones = {}) {
         const m = numero(ev(p.minutos));
         if (m > 0) efectos.push({ tipo: 'avisa', texto: di(p.avisa), minutos: Math.min(43_200, Math.round(m * 10) / 10), ...(p.cada_dia && { cadaDia: true }) });
       } else if (p.no_avises !== undefined) efectos.push({ tipo: 'no_avises', texto: p.no_avises === true ? '' : di(p.no_avises) });
+      else if (p.trae !== undefined) efectos.push({ tipo: 'trae', dato: p.trae, banco: p.banco, cuantas: numero(ev(p.cuantas)) || 60, temas: [ev(p.temas) ?? []].flat().map(String), van: String(nuevo.datos[`${p.trae}_van`] ?? ''), luego: p.luego });
       else if (p.crono !== undefined) {
         ordenaCrono(p.crono, p.orden);
         cambia();
@@ -815,6 +821,13 @@ export function ejecuta(inv, estado, que, opciones = {}) {
     if (!(err instanceof FormulaError) && !(err instanceof RangeError)) throw err;
     return { ok: false, estado, efectos: [], error: err.message };
   }
+}
+/** Ha llegado lo que pedía un efecto `trae`: { filas, van } del banco. Se pone, y se hace lo de después. */
+export function llega(inv, estado, efecto, { filas, van }, opciones = {}) {
+  const marca = `${efecto.dato}_van`;
+  return ejecuta(inv, estado, [
+    { pon: efecto.dato, valor: 'filas_' }, ...(Object.hasOwn(inv.datos, marca) ? [{ pon: marca, valor: 'van_' }] : []), ...(efecto.luego ? [{ haz: efecto.luego }] : []),
+  ], { ...opciones, extra: { filas_: filas, van_: van } });
 }
 /** Pasa el tiempo: termina las cuentas atrás que hayan llegado a cero (aunque la app estuviera cerrada). */
 export function tic(inv, estado, opciones = {}) {

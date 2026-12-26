@@ -232,3 +232,10 @@ test('una lista larga no se atasca', () => {
   for (let i = 0; i < 5; i++) junta(base, m, s);
   assert.ok(Date.now() - t < 2500, `${Date.now() - t} ms`);
 });
+
+test('dos móviles piden más preguntas a la vez: la tanda se pone una vez y los aciertos de los dos cuentan', () => {
+  const e = (preguntas, van, aciertos) => ({ datos: { preguntas, preguntas_van: van, aciertos }, cronos: {} });
+  const base = e(['a', 'b'], '7;x=2', 3);
+  const r = mezcla(base, e(['c', 'd'], '7;x=4', 4), e(['c', 'd'], '7;x=4', 5));
+  assert.deepEqual(r, e(['c', 'd'], '7;x=4', 6));
+});
